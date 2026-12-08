@@ -2,7 +2,7 @@
 # file; image.py and studio.py install them in separate layers, so a bump rebuilds only its own and those below).
 # A file of its own so Dependabot's pip ecosystem watches it: uv.lock covers only the laptop's tools.
 comfy-cli==1.29.0
-huggingface_hub[hf-xet]==2.5.0
+huggingface_hub[hf-xet]==2.6.0
 insightface==2.1
 onnxruntime==1.31.1
 cryptography==50.0.2
