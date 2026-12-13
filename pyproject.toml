@@ -19,4 +19,11 @@ dev = [
     "fastapi>=0.165.0",
     "httpx>=0.29.0",
     "pytest>=9.2.0",
+    "ruff>=0.17.7",
 ]
+
+[tool.ruff]
+line-length = 140  # what the code already keeps to; long lines are rare and deliberate (tables, messages)
+
+[tool.ruff.lint]
+select = ["F", "E4", "E7", "E9"]  # pyflakes and syntax: unused and undefined names, unused imports

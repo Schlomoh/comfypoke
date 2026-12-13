@@ -1,7 +1,6 @@
 """Every studio graph, built with typical inputs: what tests/test_graphs.py checks against ComfyUI's node
 definitions, and what tools/object_info_snapshot.py reads the node classes from."""
 import base64
-import io
 import struct
 import zlib
 
