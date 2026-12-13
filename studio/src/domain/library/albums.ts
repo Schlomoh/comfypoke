@@ -30,7 +30,7 @@ export const pathName = (albums: Albums, id: string | undefined) =>
     .join(" / ") || "Library";
 
 /** The albums directly in `parent` (undefined: the top level), by name. */
-export const childrenOf = (list: readonly Album[], parent: string | undefined) => {
+const childrenOf = (list: readonly Album[], parent: string | undefined) => {
   const albums = byId(list);
   return list
     .filter((a) => placed(albums, a.parent) === parent)

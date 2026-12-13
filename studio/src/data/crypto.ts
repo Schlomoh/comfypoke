@@ -33,7 +33,7 @@ export async function seal(key: CryptoKey, data: BufferSource, aad?: BufferSourc
 const gcm = (iv: Uint8Array<ArrayBuffer>, aad?: BufferSource): AesGcmParams =>
   aad ? { name: "AES-GCM", iv, additionalData: aad } : { name: "AES-GCM", iv };
 
-export const unseal = (key: CryptoKey, s: Sealed, aad?: BufferSource) =>
+const unseal = (key: CryptoKey, s: Sealed, aad?: BufferSource) =>
   crypto.subtle.decrypt(gcm(s.iv, aad), key, s.data);
 export const sealJson = (key: CryptoKey, value: unknown) =>
   seal(key, new TextEncoder().encode(JSON.stringify(value)));

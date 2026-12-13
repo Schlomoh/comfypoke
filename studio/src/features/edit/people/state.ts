@@ -18,7 +18,7 @@ const COLORS = ["#ff3ea5", "#3ec5ff", "#ffd23e", "#7ee36a"] as const;
 export const colorOf = (index: number) => COLORS[index % COLORS.length];
 
 /** The clothes a person's outfit replaces, by the words SAM finds them by (features/edit/use-find's PARTS). */
-export const DEFAULT_PART = "all clothes";
+const DEFAULT_PART = "all clothes";
 /** A person's area as found for them (use-areas.ts): the first step of their mask, replaced when found again. */
 export const AREA_STEP = "area";
 /** Each person's fitted body (use-body.ts) as depth, a base64 PNG the image's size, by mask key: shown under the masks
