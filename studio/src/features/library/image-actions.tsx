@@ -47,7 +47,8 @@ function UpscaleConfirm({ render, className }: { render: Render; className?: str
     >
       <p className="line-clamp-4 px-3 py-2 text-xs text-muted">
         This picture at {megapixels} MP
-        {prompt.trim() ? `, touched up: “${prompt.trim()}”` : ", as it is"}. Set in the dock under + then.
+        {prompt.trim() ? `, touched up: “${prompt.trim()}”` : ", as it is"}. Its size and touch-up are set in
+        the Run sheet, under Upscale.
       </p>
       <MenuItem onClick={() => void upscaleMany([render])} className="text-ink">
         Upscale

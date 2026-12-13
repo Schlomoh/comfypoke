@@ -6,8 +6,9 @@
 // paints instead, in fractions of the image, and two fingers (or Space and a drag) zoom and pan.
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 
-import { FIT, type View } from "@/domain/view";
+import { FIT, scaleFor, type View } from "@/domain/view";
 import { EdgeArrows } from "@/features/stage/edge-arrows";
+import { useKeptScale } from "@/features/stage/use-kept-scale";
 import { useSpaceHeld } from "@/features/stage/use-space-held";
 
 const MAX = 8;
@@ -73,11 +74,14 @@ export function ZoomView({ src, alt, view, setView, onSwipe, onTap, onDismiss, p
   }, []);
 
   const fit = nat.w && vp.w ? Math.min(vp.w / nat.w, vp.h / nat.h) : 1;
-  const scale = Math.max(view.scale ?? fit, fit); // never smaller than fit, whatever the keyboard asked for
+  const asked = scaleFor(view, nat.w); // in this image's pixels: set on another width, it keeps its width on screen
+  const scale = Math.max(asked ?? fit, fit); // never smaller than fit, whatever the keyboard asked for
 
   useEffect(() => {
-    if (nat.w && view.scale != null && view.scale <= fit * 1.01) setView(FIT); // zoomed out past fit: that is fit
-  }, [nat.w, fit, view.scale, setView]);
+    if (nat.w && asked != null && asked <= fit * 1.01) setView(FIT); // zoomed out past fit: that is fit
+  }, [nat.w, fit, asked, setView]);
+
+  useKeptScale(view, setView, nat.w);
   const w = nat.w * scale;
   const h = nat.h * scale;
   const left = view.scale == null ? (vp.w - w) / 2 : vp.w / 2 - view.cx * w;
@@ -93,6 +97,7 @@ export function ZoomView({ src, alt, view, setView, onSwipe, onTap, onDismiss, p
     const v = (at.y - from.top) / (nat.h * from.scale);
     setView({
       scale: s,
+      of: nat.w,
       cx: clamp((vp.w / 2 - (to.x - u * nat.w * s)) / (nat.w * s), 0, 1),
       cy: clamp((vp.h / 2 - (to.y - v * nat.h * s)) / (nat.h * s), 0, 1),
     });
