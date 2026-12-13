@@ -1,5 +1,5 @@
-// Everything rendered in this workspace, filterable by the Best mark, character and tags, with a
-// selection mode for working on many at once (best, tag, upscale, download, delete). Its header names the
+// Everything rendered in this workspace, in folders (domain/albums.ts) or all at once, filterable by the Best mark and
+// character, with a selection mode for working on many at once (best, move, upscale, download, delete). Its header names the
 // workspace (switch, rename, hide images) and opens Export: what is shown as files or a zip, and the backup.
 import { useAtomValue, useSetAtom } from "jotai";
 import { useRef, useState } from "react";
@@ -7,9 +7,12 @@ import { useRef, useState } from "react";
 import { addPhoto } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
 import { useWorkspace } from "@/data/db/workspaces";
+import { tiles } from "@/domain/albums";
 import { errorText } from "@/domain/format";
 import type { LibraryFilter } from "@/domain/library-filter";
 import type { Render } from "@/domain/render";
+import { AlbumBar } from "@/features/albums/album-bar";
+import { AlbumTile } from "@/features/albums/album-tile";
 import { ExportSheet } from "@/features/library/export-sheet";
 import { FilterBar } from "@/features/library/filter-bar";
 import { SelectionBar } from "@/features/library/selection-bar";
@@ -18,10 +21,14 @@ import { Pending } from "@/features/library/thumb";
 import { useExport } from "@/features/library/use-export";
 import { useImageActions } from "@/state/actions";
 import {
+  allAlbumsAtom,
+  filterAtom,
   focusAtom,
   layerAtom,
   libraryFilterAtom,
   liveJobsAtom,
+  recipeAtom,
+  rendersAtom,
   shownAtom,
   visibleStacksAtom,
   stageAtom,
@@ -32,8 +39,9 @@ import { Input } from "@/ui/field";
 import { notify } from "@/ui/notify";
 
 function emptyText(f: LibraryFilter) {
-  if (f.tags.length) return "Nothing here carries every picked tag.";
   if (f.best) return "Nothing marked best here. Press B or ★ on an image to mark it.";
+  if (f.album && !f.everywhere)
+    return "This folder is empty. Select images and Move them here, or tap Work here to render into it.";
   return "Nothing here yet. Renders, and photos you add to edit or dress, are kept on this device only.";
 }
 
@@ -45,6 +53,7 @@ export function Library({ column = false }: { column?: boolean }) {
   const live = useAtomValue(liveJobsAtom);
   const stage = useAtomValue(stageAtom);
   const setFocus = useSetAtom(focusAtom);
+  const setFilter = useSetAtom(filterAtom);
   const { open } = useImageActions();
   const [picked, setPicked] = useState<Set<string> | null>(null); // null: not selecting
   const chosen = picked ? shown.filter((r) => picked.has(r.id)) : [];
@@ -55,6 +64,10 @@ export function Library({ column = false }: { column?: boolean }) {
   const [exporting, setExporting] = useState(false);
   const workspace = useWorkspace(space.id);
   const setLayer = useSetAtom(layerAtom);
+  const albums = useAtomValue(allAlbumsAtom);
+  const current = useAtomValue(recipeAtom).album;
+  const all = useAtomValue(rendersAtom) ?? [];
+  const folders = filter.everywhere || picked ? [] : tiles(albums, all, filter.album || undefined);
 
   const jobs = column ? live.filter((j) => j !== stage.job) : live;
   const focus = (stage.job ?? stage.render)?.id ?? null;
@@ -123,6 +136,7 @@ export function Library({ column = false }: { column?: boolean }) {
             {picked ? "Done" : "Select"}
           </Button>
         </div>
+        <AlbumBar />
         <FilterBar />
       </div>
       {picked ? (
@@ -132,10 +146,20 @@ export function Library({ column = false }: { column?: boolean }) {
           ← → browse · F full screen · B best · press ? for all keys
         </p>
       )}
-      {jobs.length + shown.length === 0 ? (
+      {jobs.length + shown.length + folders.length === 0 ? (
         <p className="px-4 py-6 font-mono text-xs text-faint">{emptyText(filter)}</p>
       ) : (
         <div className="grid grid-cols-3 gap-px bg-line p-px sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-3">
+          {folders.map(({ album, count, cover }) => (
+            <AlbumTile
+              key={album.id}
+              album={album}
+              count={count}
+              cover={cover}
+              current={album.id === current}
+              onOpen={() => setFilter((f) => ({ ...f, album: album.id }))}
+            />
+          ))}
           {!picked && jobs.map((j) => <Pending key={j.id} job={j} active={j.id === focus} onFocus={show} />)}
           <StackGrid focus={focus} picked={picked} onSelect={picked ? toggle : (x) => showImage(x.id)} />
         </div>

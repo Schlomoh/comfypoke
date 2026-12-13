@@ -1,4 +1,4 @@
-// The device's database. A workspace's renders, characters, draft and pending jobs are sealed with its
+// The device's database. A workspace's renders, albums, characters, draft and pending jobs are sealed with its
 // key (crypto.ts), so one workspace never shows another's and a locked one is ciphertext. The prompt
 // catalog, model setups and LoRA trigger words are tools rather than work, shared by all workspaces and stored in
 // the clear. A schema change is a new db.version(n), never an edit of an old one: phones keep their data.
@@ -60,6 +60,7 @@ export const db = new Dexie("studio") as Dexie & {
   chunks: EntityTable<Chunk, "id">; // and the presets in them
   meta: EntityTable<{ key: string; value: unknown }, "key">; // "seen": the built-in presets seeded already
   edits: EntityTable<Row, "id">; // what the Edit tab made on each image, by its id, and the tab's choices (edits.ts)
+  albums: EntityTable<Row, "id">; // the library's folders, sealed: an image names its album in its own record
 };
 
 // The chips a device used to start with, by the block ids of the time. Version 5 takes them out again:
@@ -174,6 +175,8 @@ db.version(8)
   });
 // What the Edit tab made on each image (masks, the people found, fitted bodies), so a reload keeps them.
 db.version(9).stores({ edits: "id, ws" });
+// Folders for the library (domain/albums.ts), in place of tags.
+db.version(10).stores({ albums: "id, ws" });
 // Another tab purged everything (deleted the database): this one must not quietly recreate it
 // with its own draft or jobs. Reloading drops all of its state.
 db.on("versionchange", () => {

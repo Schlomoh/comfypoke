@@ -96,6 +96,7 @@ export type Recipe = {
   finish: FinishSettings | null; // a second, light pass over each render with a saved setup
   facePass: number | null; // the face redrawn at 1024 at this strength after each render, unless a face photo is on
   draft: boolean; // render small and quick (DRAFT_MP), to find a direction; a draft is made big from the library
+  album?: string; // the library folder new renders go into (domain/albums.ts); none is the top level
 };
 export const DRAFT_MP = 0.5;
 /** setup: a saved setup's id (domain/setup.ts); strength: how much of the render it may repaint. */
