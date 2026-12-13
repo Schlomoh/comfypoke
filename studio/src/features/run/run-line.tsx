@@ -1,9 +1,10 @@
-// What the next Generate is set to, as one line in the dock: the look, the size, how many renders, and what runs
-// after each. A tap opens the Run sheet, where all of it is changed in one place.
+// What the next Generate is set to, as one line in the dock: the look, the size, how many renders, what runs after
+// each, and the library folder they go into. A tap opens the Run sheet, where all of it is changed in one place.
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
 import { useSetups } from "@/data/db/setups";
+import { byId, pathName, placed } from "@/domain/albums";
 import { runsSaid } from "@/domain/batch";
 import { shortName } from "@/domain/format";
 import { LookList } from "@/features/model/look-sheet";
@@ -13,7 +14,8 @@ import { FinishSection } from "@/features/run/finish";
 import { GpuSection, SeedsSection } from "@/features/run/seeds-sheet";
 import { SizeSection } from "@/features/run/size";
 import { UpscaleSection } from "@/features/run/upscale";
-import { recipeAtom, tabAtom } from "@/state/studio";
+import { useAlbumActions } from "@/state/albums";
+import { allAlbumsAtom, recipeAtom, tabAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Sheet } from "@/ui/modal";
@@ -25,6 +27,8 @@ const FLUSH = "px-0 last:border-b-0"; // a section inside a sheet, which has its
 function RunSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [recipe, setRecipe] = useAtom(recipeAtom);
   const setTab = useSetAtom(tabAtom);
+  const albums = byId(useAtomValue(allAlbumsAtom));
+  const { chooseWorkIn } = useAlbumActions();
   return (
     <Sheet open={open} onClose={onClose} title="Run">
       <Section title="Look" className={FLUSH}>
@@ -51,6 +55,18 @@ function RunSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       <FacePassSection className={FLUSH} />
       <UpscaleSection className={FLUSH} />
       <GpuSection className={FLUSH} />
+      <Section title="Folder" className={FLUSH}>
+        <Button
+          className="justify-between"
+          onClick={chooseWorkIn}
+          title="The library folder new renders go into"
+        >
+          <span className="truncate">{pathName(albums, recipe.album)}</span>
+          <span aria-hidden className="text-faint">
+            ›
+          </span>
+        </Button>
+      </Section>
     </Sheet>
   );
 }
@@ -61,6 +77,8 @@ export function RunLine() {
   const { current, from } = useSetup();
   const setups = useSetups();
   const finishing = recipe.finish && setups.find((s) => s.id === recipe.finish?.setup);
+  const albums = byId(useAtomValue(allAlbumsAtom));
+  const into = placed(albums, recipe.album);
   const look = current?.name ?? (from ? `${from.name}, changed` : shortName(recipe.unet));
   const parts = [
     look,
@@ -70,6 +88,7 @@ export function RunLine() {
     finishing && `finish ${finishing.name}`,
     recipe.facePass !== null && "face pass",
     recipe.upscale.auto && `upscale ${recipe.upscale.megapixels} MP`,
+    into && `→ ${albums.get(into)?.name}`,
   ].filter(Boolean);
   return (
     <>

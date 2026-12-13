@@ -10,6 +10,7 @@ import { useShortcuts } from "@/app/use-shortcuts";
 import { useUpdateNotice } from "@/app/use-update-notice";
 import { FIT } from "@/domain/view";
 import { ActivitySheet } from "@/features/activity/activity-sheet";
+import { AlbumPicker } from "@/features/albums/album-picker";
 import { EditPanel } from "@/features/edit/edit-panel";
 import { useKeepEdits } from "@/features/edit/keep";
 import { useEdit } from "@/features/edit/use-edit";
@@ -26,6 +27,7 @@ import { Stage } from "@/features/stage/stage";
 import { Viewer } from "@/features/viewer/viewer";
 import { WorkspaceMenu } from "@/features/workspaces/workspace-menu";
 import { useRendersSync } from "@/state/actions";
+import { useAlbumsSync } from "@/state/albums";
 import { useGenerate } from "@/state/generate";
 import { useJobRunner } from "@/state/jobs";
 import { useCastLoras, useDraftAutosave } from "@/state/recipe";
@@ -89,6 +91,7 @@ export function Studio({ onClose }: { onClose: () => void }) {
   useKeepEdits();
   useCastLoras();
   useRendersSync();
+  useAlbumsSync();
   useVeilClass();
   useUpdateNotice();
   useTabChange();
@@ -133,6 +136,7 @@ export function Studio({ onClose }: { onClose: () => void }) {
       <LinkSheet />
       <TogetherSheet />
       <ShortcutsSheet />
+      <AlbumPicker />
     </div>
   );
 }

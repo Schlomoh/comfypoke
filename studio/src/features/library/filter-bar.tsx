@@ -1,12 +1,8 @@
-// The library's filter as one line of chips that scrolls sideways: ★, then characters, then tags, what is picked
-// first, and × to clear them. Everything picked must hold at once. Tags… manages the tags themselves. With any on, a
-// line under it says how many of the workspace's images show.
+// The library's filter as one line of chips that scrolls sideways: ★, then characters, what is picked first, and × to
+// clear them. Both must hold at once, within the folder shown (album-bar.tsx). With any on, a line under it says how
+// many of the workspace's images show.
 import { useAtomValue, useSetAtom } from "jotai";
-import { useState } from "react";
 
-import { NO_FILTER, toggleTag } from "@/domain/library-filter";
-import { sameTag } from "@/domain/tags";
-import { TagsSheet } from "@/features/tags/tags-sheet";
 import {
   bestCountAtom,
   characterNamesAtom,
@@ -14,9 +10,7 @@ import {
   libraryFilterAtom,
   rendersAtom,
   shownAtom,
-  tagsAtom,
 } from "@/state/studio";
-import { Button } from "@/ui/button";
 import { Chip } from "@/ui/chip";
 import { Note } from "@/ui/text";
 
@@ -27,29 +21,21 @@ export function FilterBar() {
   const setFilter = useSetAtom(filterAtom);
   const f = useAtomValue(libraryFilterAtom);
   const names = useAtomValue(characterNamesAtom);
-  const tags = useAtomValue(tagsAtom);
   const bestCount = useAtomValue(bestCountAtom);
-  const [managing, setManaging] = useState(false);
   const shown = useAtomValue(shownAtom).length;
   const total = useAtomValue(rendersAtom)?.length ?? 0;
-  const any = f.best || !!f.character || f.tags.length > 0;
+  const any = f.best || !!f.character;
 
   const items: Item[] = [
     { key: "best", label: `★ ${bestCount}`, on: f.best, toggle: () => setFilter({ ...f, best: !f.best }) },
-    ...pickedFirst([
-      ...names.map((n) => ({
+    ...pickedFirst(
+      names.map((n) => ({
         key: `c:${n}`,
         label: n,
         on: f.character === n,
         toggle: () => setFilter({ ...f, character: f.character === n ? "" : n }),
       })),
-      ...tags.map(({ tag, count }) => ({
-        key: `t:${tag}`,
-        label: `#${tag} ${count}`,
-        on: f.tags.some((t) => sameTag(t, tag)),
-        toggle: () => setFilter(toggleTag(f, tag)),
-      })),
-    ]),
+    ),
   ];
 
   return (
@@ -58,7 +44,7 @@ export function FilterBar() {
         {any && (
           <Chip
             tone="add"
-            onClick={() => setFilter(NO_FILTER)}
+            onClick={() => setFilter({ ...f, best: false, character: "" })}
             className="shrink-0"
             aria-label="Clear the filter"
           >
@@ -76,10 +62,6 @@ export function FilterBar() {
             {x.label}
           </Chip>
         ))}
-        <Button variant="link" size="inline" onClick={() => setManaging(true)}>
-          Tags…
-        </Button>
-        <TagsSheet open={managing} onClose={() => setManaging(false)} />
       </div>
       {any && (
         <Note>

@@ -1,16 +1,19 @@
-// Everything recorded about one image. Title, notes, tags and character name are the user's and
+// Everything recorded about one image. Title, notes, folder and character name are the user's and
 // editable; how the image was made (prompt, model, seed, LoRAs, upscale) is the record and stays
 // as it was. Exported PNGs carry the same record (@/domain/png).
+import { useAtomValue } from "jotai";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { loadImage, updateRender } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
+import { byId, pathName } from "@/domain/albums";
 import { shortName } from "@/domain/format";
 import { parameters } from "@/domain/png";
 import type { Render } from "@/domain/render";
-import { TagEditor } from "@/features/tags/tag-editor";
 import { FaceMatch } from "@/features/viewer/face-match";
 import { Linked } from "@/features/viewer/linked";
+import { useAlbumActions } from "@/state/albums";
+import { allAlbumsAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { CommitInput, Labeled, Textarea } from "@/ui/field";
 import { notify } from "@/ui/notify";
@@ -129,6 +132,8 @@ const finishedBy = (r: Render) =>
 
 export function Inspector({ render }: { render: Render }) {
   const space = useSpace();
+  const albums = useAtomValue(allAlbumsAtom);
+  const { moveTo } = useAlbumActions();
   const [bytes, setBytes] = useState<number>();
   useEffect(() => {
     loadImage(space, render.id).then(
@@ -156,8 +161,17 @@ export function Inspector({ render }: { render: Render }) {
         placeholder="what works, what to change"
         onCommit={(n) => edit({ notes: n.trim() || undefined })}
       />
-      <Labeled label="Tags">
-        <TagEditor targets={[render]} />
+      <Labeled label="Folder">
+        <Button
+          className="justify-between"
+          onClick={() => moveTo([render])}
+          title="Move it, with what was made from it, to another folder (M)"
+        >
+          <span className="truncate">{pathName(byId(albums), render.album)}</span>
+          <span aria-hidden className="text-faint">
+            ›
+          </span>
+        </Button>
       </Labeled>
       <Field
         label="Character"

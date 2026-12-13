@@ -50,6 +50,7 @@ export function recordOf({ id, params, seconds, size }: Finished, meta: JobMeta)
     characterName: meta.characterName,
     title: meta.title,
     batch: meta.batch,
+    album: meta.album,
     draft: meta.draft || undefined,
     source: meta.from?.id,
   };

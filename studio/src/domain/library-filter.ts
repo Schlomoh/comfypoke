@@ -1,43 +1,32 @@
-// What the library shows: images marked best, of one character, and carrying every picked tag. Best and character
-// are per image; a tag reaches the whole stack (lineage.ts), so what was made from a tagged image comes along
-// untagged.
-import { stacks } from "@/domain/lineage";
+// What the library shows: the images in one album (or every image, folders ignored), marked best, of one character.
+// An album holds whole stacks (albums.ts), so filtering by it never splits one.
+import { byId, placed, type Album } from "@/domain/albums";
 import type { Render } from "@/domain/render";
-import { hasTag, sameTag, vocabulary } from "@/domain/tags";
 
-export type LibraryFilter = { best: boolean; character: string; tags: readonly string[] };
-export const NO_FILTER: LibraryFilter = { best: false, character: "", tags: [] };
+/** album: the one browsed, "" the top level; everywhere: every image at once, albums ignored. */
+export type LibraryFilter = { best: boolean; character: string; album: string; everywhere: boolean };
+export const NO_FILTER: LibraryFilter = { best: false, character: "", album: "", everywhere: false };
 
 export const characterNames = (rs: readonly Render[]) => [
   ...new Set(rs.flatMap((r) => (r.characterName ? [r.characterName] : []))),
 ];
 
-/** The filter as it applies to these images: a character or tag none of them has any more is dropped. */
-export function inEffect(f: LibraryFilter, rs: readonly Render[]): LibraryFilter {
-  const tags = vocabulary(rs).map((v) => v.tag);
+/** The filter as it applies to these images: a character none of them has any more, or an album since deleted, is dropped. */
+export function inEffect(f: LibraryFilter, rs: readonly Render[], albums: readonly Album[]): LibraryFilter {
   return {
-    best: f.best,
+    ...f,
     character: characterNames(rs).includes(f.character) ? f.character : "",
-    tags: f.tags.filter((t) => tags.some((x) => sameTag(x, t))),
+    album: placed(byId(albums), f.album) ?? "",
   };
 }
 
 /** The images the filter lets through, in their order. */
-export function applyFilter(rs: readonly Render[], f: LibraryFilter): Render[] {
-  let out = rs.filter((r) => !f.character || r.characterName === f.character);
-  if (f.tags.length) {
-    const kept = new Set(
-      stacks(out)
-        .filter((s) => f.tags.every((t) => s.members.some((m) => hasTag(m, t))))
-        .flatMap((s) => s.members.map((m) => m.id)),
-    );
-    out = out.filter((r) => kept.has(r.id));
-  }
-  return f.best ? out.filter((r) => r.best) : out;
+export function applyFilter(rs: readonly Render[], f: LibraryFilter, albums: readonly Album[]): Render[] {
+  const ids = byId(albums);
+  return rs.filter(
+    (r) =>
+      (f.everywhere || (placed(ids, r.album) ?? "") === f.album) &&
+      (!f.character || r.characterName === f.character) &&
+      (!f.best || r.best),
+  );
 }
-
-/** A tag picked, or no longer. */
-export const toggleTag = (f: LibraryFilter, tag: string): LibraryFilter => ({
-  ...f,
-  tags: f.tags.some((t) => sameTag(t, tag)) ? f.tags.filter((t) => !sameTag(t, tag)) : [...f.tags, tag],
-});

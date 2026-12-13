@@ -72,7 +72,8 @@ export function useImageActions() {
     const suggested = catalog.models.find((m) => m.file === unet)?.family;
     // the family is pinned only when it differs from what the model list suggests; with no list yet, it stays as rendered
     const family = r.family && (catalog.models.length === 0 || r.family !== suggested) ? r.family : null;
-    setRecipe({ ...base, unet, family, seed: r.seed, count: 1 });
+    // the album being worked in stays: the image's own is where it went then
+    setRecipe({ ...base, unet, family, seed: r.seed, count: 1, album: store.get(recipeAtom).album });
     store.set(viewerAtom, null);
     setTab("prompt");
   };

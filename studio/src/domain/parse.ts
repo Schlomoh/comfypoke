@@ -142,6 +142,7 @@ export function parseRecipe(raw: unknown): Recipe {
     sameSeed: r.sameSeed !== false,
     stopAfter: r.stopAfter === true,
     draft: r.draft === true,
+    album: isText(r.album) && r.album ? r.album : undefined,
     upscale: {
       auto: up.auto === true,
       megapixels: [2, 4, 8].find((m) => m === up.megapixels) ?? EMPTY.upscale.megapixels,
