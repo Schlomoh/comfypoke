@@ -3,6 +3,18 @@
 Notes for coding agents and for people who like a map. The README explains the setup; this file
 explains where things are and how to change them without breaking the deployment.
 
+## Map
+
+- Two products on one platform. The GUI: ComfyUI on Modal (`comfy_modal/ui.py`, `worker.py`, the relay and badge in
+  `comfy_nodes/gpu_relay`, the numbered `workflows/`). The studio: the phone app (`studio/`, see `studio/AGENTS.md`)
+  and its server (`comfy_modal/studio/`: `endpoint.py`, the API in `api/`, the graphs in `graphs/`), with its own
+  nodes `comfy_nodes/studio_face` and `studio_image`.
+- The platform both stand on: `comfy_modal/` (`app.py`, `image.py`, `config.py`, `catalog.py` and `pins.py`,
+  `volumes.py`, `seal.py`, `fetch.py`, `comfy.py`).
+- The laptop's tools: `tools/` (the console and its `console_*.py` helpers, `sync.sh`, `fetch.py`, `files.py`,
+  `transfer.py`, `pull.py`; the workflow builder, `render.py` and `object_info_snapshot.py`; `check.py`, the
+  acceptance test, and `studio_mock.py`). Tests in `tests/`.
+
 ## Shape
 
 - Two Modal classes in one app: `UI` (CPU, `comfy_modal/ui.py`) and `Worker` (GPU,
@@ -76,94 +88,8 @@ explains where things are and how to change them without breaking the deployment
   definitions in `tests/object_info.json`; after adding a node type or pack, deploy and refresh that file with
   `uv run tools/object_info_snapshot.py`. `npm --prefix studio test` runs vitest on the pure domain code. `uv run ruff check .` lints the Python (the rules are
   in `pyproject.toml`). CI runs all three.
-- Studio app layers, each importing only from the ones below it (lint enforces it): `src/ui` (the
-  primitives: Button, Chip, Segmented, Checkbox, fields, Modal and Sheet, Popover and Tip on the native Popover
-  API, Note; the only place a raw `<button>`, `<input>` or `<dialog>` may appear), `src/domain` (plain TypeScript, by subject:
-  `recipe/` the recipe, its rows, `compose.ts`, versions and `batch.ts` that turns versions and seeds into one job each;
-  `presets/` the catalog and the built-ins; `people/` the cast, faces and outfits; `looks/` setups, LoRAs and the model
-  catalog; `library/` renders, records, jobs, lineage, albums and the filter. Only what every subject uses sits at the
-  top: `format.ts`, `parse.ts` (stored data), `password.ts`, `view.ts`. A new module goes in its subject's folder, a
-  test beside it), `src/data` (the API client, TanStack Query in `queries.ts`,
-  IndexedDB in `db/`), `src/state` (Jotai atoms, one store per open workspace; the jobs runner;
-  actions such as reuse, upscale, delete, step), then `src/features/*` (one folder per screen part)
-  and `src/app` (the shell and layout; on a desktop a row's sheet opens over the editor's column instead of a modal,
-  `ui/pane.tsx`, so the image stays in sight). Style comes from the primitives' variants; a new look is a new
-  variant, not classes restated at the call site. `npm --prefix studio run check` is type-check,
-  type-aware oxlint and oxfmt; `run fix` applies what can be fixed. The phone keeps everything in
-  IndexedDB (`studio/src/data/db/schema.ts`); a schema change there is a new `db.version(n)`, never an edit of
-  an old one, or existing phones lose their library. A workspace's records are sealed with its key
-  (`studio/src/data/crypto.ts`): new per-workspace data goes through `sealJson`/`sealBlob` and carries
-  `ws`, never in the clear or in localStorage. WebCrypto cannot run inside a Dexie upgrade, so
-  moving data between tables is a function like `migrate()`, run before the start screen.
-  Upscales are `graphs.upscale` (workflow 03's SeedVR2 chain, optional img2img retouch first); the
-  image arrives in the prompt as base64 through `comfy_nodes/studio_image`. Edits happen in the Edit tab
-  (`studio/src/features/edit`) on the image the stage shows. The mask is made from the bar under the stage
-  (`mask-tools.tsx`: brush, eraser, tap, find…, invert and clear) and built on the phone as steps
-  (`edit/mask.ts`, listed and removable in `mask-summary.tsx`): areas SAM 3.1 found through `/api/mask`
-  (`graphs.mask`, white on black) by words (`use-find.ts`) or by tapped points (`use-taps.ts`), brush and eraser
-  strokes, invert, clear; it is sent exactly as shown, so the server runs no SAM of its own for an edit. A
-  People/Repaint choice (`editAtom.mode`) picks the chain. Repaint is `graphs.inpaint`: dressing's chain with no body,
-  Z-Image's inpainting controlnet drawing the words (the person's Who, Look and Wearing after them) and a picked look
-  finishing it lightly. No edit uses LanPaint: Krea 2 through it at full strength drew objects into plain skin, and a
-  crop of 1.5x the mask let the whole picture's prompt be drawn into a small area, so the crop is 3x. People
-  (`edit/people/`) works on everyone at once: `/api/faces` (`graphs.faces`, StudioFaceLabels) finds every face and
-  guesses whose it is by face photo, then side (`comfy_nodes/studio_face/assign.py`), as one sealed label image the
-  phone reads (`facesOf` in `domain/people/people.ts`); the faces are outlined on the stage in each person's color and each
-  gets a card: who, a new outfit over a part ("all clothes" and the like), its face redrawn (off to start). Every mask is kept by a
-  key (`maskKey` in `edit/state.ts`): the image's own for Repaint, `<render id>:<face>` for a person, and the bar's
-  tools, taps, finds and the mask list edit whichever key is current (`use-mask-key.ts`: the selected person in
-  People). The masks, the people found and their fitted bodies are kept on the phone per image (`edit/keep.ts`, Dexie
-  table `edits`, sealed), read when the image first comes on the stage, and the tab's choices with the workspace; People
-  looks for faces by itself only after that read. A dressed person's card has two steps, each run only when asked for and seen before it is used. Their area
-  (required: Dress stays off without one) is found by "find area" (`/api/areas`, `graphs.areas`: SAM's find by words
-  cut to their silhouette, SAM with their RT-DETR box and no words, `StudioPersonBox`; `use-areas.ts`) as the first
-  step of their mask, to edit, or painted. Their body (optional) is fitted by "fit body" (`/api/body`, `graphs.body`:
-  SAM 3D Body for their box, as depth, `use-body.ts`), kept in `bodiesAtom` and drawn under the masks. `/api/people`
-  (`graphs.people`) sends it as one render: each dressed person over their mask as shown, held to their depth when
-  sent, by workflow 08's chain (`_dressed`: the depth into Z-Image's Fun Controlnet at the hold, then optionally a
-  plain light finish); the server finds and fits nothing for it. Then each face picked gets the face pass with its own
-  words and LoRAs (`facePerson` in `domain/people/face.ts`).
-  Outfits are a person's Wearing row of the Prompt tab (`domain/people/outfits.ts`); versions go side by side
-  (`sideBySide`), one render per version, each `editAtom.takes` times with its own seed. Who and Look go into the
-  prompt, never Doing (`portrait` in `compose.ts`, switch `editAtom.portrait`). The stage stays on the source:
-  results land in its lineage (`edit/edit-lineage.tsx`, from `Job.source`; a tap on one edits it), a finished job never takes the stage,
-  and an image without a mask can take its source's. "before"
-  (or C held) shows the source under the mask (`peekAtom`). The passes are chips (`edit/passes.tsx`). `/api/mask`,
-  `/api/faces`, `/api/areas` and `/api/body` (one person's fitted body) run outside stop-after; every look of that kind
-  goes through `lookAt` and keeps its stage by a key in `state/preview.ts`, and every edit through `edit` in
-  `state/jobs.ts`. Looks (`domain/looks/setup.ts`, Dexie table `setups`; "setup" in code) are the
-  Look tab (model, family, steps, CFG and the stack's own LoRAs) saved under a name, shared by all workspaces,
-  managed from the Look tab's head (`model/look-sheet.tsx`) and picked per pass. A LoRA in the stack belongs to
-  the look or to a saved character in the cast (`StackLora.from`, the character's `loras[family]`); its row's tag
-  gives it to another in its place (`reassign` in `domain/looks/loras.ts`, applied by `useCastLoras` once the
-  characters are written). The library shows stacks, an image and everything made from it
-  (`domain/library/lineage.ts`), grouped by the Generate that made them (a batch of several is a `Band` of its own). Swipes and arrows go
-  through each stack's `trail`: depth first, or only its bests once any are marked. The dock's run line
-  (`features/run/run-line.tsx`) opens one Run sheet with the look, size, draft, seeds and what runs after each
-  render; a person's setup folds above their rows (`features/prompt/person-setup.tsx`, `ui/disclosure.tsx`), and on
-  a phone the stage is a strip in the Prompt and Look tabs (`stripTab`). An empty workspace's stage offers an example
-  recipe (`domain/recipe/example.ts`); a batch can be seen all at once on the stage to mark the best
-  (`features/stage/compare.tsx`). Presets are a catalog the person owns (`domain/presets/prompt-catalog.ts`, Dexie tables `subs`
-  and `chunks`, shared and in the clear): the built-ins in `domain/presets/` are seeded once and new ones arrive through
-  `syncBuiltIns` (a removed one is remembered in `meta` and stays gone; `domain/presets/built-ins.ts`). A built-in changed in a
-  release is a line in `domain/presets/revisions.ts`, never a bare edit of its text: devices that seeded it follow the
-  change only where the person left it as it was; every edit is a pure function of the catalog,
-  written as its difference by `editPresets`, which returns the Undo. The picker's "edit" moves or removes a preset;
-  "arrange subcategories" reorders, renames (onto another's name merges), deletes, adds and resets a row. Images are
-  grouped in folders, called albums in the code (`domain/library/albums.ts`, Dexie table `albums`, sealed) because folder already
-  means the directory Save writes to (`data/folder.ts`). An image names its album in `Render.album`; a stack moves as
-  one (`moving`), an edit or upscale inherits its source's album, and a new render goes into the recipe's `album`, the
-  one worked in, carried as `JobMeta.album`. Deleting an album moves what it held up a level. The library browses one
-  album at a time or everything (`domain/library/library-filter.ts`, with ★ and a character on top); every "move to" opens
-  the one picker (`albumPickAtom`, `features/albums/album-picker.tsx`). Keep outfit (a dressed image's ⋯) and Lookbook (the selection) are in
-  `features/library`. A person's face photo (`data/db/faces.ts`, sealed) rides along as
-  `reference` and a head swap pass runs after the render or repaint (`graphs._headswap`: the BFS LoRA
-  through comfyui-krea2edit); one face per render, Krea 2 only. Try UI changes with
-  `npm --prefix studio run dev:mock` (`tools/studio_mock.py`, a fake worker behind the real API); it
-  keys off node classes and the roles in `_meta`.
-  Images go to the studio once: `POST /api/images` returns a hash, and requests send `{"ref": hash}` instead of
-  base64 (`studio/src/data/images.ts`); the studio keeps them in memory and answers 410 for one it lost, and the
-  phone uploads it again (412 for an image key wrapped for an older deploy: the phone fetches the new public key). A render can have a finish pass: another setup over the whole image at a strength.
+- The studio app (`studio/`): its own `studio/AGENTS.md` has the rules (layers, sealing, `db.version`) and where
+  each part of the app lives. Read it before changing anything there.
 - Console: `tools/console.py` is a questionary menu; each entry is a function in the `ACTIONS` table that
   shells out to the other tools and prints the command it runs. Add an entry there, not a new script. Its helpers
   are beside it: `console_term.py` (run, ask), `console_settings.py` (.env, tokens, the sync folder) and
@@ -186,6 +112,8 @@ explains where things are and how to change them without breaking the deployment
 ## Conventions
 
 - Small modules, one concern each, comments only where the reason is not obvious from the code.
+  `tests/test_layout.py` holds two of it: a Python module stays under 400 lines, and `studio/src/domain` keeps its
+  modules in subject folders.
 - The deploy id gate: every deploy mints `DEPLOY_ID` on the laptop and ships it to both classes;
   a worker from an older deploy refuses new prompts and the relay retries once on a fresh container.
   Keep that in mind when adding worker methods: `ping` and `stop` are exempt on purpose.
