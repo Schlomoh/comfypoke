@@ -1,0 +1,22 @@
+"""The studio's graphs as API prompts: renders (one per model family), upscales, repaints, dressing, and the
+looks ahead of an edit (what SAM finds, the fitted body). A family fixes the text encoder, the VAE and the
+sampling; the diffusion model file inside it is the user's choice, so any file on the volume can be tried
+with any family, and a mismatch fails in ComfyUI's loader.
+
+Krea 2 is workflows 04 and 05 in tools/build_workflows.py, Z-Image is workflow 01. LoRAs chain between the
+model loader and the rest. Every graph ends in SaveImageWebsocket: the PNG goes back over the worker's socket
+instead of onto the io volume, so a studio render leaves no file behind. The negative prompt is used only when
+CFG is above 1; at 1 a distilled model ignores it anyway. Node ids come from graph.G; what the studio watches
+is marked with a stage or a role there, never by a number.
+
+The modules: models (families and files), parts (what every graph is built from), renders (a render, upscale,
+repaint, mask and face score) and people (dressing and the People graphs).
+"""
+from .models import FAMILIES, LOADERS, MODEL_EXTENSIONS, UPSCALE_MEGAPIXELS, VERIFIED, catalog_files, describe, guess
+from .parts import FACE_PASS, FACE_PEOPLE, FINISH, HEADSWAP_FAMILIES, HEADSWAP_LORA
+from .people import DRESS_HOLD, areas, body, faces, people
+from .renders import face, graph, inpaint, mask, upscale
+
+__all__ = ["DRESS_HOLD", "FACE_PASS", "FACE_PEOPLE", "FAMILIES", "FINISH", "HEADSWAP_FAMILIES", "HEADSWAP_LORA", "LOADERS",
+           "MODEL_EXTENSIONS", "UPSCALE_MEGAPIXELS", "VERIFIED", "areas", "body", "catalog_files", "describe", "face", "faces",
+           "graph", "guess", "inpaint", "mask", "people", "upscale"]
