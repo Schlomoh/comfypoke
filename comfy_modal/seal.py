@@ -27,7 +27,19 @@ IMAGE_NODE = "StudioImageBase64"  # comfy_nodes/studio_image: the only node that
 OUTPUT_NODE = "SaveImageWebsocket"  # the only image output a sealed run may have: its frames are sealed on the way out
 SCORE_NODE = "StudioFaceScore"  # comfy_nodes/studio_face: outputs one number, as a message rebuilt by score_message
 SCORE_MESSAGE = "studio_face"
-OUTPUT_NODES = (OUTPUT_NODE, SCORE_NODE)
+# Every node class comfy_modal/graphs.py can emit, and no other: whoever sends a keyed prompt chooses the graph, and any
+# node it runs sees the opened images. A new node in a studio graph is added here on purpose (tests/test_seal.py).
+SEALED_CLASSES = frozenset({
+    "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyLatentImage",
+    "EmptySD3LatentImage", "GrowMask", "ImageCompositeMasked", "ImageScaleToTotalPixels", "ImageToMask",
+    "InpaintCropImproved", "InpaintStitchImproved", "KSampler", "Krea2EditGroundedEncode", "Krea2EditModelPatch",
+    "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect",
+    "SAM3DBody_Loader", "SAM3DBody_Predict", "SAM3DBody_Render", "SAM3_Detect", "SeedVR2Conditioning",
+    "SeedVR2PostProcessing", "SeedVR2Preprocess", "SetLatentNoiseMask", "StudioFaceLabels", "StudioFaceMask",
+    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "UNETLoader", "UnetLoaderGGUF", "VAEDecode",
+    "VAEDecodeTiled", "VAEEncode", "VAEEncodeTiled", "VAELoader", "ZImageFunControlnet",
+    IMAGE_NODE, OUTPUT_NODE, SCORE_NODE,
+})
 
 
 class SealError(ValueError):
@@ -79,19 +91,19 @@ def unwrap(private_key, wrapped: str) -> bytes:
     return key
 
 
-def seal(key: bytes, data: bytes) -> bytes:
+def seal(key: bytes, data: bytes, aad: bytes | None = None) -> bytes:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     iv = os.urandom(IV)
-    return iv + AESGCM(key).encrypt(iv, data, None)
+    return iv + AESGCM(key).encrypt(iv, data, aad)
 
 
-def open_(key: bytes, data: bytes) -> bytes:
+def open_(key: bytes, data: bytes, aad: bytes | None = None) -> bytes:
     from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     try:
-        return AESGCM(key).decrypt(data[:IV], data[IV:], None)
+        return AESGCM(key).decrypt(data[:IV], data[IV:], aad)
     except (InvalidTag, ValueError) as e:
         raise SealError("an image did not decrypt: sealed with another key, or damaged") from e
 
@@ -112,11 +124,10 @@ def open_prompt(key: bytes, prompt: dict) -> dict:
             if n.get("class_type") == IMAGE_NODE else n for nid, n in prompt.items()}
 
 
-def stray_outputs(prompt: dict, output_nodes: set[str]) -> list[str]:
-    """The prompt's output node classes, by ComfyUI's definitions (`output_nodes`), other than OUTPUT_NODES. Whoever
-    sends the prompt chooses the graph: a SaveImage or a preview node would put the opened image on the io volume or
-    in a message, so a sealed run with any of these is refused (Worker.run)."""
-    return sorted({n.get("class_type") for n in prompt.values()} & (output_nodes - set(OUTPUT_NODES)))
+def unlisted(prompt: dict) -> list[str]:
+    """The prompt's node classes that no studio graph uses (SEALED_CLASSES). A keyed run with any is refused
+    (Worker.run): a node outside the studio's graphs could write an opened image to a file, a cache or the network."""
+    return sorted({str(n.get("class_type")) for n in prompt.values()} - SEALED_CLASSES)
 
 
 def score_shape(prompt: dict) -> str | None:
@@ -141,5 +152,7 @@ def score_message(pid: str, data: dict) -> dict:
 
 def seal_frame(key: bytes, frame: bytes) -> bytes:
     """ComfyUI's binary websocket frame with its image sealed; the 8-byte header (event, format) stays readable for
-    the studio, which tells previews from the PNG by it."""
-    return frame[:8] + seal(key, frame[8:])
+    the studio, which tells previews from the PNG by it, and is the sealed image's associated data: the phone opens it
+    as what the studio said it was (data/images.ts), so a preview cannot be passed off as the final image. It binds no
+    job: the studio could still hand one job's image to another job of the same workspace and deploy."""
+    return frame[:8] + seal(key, frame[8:], aad=frame[:8])

@@ -1,6 +1,8 @@
 """comfy_modal/seal.py: what the worker opens and seals, and that it reads what WebCrypto writes (seal_vectors.json)."""
 import base64
 import json
+import re
+import struct
 from pathlib import Path
 
 import pytest
@@ -58,7 +60,7 @@ def test_seal_frame_keeps_the_header_readable():
     frame = (1).to_bytes(4, "big") + (2).to_bytes(4, "big") + b"png bytes"
     sealed = seal.seal_frame(KEY, frame)
     assert sealed[:8] == frame[:8]
-    assert seal.open_(KEY, sealed[8:]) == b"png bytes"
+    assert seal.open_(KEY, sealed[8:], aad=frame[:8]) == b"png bytes"
 
 
 def test_kid_is_stable_and_short():
@@ -72,13 +74,14 @@ def test_open_prompt_refuses_data_that_is_not_a_sealed_image():
             seal.open_prompt(KEY, {"1": {"class_type": seal.IMAGE_NODE, "inputs": {"data": data}}})
 
 
-def test_stray_outputs_allow_only_the_websocket_save_and_the_score():
-    outputs = {"SaveImageWebsocket", "StudioFaceScore", "SaveImage", "PreviewImage", "PreviewAny"}
+def test_keyed_graphs_may_hold_only_the_studios_node_classes():
     for name, g in samples().items():  # every studio graph passes
-        assert seal.stray_outputs(g, outputs) == [], name
-    g = {"1": {"class_type": "SaveImageWebsocket"}, "2": {"class_type": "SaveImage"}, "3": {"class_type": "PreviewImage"}}
-    assert seal.stray_outputs(g, outputs) == ["PreviewImage", "SaveImage"]
-    assert seal.stray_outputs({"1": {"class_type": "StudioFaceScore"}}, outputs) == []
+        assert seal.unlisted(g) == [], name
+    added = set(re.findall(r'\.add\("(\w+)"', (Path(__file__).parents[1] / "comfy_modal" / "graphs.py").read_text()))
+    assert added <= seal.SEALED_CLASSES, added - seal.SEALED_CLASSES  # graphs a sample may not reach yet
+    g = {**samples()["render krea2"], "99": {"class_type": "ImageScale", "inputs": {}}}
+    assert seal.unlisted(g) == ["ImageScale"]
+    assert seal.unlisted({"1": {"class_type": "SaveImage"}, "2": {"class_type": "PreviewImage"}}) == ["PreviewImage", "SaveImage"]
 
 
 def test_score_message_keeps_only_the_rounded_number():
@@ -98,3 +101,17 @@ def test_score_node_only_in_the_face_graphs_shape():
     for g in (two, cropped):
         assert seal.score_shape(g), g
 
+
+
+def test_frames_are_sealed_with_their_header_as_associated_data():
+    header = struct.pack(">II", 1, 2)
+    sealed = seal.seal_frame(KEY, header + b"png")
+    assert sealed[:8] == header and seal.open_(KEY, sealed[8:], aad=header) == b"png"
+    for wrong in (struct.pack(">II", 1, 1), None):  # a PNG passed off as a preview, or opened without its header
+        with pytest.raises(seal.SealError):
+            seal.open_(KEY, sealed[8:], aad=wrong)
+
+
+def test_opens_a_frame_webcrypto_sealed():
+    preview = struct.pack(">II", 1, 1)
+    assert seal.open_(KEY, base64.b64decode(VECTORS["webcrypto_frame_preview"]), aad=preview) == b"preview framed by webcrypto"

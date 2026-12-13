@@ -15,6 +15,7 @@ GUI (js/gpu_status.js): the worker's heartbeat lives in a Modal Dict.
 import asyncio
 import json
 import logging
+import math
 import os
 import time
 import uuid
@@ -66,6 +67,13 @@ def _finish(item_id, hist, messages):
             q.task_done(item_id, result, status, process_item=lambda item: item[:5])  # history keeps 5 fields
     except Exception:
         logging.exception("gpu_relay: could not finish job %s", item_id)
+
+
+def _not_json(request):
+    """A body sent as anything but application/json: a page on another origin can send text/plain without a CORS
+    preflight, and request.json() would parse it all the same. The access gate refuses such requests by their
+    Origin already; this keeps a body of the wrong type from counting as JSON."""
+    return request.can_read_body and request.content_type != "application/json"
 
 
 def _unavailable(e):
@@ -152,6 +160,8 @@ async def _relay_middleware(request, handler):
     cancel = path.startswith("/jobs/") and path.endswith("/cancel")
     if request.method != "POST" or not (path in ("/prompt", "/interrupt", "/queue") or cancel):
         return await handler(request)
+    if _not_json(request):
+        return web.json_response({"error": "send the body as application/json"}, status=415)
     try:
         body = await request.json()
     except json.JSONDecodeError:
@@ -294,8 +304,15 @@ async def gpu_wake(request):
 
 @server.routes.post("/gpu/keep_warm")
 async def gpu_keep_warm(request):
-    body = await request.json()
-    minutes = float(body.get("minutes", 0))
+    if _not_json(request):
+        return web.json_response({"error": "send the body as application/json"}, status=415)
+    try:
+        raw = (await request.json()).get("minutes", 0)
+        minutes = math.nan if isinstance(raw, bool) else float(raw)
+    except (AttributeError, TypeError, ValueError):  # JSONDecodeError is a ValueError
+        minutes = math.nan
+    if not (math.isfinite(minutes) and 0 <= minutes <= KEEP_WARM_MAX):  # json reads Infinity as a number
+        return web.json_response({"error": f"minutes must be a number from 0 to {KEEP_WARM_MAX}"}, status=400)
     _keep["until"] = time.time() + minutes * 60 if minutes > 0 else 0
     if _keep["task"] and not _keep["task"].done():
         _keep["task"].cancel()
@@ -329,6 +346,7 @@ if os.environ.get("COMFY_RELAY") == "1":
     IDLE = float(os.environ["COMFY_WORKER_IDLE"])
     RATE = float(os.environ["COMFY_GPU_RATE"])
     CREDITS = float(os.environ["COMFY_MONTHLY_CREDITS"])
+    KEEP_WARM_MAX = float(os.environ["COMFY_KEEP_WARM_MAX_MINUTES"])
     GPU = os.environ.get("COMFY_GPU", "GPU")
     server.app.middlewares.append(_relay_middleware)  # access_key's gate is inserted at 0, so it runs before this
 

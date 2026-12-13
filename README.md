@@ -52,12 +52,15 @@ modal deploy modal_app.py     # the first run downloads about 80 GB of models to
 tools/sync.sh workflows       # upload the workflows in workflows/
 ```
 
-The `.access_key` step is not optional: without the file the deploy fails, and an empty file
-starts the container with no login gate, so the GUI is public.
+The `.access_key` step is not optional: without the file, or with a key shorter than 16
+characters, the deploy stops. A container that somehow starts without a key answers every
+request with a 503 rather than serving without a login.
 
 Open the URL the deploy prints. A login page asks for the key: paste the contents of
-`.access_key`. A cookie keeps you signed in for 30 days. Tools and scripts can use `?key=<key>`
-in the URL instead, or send the key as the password in an Authorization header.
+`.access_key`. A cookie keeps you signed in for 30 days; it holds a token derived from the key,
+not the key itself. Tools and scripts send the key as the password in a Basic Authorization
+header. A POST or a websocket from any other origin is refused, even with the key, because every
+`*.modal.run` app counts as the same site as yours.
 
 Run `uv run tools/check.py --stop-stale` after a deploy. It stops leftover containers from the
 previous version and runs the acceptance test: authentication, the websocket, model listing, a
@@ -136,7 +139,7 @@ it, so it doubles as a way to learn them.
 A second front end at `https://<workspace>--comfypoke-studio.modal.run` (the console's Status
 prints it), built for designing characters with Krea 2 from a phone or a desktop. It talks to the
 GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once with the same
-`.access_key`; the cookie lasts a year.
+`.access_key`; the cookie lasts 90 days and opens the studio only, not the GUI.
 
 - Everything happens in a workspace, and opening the app shows only the list of them. Each
   workspace keeps its own renders, characters, draft and jobs in flight; nothing of one shows
@@ -265,7 +268,10 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   file of the version you get. Interrupted downloads retry and resume. The token is only ever
   sent to `civitai.com`; a link on any other host is refused until you name it in
   `CIVITAI_HOSTS` (in `.env`), because `/api/download/models/` in a URL is not proof of who is
-  serving it.
+  serving it. The download runs on Modal, but the token stays on this Mac: it only asks Civitai or
+  Hugging Face for the file's signed CDN link, and that link is what Modal gets. Only
+  `.safetensors` and `.gguf` files are accepted, since a pickle (`.ckpt`, `.pt`, `.pth`) can run
+  code when a node pack loads it; put `ALLOW_PICKLE=1` in front of the command for one you trust.
   `tools/sync.sh hf <owner/repo> <file>` and `tools/sync.sh lora <file>` cover Hugging Face and a
   file on disk. Each shows up in the dropdown on the next page load; put a LoraLoaderModelOnly
   node between the model and the sampler to use it. Add a folder as the last argument for other
@@ -354,8 +360,10 @@ after ten idle minutes; the worker is an L40S by default at about $1.95 per hour
 sleeps five minutes after its last render. The studio endpoint is a quarter of a CPU that sleeps
 after ten idle minutes, a fraction of a cent each time. When Modal has no L40S free it boots an A100 40 GB
 instead, at about $2.10 per hour, and that one sleeps after two idle minutes so the next boot
-can go back to an L40S. Estimates from measured times at list prices,
-compute only:
+can go back to an L40S. Both URLs are public, so any request to them, signed in or not, wakes
+or holds the GUI or studio container (never the GPU): a script that hits them every few minutes
+keeps those CPU containers up at your cost. That is cents a day. Estimates from measured times at
+list prices, compute only:
 
 | Session | GPU time billed | About |
 |---|---|---|
@@ -369,6 +377,13 @@ Storage for the models is free in practice: Modal's volume pricing includes 1 Ti
 no charge, and the default models are about 80 GB. Modal's Starter plan is also $0 per
 month with $30 of compute included, so the occasional-use row above sits inside the free tier.
 Check [modal.com/pricing](https://modal.com/pricing) for current rates.
+
+**Set a cap in Modal.** Nothing in comfypoke stops GPU spend: the credits shown in the GUI and the
+studio are a reading, not a limit, and a leaked access key could run the GPU around the clock (an
+L40S kept awake is about $47 a day). Modal can stop it: on the workspace's Usage & Billing page,
+set a **workspace budget** (a monthly cap on usage) and, if you pay beyond the included credits, a
+**spend limit** (a monthly cap on what you pay after credits). Only the workspace's owners and
+managers can change them. See [Modal's budgets guide](https://modal.com/docs/guide/budgets).
 
 ## Why not something else
 
