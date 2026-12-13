@@ -15,8 +15,8 @@ with mock.patch.dict(os.environ, {"COMFY_ACCESS_KEY": "test-key-0123456789abcdef
     import comfy_modal.studio
     vars(comfy_modal.studio).pop("api", None)  # else `from comfy_modal.studio import api` hands back the old one
     from comfy_modal.studio import api as studio_api
-    from comfy_modal.studio.api import gate, images, inputs, runner
-    from comfy_modal.studio.api import job as jobs
+    from comfy_modal.studio.api import gate, images, inputs, runner  # noqa: F401  (test_studio_limits takes them from here)
+    from comfy_modal.studio.api import job as jobs  # noqa: F401
 
 KEY = gate.KEY
 SELF = "http://testserver"  # TestClient's Host
