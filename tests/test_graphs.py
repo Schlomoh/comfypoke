@@ -120,3 +120,20 @@ def test_head_swap_takes_the_head_around_a_face_not_any_head():
     sam = [n for n in g.values() if n["class_type"] == "SAM3_Detect"]
     assert sam and all("bboxes" in n["inputs"] and "conditioning" not in n["inputs"] for n in sam)  # a box, no words
     assert any(n["class_type"] == "StudioFaceMask" and n["inputs"].get("slot") == 1 for n in g.values())
+
+
+
+def _strings(x):
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, (list, dict)):
+        for v in (x.values() if isinstance(x, dict) else x):
+            yield from _strings(v)
+
+
+def test_the_snapshot_lists_no_files():
+    """tests/object_info.json is public, and a loader's choices are the volume's files, the person's own LoRAs and
+    models included: tools/object_info_snapshot.py empties them."""
+    named = sorted({f"{cls}.{name}" for cls, node in INFO.items() for fields in node["input"].values()
+                    for name, spec in fields.items() if any(v.endswith(FILES) for v in _strings(spec))})
+    assert not named, named

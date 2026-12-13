@@ -14,11 +14,7 @@
    },
    "required": {
     "clip_name": [
-     [
-      "qwen3vl_4b_bf16.safetensors",
-      "qwen_3_4b.safetensors",
-      "qwen_3_8b.safetensors"
-     ]
+     []
     ],
     "type": [
      [
@@ -92,9 +88,7 @@
   "input": {
    "required": {
     "ckpt_name": [
-     [
-      "sam3.1_multiplex_fp16.safetensors"
-     ],
+     [],
      {
       "tooltip": "The name of the checkpoint (model) to load."
      }
@@ -914,33 +908,7 @@
   "input": {
    "required": {
     "lora_name": [
-     [
-      "Emotions V1.safetensors",
-      "Krea2_TextFusion_Refusal_Reduction.safetensors",
-      "Mystic-XXX-ZIT-V7.safetensors",
-      "PornMaster_Age_Slider_Krea2_V1.safetensors",
-      "Z-Breast-Slider.safetensors",
-      "Z-Detail-Slider.safetensors",
-      "ZITnsfwLoRAv3.safetensors",
-      "add-detail-xl.safetensors",
-      "ass_v2_krea2_loraholic.safetensors",
-      "bfs_head_swap_v1.1_krea2.safetensors",
-      "candid_krea2_loraholic.safetensors",
-      "check_dummy_2cd2c410.safetensors",
-      "check_dummy_57f422d3.safetensors",
-      "check_dummy_7ad8a66a.safetensors",
-      "check_dummy_a5e567b3.safetensors",
-      "check_dummy_ae22b2d0.safetensors",
-      "flaccid_erect_krea2_loraholic.safetensors",
-      "klein_snofs_v1_4.safetensors",
-      "krea2-bloomgirls-realism-step00004000.safetensors",
-      "krea2_style_reference.safetensors",
-      "krea2_turbo_openpose_controlnet.safetensors",
-      "mons_pubis_krea2_loraholic.safetensors",
-      "nicegirls_krea2.safetensors",
-      "realism_engine_krea2_v3.1.safetensors",
-      "small_p4_000003000.safetensors"
-     ]
+     []
     ],
     "model": [
      "MODEL"
@@ -1035,9 +1003,7 @@
   "input": {
    "required": {
     "name": [
-     [
-      "Z-Image-Turbo-Fun-Controlnet-Union-2.1-2602-8steps.safetensors"
-     ]
+     []
     ]
    }
   },
@@ -1221,9 +1187,7 @@
      "COMBO",
      {
       "multiselect": false,
-      "options": [
-       "sam_3d_body_dinov3_bf16.safetensors"
-      ]
+      "options": []
      }
     ]
    }
@@ -2089,19 +2053,7 @@
   "input": {
    "required": {
     "unet_name": [
-     [
-      "finepornV5INT8FP8_v5BF16.safetensors",
-      "finepornV5INT8FP8_v5FP8.safetensors",
-      "flux-2-klein-4b.safetensors",
-      "flux-2-klein-9b.safetensors",
-      "krea2_raw_bf16.safetensors",
-      "krea2_turbo_bf16.safetensors",
-      "museByStableYogi_v35Int8Extended.safetensors",
-      "rt_detr_v4-x-hgnet_fp16.safetensors",
-      "seedvr2_7b_fp16.safetensors",
-      "sickOllie_krea2_full_bf16.safetensors",
-      "z_image_turbo_bf16.safetensors"
-     ]
+     []
     ],
     "weight_dtype": [
      [
@@ -2127,9 +2079,7 @@
   "input": {
    "required": {
     "unet_name": [
-     [
-      "krea2_turbo_bf16-Q4_0.gguf"
-     ]
+     []
     ]
    }
   },
@@ -2306,13 +2256,7 @@
   "input": {
    "required": {
     "vae_name": [
-     [
-      "ae.safetensors",
-      "flux2-vae.safetensors",
-      "qwen_image_vae.safetensors",
-      "seedvr2_ema_vae_fp16.safetensors",
-      "pixel_space"
-     ]
+     []
     ]
    }
   },
