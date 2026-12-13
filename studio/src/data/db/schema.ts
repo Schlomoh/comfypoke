@@ -149,7 +149,10 @@ db.version(5)
       .table("presets")
       .toCollection()
       .modify((p: Preset & { block: string }, ref: { value?: Preset }) => {
-        if (!p.label && STARTERS[p.block]?.includes(p.text)) return void delete ref.value;
+        if (!p.label && STARTERS[p.block]?.includes(p.text)) {
+          delete ref.value;
+          return;
+        }
         p.block = LEGACY_ROW[p.block] ?? p.block;
       }),
   );
