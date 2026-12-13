@@ -20,7 +20,7 @@ export default defineConfig(({ command }) => {
             "/api": {
               target: studio,
               changeOrigin: true,
-              // The studio refuses a POST whose Origin is not its own host (studio_api._cross_origin).
+              // The studio refuses a POST whose Origin is not its own host (comfy_modal/studio/api/gate.py).
               configure: (proxy) =>
                 proxy.on("proxyReq", (req) => {
                   if (req.getHeader("origin")) req.setHeader("origin", new URL(studio).origin);

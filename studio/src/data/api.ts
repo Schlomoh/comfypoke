@@ -1,4 +1,4 @@
-// The studio endpoint (comfy_modal/studio_api.py). Same origin, so the key cookie rides along.
+// The studio endpoint (comfy_modal/studio/api). Same origin, so the key cookie rides along.
 import type { Catalog } from "@/domain/catalog";
 import type { Hold, Lora, Params } from "@/domain/render";
 import type { Pass } from "@/domain/setup";

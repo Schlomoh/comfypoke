@@ -20,7 +20,7 @@ def test_every_node_pack_has_a_version():
 
 def test_every_pip_install_in_the_images_is_pinned_in_the_file_dependabot_reads():
     assert pins.PINS and all(re.search(r"==\d", line) for line in pins.PINS.values()), pins.PINS
-    for module in ("image.py", "studio.py"):
+    for module in ("image.py", "studio/endpoint.py"):
         calls = re.findall(r"uv_pip_install\((.*)\)", (SRC / module).read_text())
         assert calls and all(c.startswith("*pinned(") for c in calls), (module, calls)
         for c in calls:
