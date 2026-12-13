@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { editPresets } from "@/data/db/prompt-catalog";
-import { resetRow } from "@/domain/built-ins";
+import { resetRow } from "@/domain/presets/built-ins";
 import {
   addSub,
   chunksOf,
@@ -12,8 +12,8 @@ import {
   reorderSubs,
   subsOf,
   type Presets,
-} from "@/domain/prompt-catalog";
-import type { PresetRow } from "@/domain/rows";
+} from "@/domain/presets/prompt-catalog";
+import type { PresetRow } from "@/domain/recipe/rows";
 import { editPresetsSaying } from "@/state/presets";
 import { Button } from "@/ui/button";
 import { CommitInput, Input } from "@/ui/field";

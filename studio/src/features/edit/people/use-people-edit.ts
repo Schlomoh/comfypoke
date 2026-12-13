@@ -1,5 +1,5 @@
 // People's action for the bar at the bottom: everyone picked on the image, in one render per outfit version side by side
-// (domain/people.ts) and per take. Each dressed person wears their nth outfit over their area as the stage shows it,
+// (domain/people/people.ts) and per take. Each dressed person wears their nth outfit over their area as the stage shows it,
 // held to their fitted body when they have one, kept as the Prompt tab writes them unless that is switched off; each
 // face is redrawn with the picked look, its person's words and LoRAs.
 import { useAtomValue } from "jotai";
@@ -7,14 +7,14 @@ import { useAtomValue } from "jotai";
 import { api, type PeopleRequest } from "@/data/api";
 import { useLoraNotes } from "@/data/db/lora-notes";
 import { imageRef } from "@/data/images";
-import { portrait } from "@/domain/compose";
-import { FACE_PEOPLE, facePerson } from "@/domain/face";
-import { ownedBy, triggersOf } from "@/domain/loras";
-import { outfitPieces } from "@/domain/outfits";
-import { peopleSaid, sideBySide } from "@/domain/people";
-import type { Person } from "@/domain/recipe";
-import type { EditedPerson } from "@/domain/render";
-import { toPass } from "@/domain/setup";
+import type { EditedPerson } from "@/domain/library/render";
+import { ownedBy, triggersOf } from "@/domain/looks/loras";
+import { toPass } from "@/domain/looks/setup";
+import { FACE_PEOPLE, facePerson } from "@/domain/people/face";
+import { outfitPieces } from "@/domain/people/outfits";
+import { peopleSaid, sideBySide } from "@/domain/people/people";
+import { portrait } from "@/domain/recipe/compose";
+import type { Person } from "@/domain/recipe/recipe";
 import { hasArea, maskPng, pngBlob } from "@/features/edit/mask";
 import { bodiesAtom, peopleAtom, type PersonRow } from "@/features/edit/people/state";
 import { useFinding } from "@/features/edit/people/use-faces";

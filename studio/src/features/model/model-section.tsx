@@ -2,8 +2,8 @@
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { useCatalog } from "@/data/queries";
-import { resolve, type Model } from "@/domain/catalog";
 import { modelName, shortName } from "@/domain/format";
+import { resolve, type Model } from "@/domain/looks/catalog";
 import { recipeAtom } from "@/state/studio";
 import { Select, Textarea } from "@/ui/field";
 import { Section } from "@/ui/section";

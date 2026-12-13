@@ -5,7 +5,7 @@
 import { useAtom, useSetAtom } from "jotai";
 import { useEffect, useState } from "react";
 
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import type { Op } from "@/features/edit/mask";
 import { BRUSH, brushAtom, masksAtom, peekAtom, tapsAtom, toolAtom, type Tool } from "@/features/edit/state";
 import { PARTS, useFind, worn } from "@/features/edit/use-find";

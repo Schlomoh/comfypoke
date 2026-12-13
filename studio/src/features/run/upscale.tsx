@@ -2,7 +2,7 @@
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { UPSCALE_MEGAPIXELS } from "@/data/api";
-import type { UpscaleSettings } from "@/domain/recipe";
+import type { UpscaleSettings } from "@/domain/recipe/recipe";
 import { recipeAtom } from "@/state/studio";
 import { Checkbox } from "@/ui/checkbox";
 import { Textarea } from "@/ui/field";

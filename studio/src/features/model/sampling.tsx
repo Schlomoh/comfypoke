@@ -2,7 +2,7 @@
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { useCatalog } from "@/data/queries";
-import { resolve } from "@/domain/catalog";
+import { resolve } from "@/domain/looks/catalog";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Input, Labeled } from "@/ui/field";

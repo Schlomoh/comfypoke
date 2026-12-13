@@ -3,8 +3,8 @@ import { useAtomValue } from "jotai";
 import { useState } from "react";
 
 import { useCatalog } from "@/data/queries";
-import { resolve } from "@/domain/catalog";
-import { setupOf } from "@/domain/setup";
+import { resolve } from "@/domain/looks/catalog";
+import { setupOf } from "@/domain/looks/setup";
 import { useSetup } from "@/features/model/use-setup";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";

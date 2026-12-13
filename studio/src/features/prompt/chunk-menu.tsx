@@ -3,7 +3,14 @@
 import { useState } from "react";
 
 import type { Gender } from "@/domain/presets/gender";
-import { addSub, moveChunk, removeChunks, renameChunk, type Chunk, type Sub } from "@/domain/prompt-catalog";
+import {
+  addSub,
+  moveChunk,
+  removeChunks,
+  renameChunk,
+  type Chunk,
+  type Sub,
+} from "@/domain/presets/prompt-catalog";
 import { editPresetsSaying } from "@/state/presets";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/field";

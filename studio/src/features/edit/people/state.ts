@@ -2,9 +2,9 @@
 // render id like the masks. Going to another image and back finds them as they were left.
 import { atom } from "jotai";
 
-import { outfitPieces } from "@/domain/outfits";
-import type { Found, Pick } from "@/domain/people";
-import type { Person } from "@/domain/recipe";
+import { outfitPieces } from "@/domain/people/outfits";
+import type { Found, Pick } from "@/domain/people/people";
+import type { Person } from "@/domain/recipe/recipe";
 
 /** One face found, or with `found` null the one person of a picture where no face was found, and what is done to them. */
 export type PersonRow = { found: Found | null; pick: Pick };

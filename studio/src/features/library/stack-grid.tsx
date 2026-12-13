@@ -1,12 +1,12 @@
-// The library's images as ideas: one tile per image and everything made from it (a stack, domain/lineage.ts), its
+// The library's images as ideas: one tile per image and everything made from it (a stack, domain/library/lineage.ts), its
 // cover the one marked best, else the newest. A count on a tile opens its stack as a row under it, each step labeled.
 // Stacks from one Generate sit in a band of their own (ui/band.tsx) under a header with Pick; the ones picked over fold
 // away.
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Fragment, useState } from "react";
 
-import { groups, pickedOver, type Stack } from "@/domain/lineage";
-import type { Render } from "@/domain/render";
+import { groups, pickedOver, type Stack } from "@/domain/library/lineage";
+import type { Render } from "@/domain/library/render";
 import { Thumb } from "@/features/library/thumb";
 import { pickAtom, stacksAtom, unfoldedAtom } from "@/state/studio";
 import { Band } from "@/ui/band";

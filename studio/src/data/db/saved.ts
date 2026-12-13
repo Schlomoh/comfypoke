@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { sealJson, unsealJson } from "@/data/crypto";
 import { db } from "@/data/db/schema";
 import { useSpace, useUnsealed, type Space } from "@/data/db/space";
-import { savedOnly, toSaved, type Saved } from "@/domain/saved";
+import { savedOnly, toSaved, type Saved } from "@/domain/recipe/saved";
 
 /** By name; undefined while they are read. */
 export function useSavedList(): Saved[] | undefined {

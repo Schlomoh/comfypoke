@@ -5,9 +5,9 @@ import { loadImage } from "@/data/db/renders";
 import { db } from "@/data/db/schema";
 import type { Space } from "@/data/db/space";
 import { fileName } from "@/domain/format";
+import { withMetadata } from "@/domain/library/png";
+import type { Render } from "@/domain/library/render";
 import { isRecord, isText } from "@/domain/parse";
-import { withMetadata } from "@/domain/png";
-import type { Render } from "@/domain/render";
 
 export type Dir = FileSystemDirectoryHandle & {
   queryPermission(d: { mode: "readwrite" }): Promise<PermissionState>;

@@ -1,8 +1,8 @@
 // Closing a sheet drops the phrases emptied in it, with an Undo for any that had something to lose.
 import { useStore } from "jotai";
 
-import { insertAt, rowLens, togetherLens, type Lens } from "@/domain/cast";
-import type { Phrase } from "@/domain/recipe";
+import { insertAt, rowLens, togetherLens, type Lens } from "@/domain/people/cast";
+import type { Phrase } from "@/domain/recipe/recipe";
 import { emptiedAtom, openAtom } from "@/features/prompt/state";
 import { recipeAtom } from "@/state/studio";
 import { notify } from "@/ui/notify";

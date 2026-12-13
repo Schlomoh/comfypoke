@@ -4,9 +4,9 @@
 import { useAtom, useSetAtom } from "jotai";
 import { useState, type ReactNode } from "react";
 
-import { insertAt, type Lens } from "@/domain/cast";
-import type { Phrase } from "@/domain/recipe";
-import { sameText } from "@/domain/versions";
+import { insertAt, type Lens } from "@/domain/people/cast";
+import type { Phrase } from "@/domain/recipe/recipe";
+import { sameText } from "@/domain/recipe/versions";
 import { emptiedAtom } from "@/features/prompt/state";
 import { useTapGuard } from "@/features/prompt/use-tap-guard";
 import { recipeAtom } from "@/state/studio";

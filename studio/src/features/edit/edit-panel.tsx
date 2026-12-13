@@ -4,8 +4,8 @@
 // hold, who is kept as the Prompt tab writes them, and how many takes. The bar at the bottom sends it.
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
-import { portrait } from "@/domain/compose";
-import type { Person } from "@/domain/recipe";
+import { portrait } from "@/domain/recipe/compose";
+import type { Person } from "@/domain/recipe/recipe";
 import { EditLineage } from "@/features/edit/edit-lineage";
 import { MaskSummary } from "@/features/edit/mask-summary";
 import { Passes } from "@/features/edit/passes";

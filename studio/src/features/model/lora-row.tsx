@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { setLoraFamily, setTrigger } from "@/data/db/lora-notes";
 import { shortName } from "@/domain/format";
-import type { StackLora } from "@/domain/recipe";
+import type { StackLora } from "@/domain/recipe/recipe";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { cn } from "@/ui/cn";

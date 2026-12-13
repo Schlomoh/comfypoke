@@ -10,12 +10,12 @@ import { addPending, dropPending, pendingIds, pendingMeta } from "@/data/db/pend
 import { loadImage, saveRender } from "@/data/db/renders";
 import { useSpace, type Space } from "@/data/db/space";
 import { imageRef, openImage, openPreview, pngSize, withImages, type Transport } from "@/data/images";
-import type { FacePerson } from "@/domain/face";
 import { errorText } from "@/domain/format";
-import { isUpscale, type Job } from "@/domain/job";
-import { recordOf } from "@/domain/record";
-import type { Edit, JobMeta, Params, Render, Upscale } from "@/domain/render";
-import { retouchOf } from "@/domain/setup";
+import { isUpscale, type Job } from "@/domain/library/job";
+import { recordOf } from "@/domain/library/record";
+import type { Edit, JobMeta, Params, Render, Upscale } from "@/domain/library/render";
+import { retouchOf } from "@/domain/looks/setup";
+import type { FacePerson } from "@/domain/people/face";
 import { jobsAtom, viewerAtom } from "@/state/studio";
 import { notify } from "@/ui/notify";
 

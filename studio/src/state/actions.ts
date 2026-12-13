@@ -7,10 +7,10 @@ import { Locked } from "@/data/api";
 import { removeRender, useRenders } from "@/data/db/renders";
 import { lockApp, useCatalog } from "@/data/queries";
 import { errorText } from "@/domain/format";
-import { placeIn } from "@/domain/lineage";
+import { placeIn } from "@/domain/library/lineage";
+import { withUpscales, type Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import { EMPTY, fromSize, legacyUnet, phrase, type Recipe } from "@/domain/recipe";
-import { withUpscales, type Render } from "@/domain/render";
+import { EMPTY, fromSize, legacyUnet, phrase, type Recipe } from "@/domain/recipe/recipe";
 import { upscaleOf } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
 import {

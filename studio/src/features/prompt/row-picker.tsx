@@ -1,10 +1,10 @@
 // The picker under a row's sheet: it adds a phrase to the row, or a version to the phrase picked above.
 import { useAtom } from "jotai";
 
-import { editPhrase, editRow, isPerson, ownerOf, rowDef, type RowRef } from "@/domain/cast";
-import type { Presets } from "@/domain/prompt-catalog";
-import { phrase, type Phrase } from "@/domain/recipe";
-import { says, sameText } from "@/domain/versions";
+import { editPhrase, editRow, isPerson, ownerOf, rowDef, type RowRef } from "@/domain/people/cast";
+import type { Presets } from "@/domain/presets/prompt-catalog";
+import { phrase, type Phrase } from "@/domain/recipe/recipe";
+import { says, sameText } from "@/domain/recipe/versions";
 import { PresetPicker } from "@/features/prompt/preset-picker";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";

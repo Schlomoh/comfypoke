@@ -6,7 +6,7 @@ import { Studio } from "@/app/studio";
 import { migrate } from "@/data/db/migrate";
 import { closeSpace, type Space } from "@/data/db/space";
 import { errorText } from "@/domain/format";
-import type { Recipe } from "@/domain/recipe";
+import type { Recipe } from "@/domain/recipe/recipe";
 import { WorkspaceList } from "@/features/workspaces/workspace-list";
 import { WorkspaceProvider } from "@/state/provider";
 import { Button } from "@/ui/button";

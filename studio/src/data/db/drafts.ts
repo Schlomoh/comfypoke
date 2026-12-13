@@ -3,7 +3,7 @@ import { sealJson, unsealJson } from "@/data/crypto";
 import { db } from "@/data/db/schema";
 import type { Space } from "@/data/db/space";
 import { parseRecipe } from "@/domain/parse";
-import type { Recipe } from "@/domain/recipe";
+import type { Recipe } from "@/domain/recipe/recipe";
 
 export async function loadDraft(space: Space) {
   const row = await db.drafts.get(space.id);

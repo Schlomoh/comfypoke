@@ -7,9 +7,16 @@ import { useLoraNotes } from "@/data/db/lora-notes";
 import { updateSaved, useSavedList } from "@/data/db/saved";
 import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
-import { resolve } from "@/domain/catalog";
-import { handedOver, reassign, syncCastLoras, triggersOf, withLora, type Handoff } from "@/domain/loras";
-import type { StackLora } from "@/domain/recipe";
+import { resolve } from "@/domain/looks/catalog";
+import {
+  handedOver,
+  reassign,
+  syncCastLoras,
+  triggersOf,
+  withLora,
+  type Handoff,
+} from "@/domain/looks/loras";
+import type { StackLora } from "@/domain/recipe/recipe";
 import { recipeAtom } from "@/state/studio";
 
 /** Mounted once, by the studio. */
@@ -51,7 +58,7 @@ export function useTriggers() {
 }
 
 /** Keeps the cast's character LoRAs in the stack as people come and go, saved characters change and the family
- * changes (domain/loras.ts). Nothing moves while the model list loads. */
+ * changes (domain/looks/loras.ts). Nothing moves while the model list loads. */
 export function useCastLoras() {
   const store = useStore();
   const cast = useAtomValue(recipeAtom).cast;

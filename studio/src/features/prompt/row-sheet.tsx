@@ -2,8 +2,8 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { usePresets } from "@/data/db/prompt-catalog";
-import { nameOf, ownerOf, phrasesOf, rowDef, rowLens } from "@/domain/cast";
-import { moved } from "@/domain/loras";
+import { moved } from "@/domain/looks/loras";
+import { nameOf, ownerOf, phrasesOf, rowDef, rowLens } from "@/domain/people/cast";
 import { PhraseCard } from "@/features/prompt/phrase-card";
 import { RowPicker } from "@/features/prompt/row-picker";
 import { openAtom } from "@/features/prompt/state";

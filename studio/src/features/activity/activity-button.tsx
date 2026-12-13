@@ -5,7 +5,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import type { Gpu } from "@/data/api";
 import { idlesIn, useGpu } from "@/data/queries";
 import { clock } from "@/domain/format";
-import { progress, running, status, type Job } from "@/domain/job";
+import { progress, running, status, type Job } from "@/domain/library/job";
 import { LABEL, TONE } from "@/features/activity/gpu-state";
 import { useNow } from "@/features/activity/use-now";
 import { layerAtom, liveJobsAtom } from "@/state/studio";

@@ -3,9 +3,9 @@
 import { editPresets } from "@/data/db/prompt-catalog";
 import { updateSaved } from "@/data/db/saved";
 import type { Space } from "@/data/db/space";
-import { addChunk } from "@/domain/prompt-catalog";
-import { phrase, type Phrase } from "@/domain/recipe";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
+import { addChunk } from "@/domain/presets/prompt-catalog";
+import { phrase, type Phrase } from "@/domain/recipe/recipe";
 import { notify } from "@/ui/notify";
 
 /** The outfit a dressed image wears, or null for anything else. */

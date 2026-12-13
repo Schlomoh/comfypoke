@@ -4,7 +4,7 @@ import { createStore, Provider } from "jotai";
 import { useState, type ReactNode } from "react";
 
 import { SpaceContext, type Space } from "@/data/db/space";
-import type { Recipe } from "@/domain/recipe";
+import type { Recipe } from "@/domain/recipe/recipe";
 import { recipeAtom } from "@/state/studio";
 
 export function WorkspaceProvider({
