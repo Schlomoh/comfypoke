@@ -12,7 +12,7 @@ import urllib.request
 from render import REPO, config, default_url
 
 sys.path.insert(0, str(REPO))
-from tests.samples import samples  # noqa: E402
+from tests.samples import FILES, samples  # noqa: E402
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("--url", default=None)
@@ -23,17 +23,19 @@ with urllib.request.urlopen(req, timeout=300) as r:
     info = json.load(r)
 used = sorted({n["class_type"] for g in samples().values() for n in g.values()})
 missing = [c for c in used if c not in info]
-FILES = (".safetensors", ".gguf", ".pt", ".pth", ".bin", ".ckpt", ".onnx")
+def is_file(x) -> bool:
+    return isinstance(x, str) and x.lower().endswith(FILES)
 
 
-def no_files(spec):
-    """An input's spec with its choices emptied when they are files: a loader lists what is on the volume, the person's
-    own LoRAs and models included, and this file is committed to a public repo. The tests never check a file name."""
-    if isinstance(spec, list) and spec and isinstance(spec[0], list) and any(str(o).endswith(FILES) for o in spec[0]):
-        return [[], *spec[1:]]
-    if isinstance(spec, list) and len(spec) > 1 and isinstance(spec[1], dict) and any(str(o).endswith(FILES) for o in spec[1].get("options", [])):
-        return [spec[0], {**spec[1], "options": []}, *spec[2:]]
-    return spec
+def no_files(x):
+    """`x` with every file taken out, wherever it sits in a spec: a list holding one (a loader's choices, which are what
+    is on the volume, the owner's own LoRAs and models included) is emptied, a lone one (a default) blanked. This file
+    is committed to a public repo, and the tests never check a file name."""
+    if isinstance(x, list):
+        return [] if any(is_file(v) for v in x) else [no_files(v) for v in x]
+    if isinstance(x, dict):
+        return {k: no_files(v) for k, v in x.items()}
+    return "" if is_file(x) else x
 
 
 def public(node: dict) -> dict:
