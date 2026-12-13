@@ -81,7 +81,7 @@ export function splitStrip(px: Uint8ClampedArray, width: number, height: number,
 }
 
 /** What came back as `n` areas, ready to draw; null for one where nothing was found. */
-export async function areasOf(b64: string, n: number): Promise<(ImageBitmap | null)[]> {
+async function areasOf(b64: string, n: number): Promise<(ImageBitmap | null)[]> {
   const { px, width, height } = await pixelsOf(b64);
   const w = Math.floor(width / n);
   return Promise.all(

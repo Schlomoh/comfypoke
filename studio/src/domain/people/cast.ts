@@ -17,7 +17,7 @@ type Owner = Person | Scene;
 type Rows = Partial<Record<RowId, Phrase[]>>;
 
 export const kindOf = (key: Key): Kind => (key === "scene" ? "scene" : "person");
-export const defsOf = (kind: Kind) => (kind === "scene" ? SCENE_ROWS : PERSON_ROWS);
+const defsOf = (kind: Kind) => (kind === "scene" ? SCENE_ROWS : PERSON_ROWS);
 export function rowDef(id: RowId) {
   const def = ROWS.find((r) => r.id === id);
   if (!def) throw new Error(`no row ${id}`);
@@ -118,7 +118,7 @@ const snap = (ps: Phrase[] | undefined) =>
   JSON.stringify((ps ?? []).filter((p) => p.t.trim()).map(({ t, on, versions }) => [t, on, versions]));
 
 /** What a save keeps: the rows of its kind, without empty phrases. */
-export const rowsToSave = (kind: Kind, o: Owner): Rows =>
+const rowsToSave = (kind: Kind, o: Owner): Rows =>
   Object.fromEntries(defsOf(kind).map((d) => [d.id, (rowsOf(o)[d.id] ?? []).filter((p) => p.t.trim())]));
 
 /** A tab as a saved entry: a new one, or (with `s`) the update of the one it is linked to. */
@@ -132,7 +132,7 @@ export const toEntry = (kind: Kind, o: Owner, s?: Saved): Saved => ({
 });
 
 /** A saved entry's rows as new phrases, with ids of their own so two tabs never share one. */
-export const freshRows = (kind: Kind, s: Saved) =>
+const freshRows = (kind: Kind, s: Saved) =>
   Object.fromEntries(
     defsOf(kind).map((d) => [
       d.id,
