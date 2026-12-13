@@ -89,7 +89,8 @@ async def check_cross_origin(url, key):
                 status = 101
         except aiohttp.WSServerHandshakeError as e:
             status = e.status
-        check("websocket from another origin is 403", status == 403, str(status))
+        # the gate answers 403, but Modal's proxy turns any refused handshake into 500 (no key gets 500 too)
+        check("websocket from another origin is refused", status != 101, str(status))
     async with aiohttp.ClientSession() as s:  # no Basic auth: that alone would sign in
         async with s.get(f"{url}/?key={key}", allow_redirects=False, headers={"Accept": "text/html"}) as r:
             check("?key= in the URL no longer signs in", r.status == 200 and not r.cookies, f"{r.status} {list(r.cookies)}")
