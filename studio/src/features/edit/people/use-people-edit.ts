@@ -64,9 +64,9 @@ export function usePeopleEdit() {
     if (!count) return "pick someone to dress or a face to redraw";
     if (sent.length > FACE_PEOPLE) return `at most ${FACE_PEOPLE} people in one edit`;
     const bare = dressed.find((p) => !outfitPieces(p.person).length);
-    if (bare) return `say what ${bare.person.name || "they"} wear`;
+    if (bare) return `say what ${bare.person.name ? `${bare.person.name} wears` : "they wear"}`;
     const arealess = dressed.find((p) => !own(p));
-    if (arealess) return `find or paint ${arealess.person.name || "their"}'s area`;
+    if (arealess) return `find or paint ${arealess.person.name ? `${arealess.person.name}'s` : "their"} area`;
     if (dressed.length && !dresser) return "save a Z-Image look to dress with";
     if (redrawn.length && !look) return "pick a look to redraw faces with";
     return null;

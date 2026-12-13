@@ -153,7 +153,7 @@ function RunningBar({ job }: { job: Job }) {
       <span className="font-mono text-faint tabular-nums" aria-hidden>
         {elapsed}s
       </span>
-      <span className="min-w-0 flex-1 truncate text-faint">
+      <span className="min-w-0 flex-1 truncate font-mono text-faint">
         <span className="max-sm:hidden">{job.params && describe(job.params)}</span>
       </span>
       <Button onClick={() => cancel(job.id)}>Cancel</Button>
@@ -225,7 +225,7 @@ export function Stage() {
       </div>
       <div
         className={cn(
-          "flex min-h-12 [scrollbar-width:none] items-center gap-2 overflow-x-auto border-t border-line bg-panel px-3 py-1 font-mono text-xs",
+          "flex min-h-12 [scrollbar-width:none] items-center gap-2 overflow-x-auto border-t border-line bg-panel px-3 py-1 text-xs",
           strip && !job && "max-lg:hidden",
         )}
       >
