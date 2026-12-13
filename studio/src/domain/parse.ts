@@ -26,11 +26,11 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const positiveOrNull = (v: unknown) => (finite(v) && v > 0 ? v : null);
 
-export const isStack = (ls: unknown): ls is StackLora[] =>
+const isStack = (ls: unknown): ls is StackLora[] =>
   Array.isArray(ls) &&
   ls.every((l) => isRecord(l) && isText(l.name) && finite(l.strength) && typeof l.on === "boolean");
 
-export function cleanPhrases(v: unknown): Phrase[] {
+function cleanPhrases(v: unknown): Phrase[] {
   return list(v)
     .filter(isRecord)
     .filter((p): p is Raw & { t: string } => isText(p.t) && p.t.trim() !== "")

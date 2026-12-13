@@ -31,7 +31,7 @@ export function useAlbumsSync() {
 
 const plural = (n: number) => (n === 1 ? "1 image" : `${n} images`);
 
-export async function createAlbum(space: Space, name: string, parent: string | undefined) {
+async function createAlbum(space: Space, name: string, parent: string | undefined) {
   const a: Album = { id: crypto.randomUUID(), name, parent, createdAt: Date.now() };
   await putAlbum(space, a);
   return a;

@@ -1,17 +1,15 @@
 // A look at a render before an edit is sent: the fitted bodies (/api/body), what SAM finds by words or taps (/api/mask),
 // the faces and people's areas (/api/faces, /api/areas), and the face match (/api/face). Each is one GPU job with one
 // image (or a score), outside the library and never stored. What runs is kept here by a key, with its stage, so a look
-// keeps running when the tab that asked for it closes and the same one is not started twice; the body keeps its image.
+// keeps running when the tab that asked for it closes and the same one is not started twice.
 import { useEffect, useReducer } from "react";
 
-import { api, Locked, quietly, type ImageRef, type Started } from "@/data/api";
+import { api, quietly, type ImageRef, type Started } from "@/data/api";
 import { loadImage } from "@/data/db/renders";
 import type { Space } from "@/data/db/space";
 import { imageRef, openBase64, withImages, type Transport } from "@/data/images";
-import { lockApp } from "@/data/queries";
-import { errorText } from "@/domain/format";
 
-type Entry = { url?: string; stage?: string; error?: string };
+type Entry = { stage?: string };
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 const put = (key: string, e: Entry) => {
@@ -115,25 +113,3 @@ export const faceScore = async (
   if (score === undefined) throw new Error("the face match finished but no score came back");
   return score;
 };
-
-/** The preview for `key` as it stands, and `run` to start it (a lookAt, with its stage) unless it is there or on its
- * way; its image is kept. */
-export function usePreview(key: string) {
-  useLooks();
-  const entry = entries.get(key) ?? {};
-  const run = (look: (onStage: (stage: string) => void) => Promise<string>) => {
-    const now = entries.get(key); // not the render's copy: two taps before a re-render would start two jobs
-    if (now?.url || now?.stage) return;
-    put(key, { stage: "queued", error: undefined });
-    void (async () => {
-      try {
-        const b64 = await look((stage) => put(key, { stage }));
-        put(key, { url: `data:image/png;base64,${b64}`, stage: undefined });
-      } catch (e) {
-        if (e instanceof Locked) lockApp();
-        put(key, { error: e instanceof Locked ? undefined : errorText(e), stage: undefined });
-      }
-    })();
-  };
-  return { ...entry, run };
-}
