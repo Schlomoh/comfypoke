@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   byId,
   emptied,
+  inStepOrder,
   moving,
   pathName,
   placed,
@@ -38,6 +39,19 @@ const ids = (rs: Render[]) => rs.map((x) => x.id);
 const list = [a("alice", "Alice"), a("beach", "Beach", "alice"), a("city", "City", "alice"), a("bo", "Bo")];
 
 describe("albums", () => {
+  it("steps through the albums inside one as their tiles show: each one's own albums first, side by side by name", () => {
+    expect(inStepOrder(list, undefined)).toEqual(["beach", "city", "alice", "bo"]);
+    expect(inStepOrder(list, "alice")).toEqual(["beach", "city"]);
+    expect(inStepOrder(list, "beach")).toEqual([]);
+    expect(inStepOrder([...list, a("deep", "Deep", "beach")], undefined)).toEqual([
+      "deep",
+      "beach",
+      "city",
+      "alice",
+      "bo",
+    ]);
+  });
+
   it("names a path from the top level, and a deleted album as the top level", () => {
     const m = byId(list);
     expect(pathName(m, "beach")).toBe("Alice / Beach");

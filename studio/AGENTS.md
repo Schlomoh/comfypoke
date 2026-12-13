@@ -127,5 +127,6 @@ the app lives and why it works the way it does.
   goes into the recipe's `album`, the one worked in, carried as `JobMeta.album`. Deleting an album moves what it held
   up a level.
 - The library browses one album at a time or everything (`domain/library/library-filter.ts`, with ★ and a character on
-  top). Every "move to" opens the one picker (`albumPickAtom`, `features/albums/album-picker.tsx`).
+  top). Arrows and swipes step through the albums inside the one browsed before its own images, each
+  album's own albums first, as their tiles come first (`inStepOrder`, `sequenceAtom`); "into folders" switches that off. Every "move to" opens the one picker (`albumPickAtom`, `features/albums/album-picker.tsx`).
 - Keep outfit (a dressed image's ⋯) and Lookbook (the selection) are in `features/library`.

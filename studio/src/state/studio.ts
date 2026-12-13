@@ -4,7 +4,7 @@
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
-import type { Album } from "@/domain/library/albums";
+import { inStepOrder, type Album } from "@/domain/library/albums";
 import type { Job } from "@/domain/library/job";
 import {
   applyFilter,
@@ -74,14 +74,30 @@ export const stacksAtom = atom((get) => stacks(get(shownAtom)));
 export const unfoldedAtom = atom<ReadonlySet<string>>(new Set<string>());
 /** The stacks on screen: picked-over ones in a folded batch are not. Browsing and "select all" go by these. */
 export const visibleStacksAtom = atom((get) => visible(get(stacksAtom), get(unfoldedAtom)));
-/** Each shown image's stack, depth first, by id: where stepping goes on from an image left out of its trail. */
+/** Whether stepping through the images goes into the albums inside the one browsed, before its own images, as their
+ * tiles come first; off, it keeps to the album's own images. */
+export const stepIntoAlbumsAtom = atom(true);
+/** The stacks stepping goes through, album by album: those inside the one browsed (each with its own albums first),
+ * then its own. Browsing everything is one flat list already. */
+const steppedAtom = atom((get) => {
+  const f = get(libraryFilterAtom);
+  const albums = get(allAlbumsAtom);
+  const inside = f.everywhere || !get(stepIntoAlbumsAtom) ? [] : inStepOrder(albums, f.album || undefined);
+  return [
+    ...inside.map((album) => stacks(applyFilter(get(allRendersAtom), { ...f, album }, albums))),
+    get(stacksAtom),
+  ];
+});
+/** Each stepped image's stack, depth first, by id: where stepping goes on from an image left out of its trail. */
 export const orderOfAtom = atom(
   (get) =>
     new Map(
-      get(stacksAtom).flatMap((s) => {
-        const ids = depthFirst(s).map((m) => m.id);
-        return ids.map((id) => [id, ids]);
-      }),
+      get(steppedAtom)
+        .flat()
+        .flatMap((s) => {
+          const ids = depthFirst(s).map((m) => m.id);
+          return ids.map((id) => [id, ids]);
+        }),
     ),
 );
 /** How many images the ★ would leave, with the rest of the filter as it is. */
@@ -133,5 +149,7 @@ export const cursorAtom = atom((get) => {
  * flight, then each stack's trail (domain/library/lineage.ts: all of it depth first, or only its bests). */
 export const sequenceAtom = atom((get) => [
   ...get(liveJobsAtom).map((j) => j.id),
-  ...get(visibleStacksAtom).flatMap((s) => trail(s).map((m) => m.id)),
+  ...get(steppedAtom).flatMap((level) =>
+    visible(level, get(unfoldedAtom)).flatMap((s) => trail(s).map((m) => m.id)),
+  ),
 ]);
