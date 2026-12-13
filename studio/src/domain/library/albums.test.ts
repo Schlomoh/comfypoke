@@ -43,7 +43,13 @@ describe("albums", () => {
     expect(inStepOrder(list, undefined)).toEqual(["beach", "city", "alice", "bo"]);
     expect(inStepOrder(list, "alice")).toEqual(["beach", "city"]);
     expect(inStepOrder(list, "beach")).toEqual([]);
-    expect(inStepOrder([...list, a("deep", "Deep", "beach")], undefined)).toEqual(["deep", "beach", "city", "alice", "bo"]);
+    expect(inStepOrder([...list, a("deep", "Deep", "beach")], undefined)).toEqual([
+      "deep",
+      "beach",
+      "city",
+      "alice",
+      "bo",
+    ]);
   });
 
   it("names a path from the top level, and a deleted album as the top level", () => {
