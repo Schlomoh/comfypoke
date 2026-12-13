@@ -21,6 +21,8 @@ jobs:
       - run: uv sync --frozen
       - name: Python compiles
         run: uv run python -m compileall -q comfy_modal comfy_nodes tools
+      - name: Python lints
+        run: uv run ruff check .
       - name: Shell and JS parse
         run: |
           bash -n tools/sync.sh

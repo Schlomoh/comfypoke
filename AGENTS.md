@@ -73,7 +73,8 @@ explains where things are and how to change them without breaking the deployment
   `VERIFIED` with its settings; a model file format is one entry in `LOADERS` plus its node pack.
 - Tests: `uv run pytest -q tests` builds every graph (`tests/samples.py`) and checks it against ComfyUI's node
   definitions in `tests/object_info.json`; after adding a node type or pack, deploy and refresh that file with
-  `uv run tools/object_info_snapshot.py`. `npm --prefix studio test` runs vitest on the pure domain code. CI runs both.
+  `uv run tools/object_info_snapshot.py`. `npm --prefix studio test` runs vitest on the pure domain code. `uv run ruff check .` lints the Python (the rules are
+  in `pyproject.toml`). CI runs all three.
 - Studio app layers, each importing only from the ones below it (lint enforces it): `src/ui` (the
   primitives: Button, Chip, Segmented, Checkbox, fields, Modal and Sheet, Popover and Tip on the native Popover
   API, Note; the only place a raw `<button>`, `<input>` or `<dialog>` may appear), `src/domain` (plain TypeScript: the recipe, its

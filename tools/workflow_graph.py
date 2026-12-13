@@ -86,14 +86,17 @@ class Graph:
         n = {"id": nid, "type": ntype, "pos": list(pos), "size": [320, 60 + 26 * (len(widgets) + len(in_names))],
              "flags": {}, "order": nid, "mode": 0, "inputs": [], "outputs": [], "properties": {"Node name for S&R": ntype},
              "widgets_values": list(widgets)}
-        if title: n["title"] = title
-        if color: n["color"], n["bgcolor"] = color
+        if title:
+            n["title"] = title
+        if color:
+            n["color"], n["bgcolor"] = color
         api_inputs = {}
         for name, (src, slot) in inputs.items():  # SPEC inputs first, then widgets driven by a link
             lid = len(links) + 1
             links.append([lid, src, slot, nid, len(n["inputs"]), SPEC[nodes[src - 1]["type"]][1][slot]])
             entry = {"name": name, "type": links[-1][5], "link": lid}
-            if name not in in_names: entry["widget"] = {"name": name}
+            if name not in in_names:
+                entry["widget"] = {"name": name}
             n["inputs"].append(entry)
             nodes[src - 1]["outputs"][slot]["links"].append(lid)
             api_inputs[name] = [str(src), slot]
