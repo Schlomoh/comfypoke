@@ -77,7 +77,7 @@ def test_open_prompt_refuses_data_that_is_not_a_sealed_image():
 def test_keyed_graphs_may_hold_only_the_studios_node_classes():
     for name, g in samples().items():  # every studio graph passes
         assert seal.unlisted(g) == [], name
-    added = set(re.findall(r'\.add\("(\w+)"', (Path(__file__).parents[1] / "comfy_modal" / "studio" / "graphs.py").read_text()))
+    added = set(re.findall(r'\.add\("(\w+)"', "".join(p.read_text() for p in (Path(__file__).parents[1] / "comfy_modal" / "studio" / "graphs").glob("*.py"))))
     assert added <= seal.SEALED_CLASSES, added - seal.SEALED_CLASSES  # graphs a sample may not reach yet
     g = {**samples()["render krea2"], "99": {"class_type": "ImageScale", "inputs": {}}}
     assert seal.unlisted(g) == ["ImageScale"]

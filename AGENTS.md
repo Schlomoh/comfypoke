@@ -11,7 +11,7 @@ explains where things are and how to change them without breaking the deployment
 - A third, lighter piece: the studio endpoint (`comfy_modal/studio/`: `endpoint.py`, the API in `api/`), a
   FastAPI function on its own slim image that serves the phone app in `studio/` (React, Vite,
   TypeScript; `studio/dist` must be built before a deploy) and calls `Worker` directly with the
-  graphs in `comfy_modal/studio/graphs.py`. Jobs live in that one container's memory
+  graphs in `comfy_modal/studio/graphs/`. Jobs live in that one container's memory
   (`max_containers=1`) and stream as server-sent events that end after 100 s and resume with
   Last-Event-ID, because Modal cuts any HTTP response at 150 s. Images reach the phone through
   `SaveImageWebsocket` and are stored in the browser's IndexedDB; nothing is written to a volume.
@@ -66,7 +66,8 @@ explains where things are and how to change them without breaking the deployment
   in ComfyUI's order and the widget names in the order the node declares them. Read them from the
   running server with `GET /api/object_info/<NodeType>`. A wrong order does not error: the GUI shows
   the values under the wrong widgets and the API prompt sends them to the wrong inputs.
-- Studio: its graphs are `comfy_modal/studio/graphs.py`, built with `graph.py` beside it: `G.add` hands out node ids,
+- Studio: its graphs are `comfy_modal/studio/graphs/` (`models.py` the families and files, `parts.py` what every graph is
+  built from, `renders.py` and `people.py` the graphs), built with `comfy_modal/studio/graph.py`: `G.add` hands out node ids,
   so no id means anything. A node the studio watches carries a `stage` (what the phone shows while it runs) or a
   `role` (`sampler`, `dresser`, `swapper`, `upscaler`, `output`) in its `_meta`; the API and the mock read those
   back. A model family (encoder, VAE, sampling) is one entry in `FAMILIES`; a file tested with the studio goes in
