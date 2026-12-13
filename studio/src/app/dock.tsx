@@ -15,7 +15,11 @@ function Estimate({ g }: { g: Action }) {
   if (g.blocked) return <>{g.blocked}</>;
   return (
     <>
-      {g.seconds == null ? "no estimate yet" : `≈ ${duration(g.seconds)} · $${g.cost?.toFixed(3) ?? "?"}`}
+      {g.seconds == null ? (
+        "no estimate yet"
+      ) : (
+        <span className="font-mono tabular-nums">{`≈ ${duration(g.seconds)} · $${g.cost?.toFixed(3) ?? "?"}`}</span>
+      )}
       {g.booting && " + boot"}
       {g.stopAfter && " · GPU stops after"}
     </>
@@ -46,7 +50,7 @@ export function Dock({ g: generate, edit }: { g: Generate; edit?: EditAction }) 
       )}
       {!edit && <RunLine />}
       <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1 font-mono text-xs leading-snug text-faint tabular-nums">
+        <div className="min-w-0 flex-1 text-xs leading-snug text-faint">
           {edit && <div className="truncate text-muted">{edit.label}</div>}
           {/* why Generate is off wraps rather than truncates: it is the one line that says */}
           <div className={cn(g.blocked ? "line-clamp-2 text-muted" : "truncate")}>

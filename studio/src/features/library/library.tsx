@@ -149,7 +149,7 @@ export function Library({ column = false }: { column?: boolean }) {
       {jobs.length + shown.length + folders.length === 0 ? (
         <p className="px-4 py-6 font-mono text-xs text-faint">{emptyText(filter)}</p>
       ) : (
-        <div className="grid grid-cols-3 gap-px bg-line p-px sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-3 gap-px sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-3">
           {folders.map(({ album, count, cover }) => (
             <AlbumTile
               key={album.id}
