@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-STATIC = Path("/root/studio")  # the built studio/dist (studio.py)
+STATIC = Path("/root/studio")  # the built studio/dist (studio/endpoint.py)
 
 
 @functools.cache

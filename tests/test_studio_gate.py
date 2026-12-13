@@ -8,10 +8,15 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 with mock.patch.dict(os.environ, {"COMFY_ACCESS_KEY": "test-key-0123456789abcdef"}):
+    # Each module reads the environment when it is imported, so all of them are imported afresh here, and every test
+    # takes them from this file: a copy imported before this point would hold another key.
     for name in [m for m in sys.modules if m.startswith("comfy_modal.studio.api")]:
-        del sys.modules[name]  # each module reads the environment when it is imported
+        del sys.modules[name]
+    import comfy_modal.studio
+    vars(comfy_modal.studio).pop("api", None)  # else `from comfy_modal.studio import api` hands back the old one
     from comfy_modal.studio import api as studio_api
-    from comfy_modal.studio.api import gate
+    from comfy_modal.studio.api import gate, images, inputs, runner
+    from comfy_modal.studio.api import job as jobs
 
 KEY = gate.KEY
 SELF = "http://testserver"  # TestClient's Host

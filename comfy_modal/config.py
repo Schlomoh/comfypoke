@@ -61,7 +61,7 @@ STUDIO_JOB_TTL = 900  # seconds a finished image waits in memory for a phone tha
 # "Stop the GPU when the queue is done" waits this long after the last job: an automatic upscale is
 # sent by the phone a moment after its render is stored, and should not boot a fresh worker.
 STUDIO_STOP_GRACE_SECONDS = 20
-# The studio runs in one container of 2 GB (studio.py), and an OOM there loses every job and cached image at once.
+# The studio runs in one container of 2 GB (studio/endpoint.py), and an OOM there loses every job and cached image at once.
 # Its memory is the image cache, the jobs' events (a 4 MP PNG is 10 to 20 MB of base64) and what a request holds.
 STUDIO_IMAGE_CACHE_MB = 400  # sealed images sent once and referred to by hash (studio/api/images.py)
 STUDIO_JOB_MEMORY_MB = 600  # jobs' images and previews; past it the oldest a phone has collected go, then new jobs wait

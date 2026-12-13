@@ -7,9 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 from comfy_modal import config
-from comfy_modal.studio.api import gate, images, inputs, runner
-from comfy_modal.studio.api import job as jobs
-from tests.test_studio_gate import SELF, client
+from tests.test_studio_gate import SELF, client, gate, images, inputs, jobs, runner
 
 GOOD = {"unet": "z_image_turbo_bf16.safetensors", "prompt": "a cat"}
 
