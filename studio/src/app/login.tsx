@@ -33,6 +33,10 @@ export function Login() {
         className="flex w-full max-w-sm flex-col gap-3 border border-line bg-panel p-5"
       >
         <h1 className="font-mono text-xs font-semibold tracking-[0.2em]">STUDIO</h1>
+        <Note tone="ink">
+          Describe people and a scene in rows of phrases, render them on your GPU, and compare, edit and keep
+          the best. Everything stays on this device.
+        </Note>
         <Note tone="muted">Paste the contents of .access_key from the repo you deployed.</Note>
         <Input type="text" name="username" autoComplete="username" value="studio" hidden readOnly />
         <Input
