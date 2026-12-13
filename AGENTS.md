@@ -157,7 +157,9 @@ explains where things are and how to change them without breaking the deployment
   base64 (`studio/src/data/images.ts`); the studio keeps them in memory and answers 410 for one it lost, and the
   phone uploads it again (412 for an image key wrapped for an older deploy: the phone fetches the new public key). A render can have a finish pass: another setup over the whole image at a strength.
 - Console: `tools/console.py` is a questionary menu; each entry is a function in the `ACTIONS` table that
-  shells out to the other tools and prints the command it runs. Add an entry there, not a new script.
+  shells out to the other tools and prints the command it runs. Add an entry there, not a new script. Its helpers
+  are beside it: `console_term.py` (run, ask), `console_settings.py` (.env, tokens, the sync folder) and
+  `console_volumes.py` (models and the file browser).
 - Frontend: the badge is plain JS on ComfyUI's extension API (`app.registerExtension`,
   `app.extensionManager.registerSidebarTab`). No build step. The studio app is the exception:
   `npm --prefix studio run build`, which the console's Deploy runs, and CI runs its `check` too.
