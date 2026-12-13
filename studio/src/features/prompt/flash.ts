@@ -8,6 +8,6 @@ export function flash(id: string) {
   if (top < body.scrollTop || top + el.offsetHeight > body.scrollTop + body.clientHeight)
     body.scrollTop = Math.max(0, top - (body.clientHeight - el.offsetHeight) / 2);
   el.classList.remove("flash-card");
-  void el.offsetWidth; // restart the animation
+  el.getBoundingClientRect(); // a reflow between the two restarts the animation
   el.classList.add("flash-card");
 }
