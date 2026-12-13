@@ -1,12 +1,12 @@
 // Where in the library's folders the grid is: the path back up, a new folder here, and Everything (every image at
 // once, folders ignored). Inside a folder: send new renders into it, rename, move or delete it.
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
-import { byId, pathOf, placed } from "@/domain/library/albums";
+import { byId, inStepOrder, pathOf, placed } from "@/domain/library/albums";
 import { NameSheet } from "@/features/albums/name-sheet";
 import { useAlbumActions } from "@/state/albums";
-import { allAlbumsAtom, filterAtom, libraryFilterAtom, recipeAtom } from "@/state/studio";
+import { allAlbumsAtom, filterAtom, libraryFilterAtom, recipeAtom, stepIntoAlbumsAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 
 export function AlbumBar() {
@@ -21,6 +21,8 @@ export function AlbumBar() {
   const here = f.everywhere ? undefined : path.at(-1);
   const go = (album: string | undefined) => setFilter((x) => ({ ...x, album: album ?? "" }));
   const working = !!here && here.id === current;
+  const [stepInto, setStepInto] = useAtom(stepIntoAlbumsAtom);
+  const nested = !f.everywhere && inStepOrder(list, f.album || undefined).length > 0;
 
   return (
     <div className="flex flex-col gap-2">
@@ -64,6 +66,20 @@ export function AlbumBar() {
             </>
           )}
         </nav>
+        {nested && (
+          <Button
+            variant="text"
+            aria-pressed={stepInto}
+            onClick={() => setStepInto(!stepInto)}
+            title={
+              stepInto
+                ? "Arrows and swipes go through the folders in here too, before its own images: off keeps to this folder"
+                : "Arrows and swipes keep to this folder: on goes through the folders in here too, before its own images"
+            }
+          >
+            into folders
+          </Button>
+        )}
         {!f.everywhere && (
           <Button variant="text" onClick={() => setNaming("new")} title="A new folder in this one">
             + Folder

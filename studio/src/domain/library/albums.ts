@@ -37,6 +37,11 @@ const childrenOf = (list: readonly Album[], parent: string | undefined) => {
     .toSorted((a, b) => a.name.localeCompare(b.name));
 };
 
+/** The albums inside `parent` (undefined: the top level) in the order stepping goes through their images: each one's own
+ * albums before it, as an album's tiles come before its images, and albums side by side by name. */
+export const inStepOrder = (list: readonly Album[], parent: string | undefined): string[] =>
+  childrenOf(list, parent).flatMap((a) => [...inStepOrder(list, a.id), a.id]);
+
 /** The album and every album inside it, at any depth. */
 export function within(list: readonly Album[], id: string): Set<string> {
   const out = new Set([id]);
