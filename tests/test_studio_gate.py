@@ -1,4 +1,4 @@
-"""comfy_modal/studio_api.py's gate: the cookie is a derived token, and only this origin may change state (S1, S7)."""
+"""comfy_modal/studio/api/gate.py: the cookie is a derived token, and only this origin may change state (S1, S7)."""
 import hashlib
 import hmac
 import os
@@ -8,10 +8,17 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 with mock.patch.dict(os.environ, {"COMFY_ACCESS_KEY": "test-key-0123456789abcdef"}):
-    sys.modules.pop("comfy_modal.studio_api", None)
-    from comfy_modal import studio_api
+    # Each module reads the environment when it is imported, so all of them are imported afresh here, and every test
+    # takes them from this file: a copy imported before this point would hold another key.
+    for name in [m for m in sys.modules if m.startswith("comfy_modal.studio.api")]:
+        del sys.modules[name]
+    import comfy_modal.studio
+    vars(comfy_modal.studio).pop("api", None)  # else `from comfy_modal.studio import api` hands back the old one
+    from comfy_modal.studio import api as studio_api
+    from comfy_modal.studio.api import gate, images, inputs, runner  # noqa: F401  (test_studio_limits takes them from here)
+    from comfy_modal.studio.api import job as jobs  # noqa: F401
 
-KEY = studio_api.KEY
+KEY = gate.KEY
 SELF = "http://testserver"  # TestClient's Host
 EVIL = {"Origin": "https://evil--x.modal.run", "Sec-Fetch-Site": "same-site"}
 
@@ -19,7 +26,7 @@ EVIL = {"Origin": "https://evil--x.modal.run", "Sec-Fetch-Site": "same-site"}
 def client(signed_in=True) -> TestClient:
     c = TestClient(studio_api.api, base_url=SELF)
     if signed_in:
-        c.cookies.set(studio_api.COOKIE, studio_api.TOKEN)
+        c.cookies.set(gate.COOKIE, gate.TOKEN)
     return c
 
 
@@ -29,7 +36,7 @@ def test_login_sets_a_derived_token_not_the_key():
     cookie = r.headers["set-cookie"]
     assert cookie.startswith("__Host-studio_key=") and KEY not in cookie
     assert "Path=/" in cookie and "Secure" in cookie and "Domain" not in cookie
-    assert studio_api.TOKEN == hmac.new(KEY.encode(), b"studio-v1", hashlib.sha256).hexdigest()
+    assert gate.TOKEN == hmac.new(KEY.encode(), b"studio-v1", hashlib.sha256).hexdigest()
 
 
 def test_wrong_key_and_text_plain_login_are_refused():
@@ -40,7 +47,7 @@ def test_wrong_key_and_text_plain_login_are_refused():
 
 def test_raw_key_or_old_cookie_does_not_unlock():
     c = client(False)
-    c.cookies.set(studio_api.COOKIE, KEY)
+    c.cookies.set(gate.COOKIE, KEY)
     assert c.get("/api/transport").status_code == 401
     c = client(False)
     c.cookies.set("studio_key", KEY)
@@ -88,7 +95,7 @@ def test_a_route_that_raises_still_gets_the_headers():
         raise RuntimeError("boom")
     try:
         r = TestClient(studio_api.api, base_url=SELF, raise_server_exceptions=False)
-        r.cookies.set(studio_api.COOKIE, studio_api.TOKEN)
+        r.cookies.set(gate.COOKIE, gate.TOKEN)
         r = r.get("/api/test-raises")
         assert r.status_code == 500 and "frame-ancestors 'none'" in r.headers["content-security-policy"]
     finally:

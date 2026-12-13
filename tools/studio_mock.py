@@ -1,4 +1,4 @@
-"""The studio app against a fake GPU worker: the real comfy_modal/studio_api.py, with the Worker, the
+"""The studio app against a fake GPU worker: the real comfy_modal/studio/api, with the Worker, the
 worker's heartbeat, the models volume and the billing API replaced by stand-ins. No Modal calls and
 nothing billed. Renders are flat colors with a few seconds of fake progress; upscales are the image
 scaled up; a repaint or a dressing is the image with each mask sent tinted violet, each redrawn face pink; SAM's find
@@ -29,12 +29,14 @@ sys.path.insert(0, str(ROOT))
 import modal  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
-from comfy_modal import config, graph, seal  # noqa: E402
+from comfy_modal import config, seal  # noqa: E402
+from comfy_modal.studio import graph  # noqa: E402
 
-PRIVATE, os.environ[config.TRANSPORT_PUBLIC_ENV] = seal.mint()  # read when studio_api is imported
+PRIVATE, os.environ[config.TRANSPORT_PUBLIC_ENV] = seal.mint()  # read when the api is imported
 TRANSPORT = seal.load_private(PRIVATE)
 
-from comfy_modal import studio_api  # noqa: E402
+from comfy_modal.studio import api as studio_api  # noqa: E402
+from comfy_modal.studio.api import gpu, job  # noqa: E402
 
 STEP_SECONDS = 0.4
 
@@ -197,10 +199,10 @@ class Models:
         self.listdir = Remote(self._ls)
 
 
-studio_api._worker = lambda: Worker()
+job.worker = lambda: Worker()
 modal.Dict.from_name = staticmethod(lambda *a, **k: Heartbeat())
 modal.Volume.from_name = staticmethod(lambda *a, **k: Models())
-studio_api._billing.update(at=time.time() + 1e9, data={"used": 0.0, "left": 30.0, "monthly": 30})
+gpu.billing.update(at=time.time() + 1e9, data={"used": 0.0, "left": 30.0, "monthly": 30})
 
 if __name__ == "__main__":
     import uvicorn

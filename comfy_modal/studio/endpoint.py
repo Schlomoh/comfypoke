@@ -1,16 +1,16 @@
 """The studio endpoint: a small CPU container that serves the phone app (studio/dist) and its API
-(studio_api.py). It calls Worker directly, so the ComfyUI GUI container stays asleep while the
+(api/). It calls Worker directly, so the ComfyUI GUI container stays asleep while the
 studio is in use. URL: https://<workspace>--comfypoke-studio.modal.run"""
 from pathlib import Path
 
 import modal
 
-from . import config, seal
-from .app import app
-from .pins import pinned
-from .ui import read_access_key
+from .. import config, seal
+from ..app import app
+from ..pins import pinned
+from ..ui import read_access_key
 
-DIST = Path(__file__).resolve().parents[1] / "studio" / "dist"
+DIST = Path(__file__).resolve().parents[2] / "studio" / "dist"
 if modal.is_local() and not (DIST / "index.html").exists():
     raise SystemExit("studio/dist is missing: run `npm --prefix studio ci && npm --prefix studio run build` before deploying")
 
@@ -26,7 +26,7 @@ image = (
 @app.function(
     image=image,
     cpu=0.25,
-    memory=2048,  # holds the images phones sent (studio_api._images)
+    memory=2048,  # holds the images phones sent (api/images.py)
     max_containers=1,  # jobs live in this container's memory, so there must be exactly one
     scaledown_window=config.STUDIO_IDLE_SECONDS,
     timeout=config.WORKER_CALL_TIMEOUT,
@@ -35,6 +35,6 @@ image = (
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app()
 def studio():
-    from .studio_api import api  # FastAPI is installed in this image only
+    from .api import api  # FastAPI is installed in this image only
 
     return api

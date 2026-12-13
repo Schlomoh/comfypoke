@@ -48,7 +48,7 @@ WORKER_TIMEOUT_SECONDS = 900
 # anything to do with the picture. An hour is past the point where you would want it to stop.
 WORKER_CALL_TIMEOUT = 3600
 
-# The phone app's endpoint (comfy_modal/studio.py). A render keeps running after the phone drops
+# The phone app's endpoint (comfy_modal/studio/endpoint.py). A render keeps running after the phone drops
 # its connection, and the image waits in that container's memory until the phone fetches it. A
 # running render is not a Modal input, so a phone locked mid-render sends nothing and the window
 # below is all that keeps the container: it must outlast WORKER_TIMEOUT_SECONDS plus a cold boot.
@@ -61,9 +61,9 @@ STUDIO_JOB_TTL = 900  # seconds a finished image waits in memory for a phone tha
 # "Stop the GPU when the queue is done" waits this long after the last job: an automatic upscale is
 # sent by the phone a moment after its render is stored, and should not boot a fresh worker.
 STUDIO_STOP_GRACE_SECONDS = 20
-# The studio runs in one container of 2 GB (studio.py), and an OOM there loses every job and cached image at once.
+# The studio runs in one container of 2 GB (studio/endpoint.py), and an OOM there loses every job and cached image at once.
 # Its memory is the image cache, the jobs' events (a 4 MP PNG is 10 to 20 MB of base64) and what a request holds.
-STUDIO_IMAGE_CACHE_MB = 400  # sealed images sent once and referred to by hash (studio_api.put_image)
+STUDIO_IMAGE_CACHE_MB = 400  # sealed images sent once and referred to by hash (studio/api/images.py)
 STUDIO_JOB_MEMORY_MB = 600  # jobs' images and previews; past it the oldest a phone has collected go, then new jobs wait
 STUDIO_MAX_JOBS = 128  # running and queued at once, more get a 429; one batch from the phone can be 36
 STUDIO_MAX_BODY_MB = 64  # any request to /api/*; an image upload has its own, lower cap

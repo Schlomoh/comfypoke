@@ -13,7 +13,7 @@ import os
 import re
 from typing import NamedTuple
 
-from .catalog import MODELS as CATALOG
+from ..catalog import MODELS as CATALOG
 from .graph import G, Ref
 
 FAMILIES = {
