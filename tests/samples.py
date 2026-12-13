@@ -4,7 +4,7 @@ import base64
 import struct
 import zlib
 
-from comfy_modal import graphs
+from comfy_modal.studio import graphs
 
 
 def _png(w: int = 8, h: int = 8) -> str:

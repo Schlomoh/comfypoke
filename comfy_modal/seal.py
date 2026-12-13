@@ -27,7 +27,7 @@ IMAGE_NODE = "StudioImageBase64"  # comfy_nodes/studio_image: the only node that
 OUTPUT_NODE = "SaveImageWebsocket"  # the only image output a sealed run may have: its frames are sealed on the way out
 SCORE_NODE = "StudioFaceScore"  # comfy_nodes/studio_face: outputs one number, as a message rebuilt by score_message
 SCORE_MESSAGE = "studio_face"
-# Every node class comfy_modal/graphs.py can emit, and no other: whoever sends a keyed prompt chooses the graph, and any
+# Every node class comfy_modal/studio/graphs.py can emit, and no other: whoever sends a keyed prompt chooses the graph, and any
 # node it runs sees the opened images. A new node in a studio graph is added here on purpose (tests/test_seal.py).
 SEALED_CLASSES = frozenset({
     "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyLatentImage",

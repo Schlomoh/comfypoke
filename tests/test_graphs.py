@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from comfy_modal import graph, graphs
+from comfy_modal.studio import graph, graphs
 from tests.samples import IMG, samples
 
 INFO = json.loads((Path(__file__).parent / "object_info.json").read_text())

@@ -16,7 +16,7 @@ from . import comfy, config, seal, volumes
 from .app import app
 
 TERMINAL = ("execution_success", "execution_error", "execution_interrupted")
-# A keyed (studio) run passes back only what the studio reads (studio_api._handle): "executed" carries a node's UI
+# A keyed (studio) run passes back only what the studio reads (studio/api/runner.py, _handle): "executed" carries a node's UI
 # output, and custom nodes can send messages of their own, either of which could carry an opened image.
 SEALED_MESSAGES = ("executing", "progress", *TERMINAL)
 BASE = f"http://127.0.0.1:{config.WORKER_PORT}"

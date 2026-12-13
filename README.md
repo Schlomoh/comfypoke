@@ -346,9 +346,7 @@ the models volume (uploaded, no deploy). Everything else is borrowed.
 | `comfy_modal/ui.py`           | The CPU class that serves the GUI                                                    |
 | `comfy_modal/worker.py`       | The GPU class: runs prompts, streams progress and logs back, publishes its heartbeat |
 | `comfy_modal/comfy.py`        | Starts ComfyUI inside a container                                                    |
-| `comfy_modal/studio.py`       | The studio endpoint: a small CPU function serving the phone app and its API          |
-| `comfy_modal/studio_api.py`   | The studio's API: login, render jobs streamed as server-sent events, GPU controls    |
-| `comfy_modal/graphs.py`       | The studio's text-to-image graphs, one per model family (Krea 2, Z-Image)            |
+| `comfy_modal/studio/`         | The studio's server: the endpoint, its API (jobs streamed as server-sent events, GPU controls) and its graphs |
 | `studio/`                     | The phone app: React, Vite, TypeScript; built to `studio/dist` before a deploy       |
 | `comfy_nodes/gpu_relay`       | Custom node in the UI container: relays prompts, serves the GPU badge                |
 | `comfy_nodes/access_key`      | Custom node: the login gate                                                          |

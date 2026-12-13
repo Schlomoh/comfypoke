@@ -1,4 +1,4 @@
-"""comfy_modal/studio_api.py: bodies, jobs and the image cache stay inside the one container's memory, bad input is a
+"""comfy_modal/studio/api: bodies, jobs and the image cache stay inside the one container's memory, bad input is a
 400 rather than a 500, and no key means no API (security review S6, S9, S10, S15)."""
 import asyncio
 from unittest import mock
@@ -6,7 +6,8 @@ from unittest import mock
 import pytest
 from fastapi import HTTPException
 
-from tests.test_studio_gate import SELF, client, studio_api
+from comfy_modal import config
+from tests.test_studio_gate import SELF, client, gate, images, inputs, jobs, runner
 
 GOOD = {"unet": "z_image_turbo_bf16.safetensors", "prompt": "a cat"}
 
@@ -26,7 +27,7 @@ def test_a_body_without_a_length_is_cut_off_at_the_cap():
             yield b"x" * 1024
     c = client(False)
     assert c.post("/api/login", content=chunks(8), headers={"Content-Type": "application/json"}).status_code == 413
-    r = client().post("/api/images", content=chunks(studio_api.MAX_IMAGE * 3 // 4 // 1024 + 2))
+    r = client().post("/api/images", content=chunks(images.MAX_IMAGE * 3 // 4 // 1024 + 2))
     assert r.status_code == 413
 
 
@@ -41,12 +42,12 @@ def test_any_api_body_over_the_cap_is_refused_before_it_is_read():
 
 
 def test_an_image_upload_over_its_cap_is_refused():
-    r = client().post("/api/images", content=b"x", headers={"Content-Length": str(studio_api.MAX_IMAGE)})
+    r = client().post("/api/images", content=b"x", headers={"Content-Length": str(images.MAX_IMAGE)})
     assert r.status_code == 413
 
 
 def test_no_key_means_no_api():
-    with mock.patch.object(studio_api, "KEY", ""):
+    with mock.patch.object(gate, "KEY", ""):
         assert client().get("/api/transport").status_code == 503
         assert client(False).post("/api/login", json={"key": ""}).status_code == 503
 
@@ -59,18 +60,18 @@ def test_no_key_means_no_api():
 ])
 def test_bad_render_input_is_a_400(bad):
     with pytest.raises(HTTPException) as e:
-        studio_api._params({**GOOD, **bad})
+        inputs.params({**GOOD, **bad})
     assert e.value.status_code == 400
 
 
 def test_good_render_input_passes():
-    p = studio_api._params({**GOOD, "seed": 2**53 - 1, "loras": [{"name": "a.safetensors", "strength": 1}]})
-    assert p["seed"] == 2**53 - 1 and 0 <= studio_api._params(GOOD)["seed"] < 2**53
+    p = inputs.params({**GOOD, "seed": 2**53 - 1, "loras": [{"name": "a.safetensors", "strength": 1}]})
+    assert p["seed"] == 2**53 - 1 and 0 <= inputs.params(GOOD)["seed"] < 2**53
 
 
 def test_only_the_latest_preview_is_kept():
     async def main():
-        job = studio_api.Job({})
+        job = jobs.Job({})
         job.emit("queued", {})
         for frame in ("a" * 100, "b" * 100, "c" * 100):
             job.emit("preview", frame)
@@ -82,33 +83,33 @@ def test_only_the_latest_preview_is_kept():
 
 def test_collected_jobs_go_oldest_first_past_the_memory_budget_and_uncollected_ones_stay():
     async def main():
-        old, new, waiting, running = (studio_api.Job({}) for _ in range(4))
+        old, new, waiting, running = (jobs.Job({}) for _ in range(4))
         for j, at in ((old, 1.0), (new, 2.0), (waiting, 0.5)):
             j.end("done", "x" * 2**20)
             j.ended = at + 1e12  # not past the TTL
         old.delivered = new.delivered = True  # waiting: no phone has fetched it yet
         running.emit("image", "x" * 2**20)
-        with mock.patch.dict(studio_api.jobs, {j.id: j for j in (old, new, waiting, running)}, clear=True), \
-                mock.patch.object(studio_api.config, "STUDIO_JOB_MEMORY_MB", 3):
-            studio_api._purge()
-            assert set(studio_api.jobs) == {new.id, waiting.id, running.id}
-        with mock.patch.dict(studio_api.jobs, {j.id: j for j in (waiting, running)}, clear=True), \
-                mock.patch.object(studio_api.config, "STUDIO_JOB_MEMORY_MB", 1), pytest.raises(HTTPException) as e:
-            studio_api._start({"key": {"key": ""}}, {}, {})
+        with mock.patch.dict(jobs.jobs, {j.id: j for j in (old, new, waiting, running)}, clear=True), \
+                mock.patch.object(config, "STUDIO_JOB_MEMORY_MB", 3):
+            jobs.purge()
+            assert set(jobs.jobs) == {new.id, waiting.id, running.id}
+        with mock.patch.dict(jobs.jobs, {j.id: j for j in (waiting, running)}, clear=True), \
+                mock.patch.object(config, "STUDIO_JOB_MEMORY_MB", 1), pytest.raises(HTTPException) as e:
+            runner.start({"key": {"key": ""}}, {}, {})
         assert e.value.status_code == 503
     asyncio.run(main())
 
 
 def test_the_stream_skips_replaced_previews_and_keeps_its_ids():
     async def main():
-        job = studio_api.Job({})
+        job = jobs.Job({})
         for name, data in (("queued", {}), ("preview", "p1"), ("preview", "p2"), ("preview", "p3"), ("image", "png")):
             job.emit(name, data)
         job.end("done", {"seconds": 1})
-        with mock.patch.dict(studio_api.jobs, {job.id: job}, clear=True):
+        with mock.patch.dict(jobs.jobs, {job.id: job}, clear=True):
             for last, expect in ((None, [0, 3, 4, 5]), ("1", [3, 4, 5])):  # 1: a preview since replaced
                 request = mock.Mock(headers={"last-event-id": last} if last else {})
-                body = "".join([c async for c in (await studio_api.events(job.id, request)).body_iterator])
+                body = "".join([c async for c in (await runner.events(job.id, request)).body_iterator])
                 ids = [int(line[4:]) for line in body.splitlines() if line.startswith("id: ")]
                 assert ids == expect and "p3" in body and "p1" not in body and "event: done" in body
         assert job.delivered
@@ -117,18 +118,18 @@ def test_the_stream_skips_replaced_previews_and_keeps_its_ids():
 
 def test_more_jobs_than_the_cap_get_a_429():
     async def main():
-        busy = {str(i): studio_api.Job({}) for i in range(studio_api.config.STUDIO_MAX_JOBS)}
-        with mock.patch.dict(studio_api.jobs, busy, clear=True), pytest.raises(HTTPException) as e:
-            studio_api._start({"key": {"key": ""}}, {}, {})
+        busy = {str(i): jobs.Job({}) for i in range(config.STUDIO_MAX_JOBS)}
+        with mock.patch.dict(jobs.jobs, busy, clear=True), pytest.raises(HTTPException) as e:
+            runner.start({"key": {"key": ""}}, {}, {})
         assert e.value.status_code == 429
     asyncio.run(main())
 
 
 def test_the_image_cache_keeps_a_running_total():
-    with mock.patch.object(studio_api, "IMAGE_CACHE", 100), mock.patch.dict(studio_api._images, clear=True), \
-            mock.patch.dict(studio_api._cached, {"bytes": 0}):
+    with mock.patch.object(images, "IMAGE_CACHE", 100), mock.patch.dict(images._images, clear=True), \
+            mock.patch.dict(images._cached, {"bytes": 0}):
         c = client()
         for i in range(3):
             assert c.post("/api/images", content=bytes([i]) * 60, headers={"Origin": SELF}).status_code == 200
-        assert len(studio_api._images) == 1 and studio_api._cached["bytes"] == 80
+        assert len(images._images) == 1 and images._cached["bytes"] == 80
 
