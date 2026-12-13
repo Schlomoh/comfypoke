@@ -1,7 +1,7 @@
 // The picture's size: its aspect and how many megapixels.
 import { useAtomValue, useSetAtom } from "jotai";
 
-import { ASPECTS, MEGAPIXELS, size } from "@/domain/recipe";
+import { ASPECTS, MEGAPIXELS, size } from "@/domain/recipe/recipe";
 import { recipeAtom } from "@/state/studio";
 import { Section } from "@/ui/section";
 import { Segmented } from "@/ui/segmented";

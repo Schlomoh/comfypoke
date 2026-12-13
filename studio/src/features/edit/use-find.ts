@@ -6,7 +6,7 @@ import { api, Locked } from "@/data/api";
 import { useSpace } from "@/data/db/space";
 import { lockApp } from "@/data/queries";
 import { errorText } from "@/domain/format";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { areaOf } from "@/features/edit/mask";
 import { masksAtom } from "@/features/edit/state";
 import { lookAt, setStage, stageOf, useStages } from "@/state/preview";

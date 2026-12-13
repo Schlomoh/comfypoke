@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { sealJson } from "@/data/crypto";
 import { db } from "@/data/db/schema";
 import { useSpace, useUnsealed, type Space } from "@/data/db/space";
-import type { Album } from "@/domain/albums";
+import type { Album } from "@/domain/library/albums";
 
 /** This workspace's albums; undefined while they are read. */
 export function useAlbums() {

@@ -2,8 +2,8 @@
 // and each version of a chip makes another render, spelled out under a fold.
 import { useAtom, useSetAtom } from "jotai";
 
-import { outfitPieces } from "@/domain/outfits";
-import type { Person } from "@/domain/recipe";
+import { outfitPieces } from "@/domain/people/outfits";
+import type { Person } from "@/domain/recipe/recipe";
 import { rendersOpenAtom } from "@/features/edit/state";
 import { flash } from "@/features/prompt/flash";
 import { Row } from "@/features/prompt/rows";

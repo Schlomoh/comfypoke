@@ -1,5 +1,5 @@
 // How things are written on screen and in file names.
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 
 export const shortName = (file: string) => file.replace(/\.(safetensors|gguf)$/, "");
 

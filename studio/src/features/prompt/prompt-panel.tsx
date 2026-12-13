@@ -3,8 +3,8 @@
 // can carry versions, and every version is its own render. The prompt underneath is what is sent.
 import { useAtom, useSetAtom } from "jotai";
 
-import { placeholderName, type Key } from "@/domain/cast";
-import { newPerson } from "@/domain/recipe";
+import { placeholderName, type Key } from "@/domain/people/cast";
+import { newPerson } from "@/domain/recipe/recipe";
 import { CastTabs } from "@/features/prompt/cast-tabs";
 import { flash } from "@/features/prompt/flash";
 import { PromptPreview } from "@/features/prompt/prompt-preview";

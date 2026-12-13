@@ -2,7 +2,7 @@
 // and a new folder made inside the one chosen now, which is then picked.
 import { useAtom, useAtomValue } from "jotai";
 
-import { byId, pathName, placed, tree } from "@/domain/albums";
+import { byId, pathName, placed, tree } from "@/domain/library/albums";
 import { NameForm } from "@/features/albums/name-sheet";
 import { albumPickAtom, useAlbumActions } from "@/state/albums";
 import { allAlbumsAtom } from "@/state/studio";

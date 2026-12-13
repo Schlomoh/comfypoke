@@ -6,10 +6,10 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { loadImage, updateRender } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
-import { byId, pathName } from "@/domain/albums";
 import { shortName } from "@/domain/format";
-import { parameters } from "@/domain/png";
-import type { Render } from "@/domain/render";
+import { byId, pathName } from "@/domain/library/albums";
+import { parameters } from "@/domain/library/png";
+import type { Render } from "@/domain/library/render";
 import { FaceMatch } from "@/features/viewer/face-match";
 import { Linked } from "@/features/viewer/linked";
 import { useAlbumActions } from "@/state/albums";

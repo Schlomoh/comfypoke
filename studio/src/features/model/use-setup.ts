@@ -4,9 +4,9 @@ import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { saveSetup, useSetups } from "@/data/db/setups";
 import { useCatalog } from "@/data/queries";
-import { resolve } from "@/domain/catalog";
-import type { Recipe } from "@/domain/recipe";
-import { applySetup, BUILT_IN, setupOf, type Setup } from "@/domain/setup";
+import { resolve } from "@/domain/looks/catalog";
+import { applySetup, BUILT_IN, setupOf, type Setup } from "@/domain/looks/setup";
+import type { Recipe } from "@/domain/recipe/recipe";
 import { recipeAtom } from "@/state/studio";
 import { notify } from "@/ui/notify";
 

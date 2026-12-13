@@ -3,7 +3,7 @@
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
-import type { Hold } from "@/domain/render";
+import type { Hold } from "@/domain/library/render";
 import type { Op } from "@/features/edit/mask";
 import type { At } from "@/features/stage/zoom-view";
 

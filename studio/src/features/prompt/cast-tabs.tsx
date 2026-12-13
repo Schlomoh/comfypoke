@@ -3,9 +3,9 @@
 import { useAtomValue } from "jotai";
 
 import { useSaved } from "@/data/db/saved";
-import { kindOf, linkState, type Key } from "@/domain/cast";
-import { MAX_PEOPLE, type Person, type Scene } from "@/domain/recipe";
-import { axes } from "@/domain/versions";
+import { kindOf, linkState, type Key } from "@/domain/people/cast";
+import { MAX_PEOPLE, type Person, type Scene } from "@/domain/recipe/recipe";
+import { axes } from "@/domain/recipe/versions";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { cn } from "@/ui/cn";

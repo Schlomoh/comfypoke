@@ -5,8 +5,8 @@ import { useAtom, useAtomValue } from "jotai";
 
 import { api, quietly } from "@/data/api";
 import { useGpu } from "@/data/queries";
-import { plan, randomSeed } from "@/domain/batch";
 import { duration } from "@/domain/format";
+import { plan, randomSeed } from "@/domain/recipe/batch";
 import { useRenderTime } from "@/state/generate";
 import { useTriggers } from "@/state/recipe";
 import { layerAtom, recipeAtom } from "@/state/studio";

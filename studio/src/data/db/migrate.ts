@@ -10,7 +10,7 @@ import { putSaved } from "@/data/db/saved";
 import { db } from "@/data/db/schema";
 import { createWorkspace } from "@/data/db/workspaces";
 import { isRecord, isText, parseRecipe } from "@/domain/parse";
-import { toSaved } from "@/domain/saved";
+import { toSaved } from "@/domain/recipe/saved";
 
 let migrating: Promise<void> | undefined;
 

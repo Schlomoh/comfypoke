@@ -1,7 +1,7 @@
 // The images an image was made from and made into: its source, and its outfits, edits and upscales.
 import { useAtomValue } from "jotai";
 
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { useImageActions } from "@/state/actions";
 import { rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";

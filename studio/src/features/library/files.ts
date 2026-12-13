@@ -6,8 +6,8 @@ import { loadImage } from "@/data/db/renders";
 import type { Space } from "@/data/db/space";
 import { canPickFolder, folderOf, saveToFolder } from "@/data/folder";
 import { errorText, fileName } from "@/domain/format";
-import { withMetadata } from "@/domain/png";
-import type { Render } from "@/domain/render";
+import { withMetadata } from "@/domain/library/png";
+import type { Render } from "@/domain/library/render";
 import { notify } from "@/ui/notify";
 
 export async function saveImage(space: Space, r: Render) {

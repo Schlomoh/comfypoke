@@ -14,7 +14,7 @@ import {
   renameOwner,
   toEntry,
   type Key,
-} from "@/domain/cast";
+} from "@/domain/people/cast";
 import { LinkActions } from "@/features/prompt/link-actions";
 import { SavedList } from "@/features/prompt/saved-list";
 import { castTabAtom, openAtom } from "@/features/prompt/state";

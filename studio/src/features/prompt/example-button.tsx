@@ -1,8 +1,8 @@
-// "Start from an example" on an empty workspace's stage: Who, Look, Where and Shot filled with presets (domain/example.ts).
+// "Start from an example" on an empty workspace's stage: Who, Look, Where and Shot filled with presets (domain/recipe/example.ts).
 import { useSetAtom } from "jotai";
 
 import { usePresets } from "@/data/db/prompt-catalog";
-import { example } from "@/domain/example";
+import { example } from "@/domain/recipe/example";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 

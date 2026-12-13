@@ -2,7 +2,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "@/data/db/schema";
-import { BUILT_IN, type Setup } from "@/domain/setup";
+import { BUILT_IN, type Setup } from "@/domain/looks/setup";
 
 const NONE: Setup[] = [];
 

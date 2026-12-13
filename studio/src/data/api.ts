@@ -1,7 +1,8 @@
 // The studio endpoint (comfy_modal/studio/api). Same origin, so the key cookie rides along.
-import type { Catalog } from "@/domain/catalog";
-import type { Hold, Lora, Params } from "@/domain/render";
-import type { Pass } from "@/domain/setup";
+
+import type { Hold, Lora, Params } from "@/domain/library/render";
+import type { Catalog } from "@/domain/looks/catalog";
+import type { Pass } from "@/domain/looks/setup";
 
 export type Request = Omit<Params, "family" | "seed" | "steps" | "cfg" | "reference" | "finish"> & {
   finish?: (Pass & { denoise: number }) | null; // a second pass with a saved setup

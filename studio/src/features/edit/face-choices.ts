@@ -3,7 +3,7 @@
 import { useAtomValue } from "jotai";
 
 import { useSaved } from "@/data/db/saved";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { recipeAtom } from "@/state/studio";
 
 export type FaceChoice = { id: string; name: string; face: string };

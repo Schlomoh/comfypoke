@@ -8,9 +8,9 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { useGpu } from "@/data/queries";
-import { outfitPieces } from "@/domain/outfits";
-import type { Pick } from "@/domain/people";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
+import { outfitPieces } from "@/domain/people/outfits";
+import type { Pick } from "@/domain/people/people";
 import { keptAtom } from "@/features/edit/keep";
 import { hasArea } from "@/features/edit/mask";
 import {

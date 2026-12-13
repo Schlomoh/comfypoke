@@ -15,8 +15,8 @@ import {
   type Phrase,
   type Recipe,
   type StackLora,
-} from "@/domain/recipe";
-import { PERSON_ROWS, ROWS, SCENE_ROWS, type RowId } from "@/domain/rows";
+} from "@/domain/recipe/recipe";
+import { PERSON_ROWS, ROWS, SCENE_ROWS, type RowId } from "@/domain/recipe/rows";
 
 type Raw = Record<string, unknown>;
 export const isText = (v: unknown): v is string => typeof v === "string";

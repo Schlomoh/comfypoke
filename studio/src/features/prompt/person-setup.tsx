@@ -4,10 +4,10 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { useSaved } from "@/data/db/saved";
 import { useCatalog } from "@/data/queries";
-import { setGender, withPerson } from "@/domain/cast";
-import { resolve } from "@/domain/catalog";
+import { resolve } from "@/domain/looks/catalog";
+import { setGender, withPerson } from "@/domain/people/cast";
 import { GENDERS } from "@/domain/presets/gender";
-import { SIDES, type Depth, type Person } from "@/domain/recipe";
+import { SIDES, type Depth, type Person } from "@/domain/recipe/recipe";
 import { CharacterLoras } from "@/features/prompt/character-loras";
 import { FaceRow } from "@/features/prompt/face-row";
 import { setupOpenAtom } from "@/features/prompt/state";

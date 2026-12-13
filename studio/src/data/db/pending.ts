@@ -2,7 +2,7 @@
 import { sealJson, unsealJson } from "@/data/crypto";
 import { db } from "@/data/db/schema";
 import type { Space } from "@/data/db/space";
-import type { JobMeta } from "@/domain/render";
+import type { JobMeta } from "@/domain/library/render";
 
 export const addPending = async (space: Space, id: string, meta: JobMeta) =>
   db.pending.put({ id, ws: space.id, sealed: await sealJson(space.key, meta) });

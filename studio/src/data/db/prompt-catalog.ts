@@ -1,10 +1,10 @@
-// The prompt catalog (the presets) in the database: each edit is a function of the whole catalog (domain/prompt-catalog.ts), written as
+// The prompt catalog (the presets) in the database: each edit is a function of the whole catalog (domain/presets/prompt-catalog.ts), written as
 // the difference it makes, in one transaction. Each returns its Undo: the difference back.
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "@/data/db/schema";
-import { revise, sync } from "@/domain/built-ins";
-import { diff, isEmpty, type Presets, type Change } from "@/domain/prompt-catalog";
+import { revise, sync } from "@/domain/presets/built-ins";
+import { diff, isEmpty, type Presets, type Change } from "@/domain/presets/prompt-catalog";
 
 const read = async (): Promise<Presets> => ({
   subs: await db.subs.toArray(),

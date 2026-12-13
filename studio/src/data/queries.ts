@@ -12,7 +12,7 @@ import {
 import { atom, getDefaultStore } from "jotai";
 
 import { api, Locked, type Gpu } from "@/data/api";
-import type { Catalog } from "@/domain/catalog";
+import type { Catalog } from "@/domain/looks/catalog";
 
 export type Auth = "checking" | "locked" | "open";
 /** Kept in Jotai's default store, outside any workspace: the login screen replaces everything. */
