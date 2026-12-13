@@ -1,6 +1,5 @@
-// What can be done to the selected images at once: best, tag, pick among them, upscale, save or zip, a lookbook, delete.
+// What can be done to the selected images at once: best, move to a folder, pick among them, upscale, save or zip, a lookbook, delete.
 import { useAtomValue, useSetAtom } from "jotai";
-import { useState } from "react";
 
 import { updateRender } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
@@ -10,11 +9,10 @@ import type { Render } from "@/domain/render";
 import { download } from "@/features/library/files";
 import { LOOKBOOK_MAX, lookbook } from "@/features/library/lookbook";
 import type { Export } from "@/features/library/use-export";
-import { TagEditor } from "@/features/tags/tag-editor";
 import { useImageActions } from "@/state/actions";
+import { useAlbumActions } from "@/state/albums";
 import { pickAtom, recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
-import { Sheet } from "@/ui/modal";
 import { notify } from "@/ui/notify";
 import { Note } from "@/ui/text";
 
@@ -37,7 +35,7 @@ export function SelectionBar({
   const label = upscaleLabel(useAtomValue(recipeAtom));
   const none = !chosen.length;
   const setPick = useSetAtom(pickAtom);
-  const [tagging, setTagging] = useState(false);
+  const { moveTo } = useAlbumActions();
 
   const bulkBest = async () => {
     const on = chosen.some((r) => !r.best); // mixed or none: mark all; all marked: unmark all
@@ -72,11 +70,11 @@ export function SelectionBar({
           ★
         </Button>
         <Button
-          onClick={() => setTagging(true)}
+          onClick={() => moveTo(chosen, () => setPicked(null))}
           disabled={none}
-          title="Tag the selected images: tags group them"
+          title="Move the selected images, with what was made from them, to a folder (M)"
         >
-          Tag
+          Move
         </Button>
         <Button
           onClick={() => {
@@ -120,13 +118,6 @@ export function SelectionBar({
         </Button>
       </div>
       <Note>{label}. Deleting also removes upscales made from the selected images.</Note>
-      <Sheet
-        open={tagging && !none}
-        onClose={() => setTagging(false)}
-        title={`Tag ${chosen.length} selected`}
-      >
-        <TagEditor targets={chosen} />
-      </Sheet>
     </div>
   );
 }

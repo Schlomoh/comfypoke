@@ -58,7 +58,7 @@ export type Render = Params & {
   // yours to edit in the inspector; the fields above are the record of how it was made
   title?: string;
   notes?: string;
-  tags?: string[];
+  album?: string; // the library folder it is in (domain/albums.ts); none, or one since deleted, is the top level
   source?: string; // an upscale, an edit or a draft made big: the render it was made from
   uploaded?: string; // a photo brought in from the device, by its file name: its settings are the model edits run with
   upscale?: Upscale;
@@ -105,6 +105,7 @@ export type JobMeta = {
   draft?: boolean;
   from?: Render; // the draft a render was made big from
   title?: string; // what the library calls it: a draft made big keeps the draft's
+  album?: string; // the library folder a new render goes into; an upscale or edit goes into its source's
 };
 
 /** Every upscale and edit made from these renders, and from those, with the renders themselves. A render made big

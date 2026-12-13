@@ -152,6 +152,7 @@ export function useGenerate() {
             batch,
             draft,
             from,
+            album: from ? from.album : r.album, // a draft made big stays in its draft's stack, and so its album
           },
           photo,
           people,

@@ -223,14 +223,18 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   deleting the source deletes its upscales too. The phone sends the image with the request
   (`comfy_nodes/studio_image` decodes it), so nothing touches the io volume.
 - Info (or I) in the viewer shows everything recorded about an image: the prompt, model, seed,
-  LoRAs, size, file size, source and upscales, and the whole record as JSON. Title, notes, tags
+  LoRAs, size, file size, source and upscales, and the whole record as JSON. Title, notes, folder
   and character are yours to edit; how the image was made is not. Saved, downloaded and zipped
   PNGs carry the record as text chunks: `parameters` (the plain-text shape other tools read)
   and `studio` (JSON).
-- Select, in the library, picks images for ★, Upscale, Save or Zip, and Delete.
+- Select, in the library, picks images for ★, Move, Upscale, Save or Zip, and Delete.
+- Folders organize the library like a file system: folders inside folders, one image (with its
+  upscales and edits) in one place. Work here in a folder, or the Folder line in the Run sheet,
+  sends new renders into it; Everything shows every image at once. Deleting a folder moves what
+  it held up a level.
 - On a computer the library works from the keyboard: arrow keys (or J and K) browse, Z toggles
   1:1, + and - zoom, 0 fits, F or Enter opens full screen, I shows the info, B stars, U upscales,
-  H hides images, R reuses, S saves, Delete deletes, Escape closes, Cmd or Ctrl+Enter renders,
+  M moves to a folder, H hides images, R reuses, S saves, Delete deletes, Escape closes, Cmd or Ctrl+Enter renders,
   and ? lists all of them.
 - Batches of up to four: random seeds, or counting up from a fixed seed. Reuse on any render loads
   everything that made it. The bar above Generate estimates the time and cost from this device's

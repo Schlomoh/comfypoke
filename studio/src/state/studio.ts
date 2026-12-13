@@ -4,6 +4,7 @@
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
+import type { Album } from "@/domain/albums";
 import type { Job } from "@/domain/job";
 import {
   applyFilter,
@@ -15,7 +16,6 @@ import {
 import { depthFirst, stacks, trail, visible } from "@/domain/lineage";
 import { EMPTY, type Recipe } from "@/domain/recipe";
 import type { Render } from "@/domain/render";
-import { vocabulary } from "@/domain/tags";
 import { FIT, type View } from "@/domain/view";
 
 export type Tab = "prompt" | "look" | "edit" | "library";
@@ -35,7 +35,7 @@ export const viewerAtom = atom<string | null>(null);
 export const infoAtom = atom(false); // the viewer's info panel
 /** One zoom for the stage and the viewer, kept across images, so two seeds compare at the same spot. */
 export const viewAtom = atom<View>(FIT);
-/** The library's filter as picked: best, a character, tags (domain/library-filter.ts). */
+/** The library's filter as picked: the album browsed, best, a character (domain/library-filter.ts). */
 export const filterAtom = atom<LibraryFilter>(NO_FILTER);
 /** The renders being picked among (features/pick); null when not picking. */
 export const pickAtom = atom<string[] | null>(null);
@@ -45,8 +45,11 @@ export const veilAtom = atomWithStorage("studio.veil", false, undefined, { getOn
 /** The workspace's renders, newest first; undefined while they are decrypted. Filled by useRendersSync. */
 export const rendersAtom = atom<Render[] | undefined>(undefined);
 export const jobsAtom = atom<Job[]>([]);
+/** The workspace's albums, the library's folders; undefined while they are decrypted. Filled by useAlbumsSync. */
+export const albumsAtom = atom<Album[] | undefined>(undefined);
 
 const allRendersAtom = atom((get) => get(rendersAtom) ?? []);
+export const allAlbumsAtom = atom((get) => get(albumsAtom) ?? []);
 
 /** Jobs not yet in the library. A finished job stays until its render is listed, so the viewer goes from one to the other in place. */
 export const liveJobsAtom = atom((get) => {
@@ -55,13 +58,15 @@ export const liveJobsAtom = atom((get) => {
 });
 
 export const characterNamesAtom = atom((get) => characterNames(get(allRendersAtom)));
-/** The workspace's tags, the most used first. */
-export const tagsAtom = atom((get) => vocabulary(get(allRendersAtom)));
-/** The filter as applied: the last image of a character, or with a tag, may be gone. */
-export const libraryFilterAtom = atom((get) => inEffect(get(filterAtom), get(allRendersAtom)));
+/** The filter as applied: the last image of a character may be gone, or the album browsed deleted (in another tab). */
+export const libraryFilterAtom = atom((get) =>
+  inEffect(get(filterAtom), get(allRendersAtom), get(allAlbumsAtom)),
+);
 
 /** What the library shows, in its order. */
-export const shownAtom = atom((get) => applyFilter(get(allRendersAtom), get(libraryFilterAtom)));
+export const shownAtom = atom((get) =>
+  applyFilter(get(allRendersAtom), get(libraryFilterAtom), get(allAlbumsAtom)),
+);
 /** What the library shows as stacks (domain/lineage.ts): one tile per image and everything made from it. */
 export const stacksAtom = atom((get) => stacks(get(shownAtom)));
 /** Batches showing the stacks picked over in them, which otherwise fold away. */
@@ -81,7 +86,9 @@ export const orderOfAtom = atom(
 /** How many images the ★ would leave, with the rest of the filter as it is. */
 export const bestCountAtom = atom(
   (get) =>
-    applyFilter(get(allRendersAtom), { ...get(libraryFilterAtom), best: false }).filter((r) => r.best).length,
+    applyFilter(get(allRendersAtom), { ...get(libraryFilterAtom), best: false }, get(allAlbumsAtom)).filter(
+      (r) => r.best,
+    ).length,
 );
 
 /** What the stage shows: the focused job, else the focused render, else the newest of either. */

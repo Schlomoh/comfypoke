@@ -7,6 +7,7 @@ export const KEYS = [
   ["Z", "1:1 or fit"],
   ["+ − 0", "zoom in, out, fit"],
   ["B", "mark as best"],
+  ["M", "move to a folder, with what was made from it"],
   ["U", "upscale"],
   ["S", "save"],
   ["R", "reuse its settings"],

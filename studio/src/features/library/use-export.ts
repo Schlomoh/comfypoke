@@ -10,18 +10,20 @@ import { errorText } from "@/domain/format";
 import type { LibraryFilter } from "@/domain/library-filter";
 import type { Render } from "@/domain/render";
 import { download, zipRenders } from "@/features/library/files";
-import { libraryFilterAtom } from "@/state/studio";
+import { allAlbumsAtom, libraryFilterAtom } from "@/state/studio";
 
-function zipName(selected: boolean, { best, character, tags }: LibraryFilter) {
+function zipName(selected: boolean, { best, character }: LibraryFilter, album: string) {
   const day = new Date().toISOString().slice(0, 10);
   if (selected) return `studio-${day}-selected.zip`;
-  return `studio-${day}${best ? "-best" : ""}${character ? `-${character}` : ""}${tags.map((t) => `-${t}`).join("")}.zip`;
+  return `studio-${day}${album ? `-${album}` : ""}${best ? "-best" : ""}${character ? `-${character}` : ""}.zip`;
 }
 
 /** `target` is what Save and Download work on: the selection while there is one, else what is shown. */
 export function useExport(target: Render[], selected: boolean) {
   const space = useSpace();
   const filter = useAtomValue(libraryFilterAtom);
+  const albums = useAtomValue(allAlbumsAtom);
+  const album = filter.everywhere ? "" : (albums.find((a) => a.id === filter.album)?.name ?? ""); // the folder shown
   const folder = useWorkspace(space.id)?.folder?.name ?? "";
   const [note, setNote] = useState("");
   const [zipping, setZipping] = useState<number | null>(null);
@@ -54,7 +56,7 @@ export function useExport(target: Render[], selected: boolean) {
   const downloadAll = async () => {
     setZipping(0);
     try {
-      download(await zipRenders(space, target, setZipping), zipName(selected, filter));
+      download(await zipRenders(space, target, setZipping), zipName(selected, filter, album));
     } catch (e) {
       setNote(errorText(e));
     } finally {

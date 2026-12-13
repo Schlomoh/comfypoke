@@ -145,9 +145,13 @@ explains where things are and how to change them without breaking the deployment
   release is a line in `domain/presets/revisions.ts`, never a bare edit of its text: devices that seeded it follow the
   change only where the person left it as it was; every edit is a pure function of the catalog,
   written as its difference by `editPresets`, which returns the Undo. The picker's "edit" moves or removes a preset;
-  "arrange subcategories" reorders, renames (onto another's name merges), deletes, adds and resets a row. Image tags
-  live in the sealed `Render.tags` (per workspace) and are how images are grouped: the library's filter strip
-  (`domain/library-filter.ts`) combines ★, a character and tags, and a tag shows the whole stack. Keep outfit (a dressed image's ⋯) and Lookbook (the selection) are in
+  "arrange subcategories" reorders, renames (onto another's name merges), deletes, adds and resets a row. Images are
+  grouped in folders, called albums in the code (`domain/albums.ts`, Dexie table `albums`, sealed) because folder already
+  means the directory Save writes to (`data/folder.ts`). An image names its album in `Render.album`; a stack moves as
+  one (`moving`), an edit or upscale inherits its source's album, and a new render goes into the recipe's `album`, the
+  one worked in, carried as `JobMeta.album`. Deleting an album moves what it held up a level. The library browses one
+  album at a time or everything (`domain/library-filter.ts`, with ★ and a character on top); every "move to" opens
+  the one picker (`albumPickAtom`, `features/albums/album-picker.tsx`). Keep outfit (a dressed image's ⋯) and Lookbook (the selection) are in
   `features/library`. A person's face photo (`data/db/faces.ts`, sealed) rides along as
   `reference` and a head swap pass runs after the render or repaint (`graphs._headswap`: the BFS LoRA
   through comfyui-krea2edit); one face per render, Krea 2 only. Try UI changes with
