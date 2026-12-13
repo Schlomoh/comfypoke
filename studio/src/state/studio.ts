@@ -4,18 +4,18 @@
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
-import type { Album } from "@/domain/albums";
-import type { Job } from "@/domain/job";
+import type { Album } from "@/domain/library/albums";
+import type { Job } from "@/domain/library/job";
 import {
   applyFilter,
   characterNames,
   inEffect,
   NO_FILTER,
   type LibraryFilter,
-} from "@/domain/library-filter";
-import { depthFirst, stacks, trail, visible } from "@/domain/lineage";
-import { EMPTY, type Recipe } from "@/domain/recipe";
-import type { Render } from "@/domain/render";
+} from "@/domain/library/library-filter";
+import { depthFirst, stacks, trail, visible } from "@/domain/library/lineage";
+import type { Render } from "@/domain/library/render";
+import { EMPTY, type Recipe } from "@/domain/recipe/recipe";
 import { FIT, type View } from "@/domain/view";
 
 export type Tab = "prompt" | "look" | "edit" | "library";
@@ -35,7 +35,7 @@ export const viewerAtom = atom<string | null>(null);
 export const infoAtom = atom(false); // the viewer's info panel
 /** One zoom for the stage and the viewer, kept across images, so two seeds compare at the same spot. */
 export const viewAtom = atom<View>(FIT);
-/** The library's filter as picked: the album browsed, best, a character (domain/library-filter.ts). */
+/** The library's filter as picked: the album browsed, best, a character (domain/library/library-filter.ts). */
 export const filterAtom = atom<LibraryFilter>(NO_FILTER);
 /** The renders being picked among (features/pick); null when not picking. */
 export const pickAtom = atom<string[] | null>(null);
@@ -67,7 +67,7 @@ export const libraryFilterAtom = atom((get) =>
 export const shownAtom = atom((get) =>
   applyFilter(get(allRendersAtom), get(libraryFilterAtom), get(allAlbumsAtom)),
 );
-/** What the library shows as stacks (domain/lineage.ts): one tile per image and everything made from it. */
+/** What the library shows as stacks (domain/library/lineage.ts): one tile per image and everything made from it. */
 export const stacksAtom = atom((get) => stacks(get(shownAtom)));
 /** Batches showing the stacks picked over in them, which otherwise fold away. */
 export const unfoldedAtom = atom<ReadonlySet<string>>(new Set<string>());
@@ -129,7 +129,7 @@ export const cursorAtom = atom((get) => {
 });
 
 /** Queue and library in the order the library lists them, for stepping through with arrows and swipes: the jobs in
- * flight, then each stack's trail (domain/lineage.ts: all of it depth first, or only its bests). */
+ * flight, then each stack's trail (domain/library/lineage.ts: all of it depth first, or only its bests). */
 export const sequenceAtom = atom((get) => [
   ...get(liveJobsAtom).map((j) => j.id),
   ...get(visibleStacksAtom).flatMap((s) => trail(s).map((m) => m.id)),

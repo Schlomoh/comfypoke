@@ -4,10 +4,10 @@ import { useAtom } from "jotai";
 import { useState } from "react";
 
 import { usePresets } from "@/data/db/prompt-catalog";
-import { partnerOf, sayTogether, togetherLens } from "@/domain/cast";
-import { onto } from "@/domain/compose";
-import { phrase, type Interaction, type Recipe } from "@/domain/recipe";
-import { says } from "@/domain/versions";
+import { partnerOf, sayTogether, togetherLens } from "@/domain/people/cast";
+import { onto } from "@/domain/recipe/compose";
+import { phrase, type Interaction, type Recipe } from "@/domain/recipe/recipe";
+import { says } from "@/domain/recipe/versions";
 import { PhraseCard } from "@/features/prompt/phrase-card";
 import { PresetPicker } from "@/features/prompt/preset-picker";
 import { openAtom } from "@/features/prompt/state";

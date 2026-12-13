@@ -1,15 +1,15 @@
 // A saved character's own LoRAs, one list per model family: they join the stack whenever the character is in the
-// cast and that family runs (domain/loras.ts), and their trigger words go into the character's description.
+// cast and that family runs (domain/looks/loras.ts), and their trigger words go into the character's description.
 // Kept with the saved character, so every picture with them gets them.
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { updateSaved, useSaved } from "@/data/db/saved";
 import { useSpace, type Space } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
-import { resolve } from "@/domain/catalog";
 import { shortName } from "@/domain/format";
-import type { Person } from "@/domain/recipe";
-import type { CharacterLora } from "@/domain/saved";
+import { resolve } from "@/domain/looks/catalog";
+import type { Person } from "@/domain/recipe/recipe";
+import type { CharacterLora } from "@/domain/recipe/saved";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Input, Select } from "@/ui/field";

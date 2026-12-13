@@ -2,7 +2,7 @@
 // back, so a small face in a full-body shot gets the detail and likeness a close-up would. Recorded on each render.
 import { useAtom } from "jotai";
 
-import { FACE_PASS } from "@/domain/recipe";
+import { FACE_PASS } from "@/domain/recipe/recipe";
 import { recipeAtom } from "@/state/studio";
 import { Checkbox } from "@/ui/checkbox";
 import { Section } from "@/ui/section";

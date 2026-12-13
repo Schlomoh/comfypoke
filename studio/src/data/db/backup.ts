@@ -6,14 +6,14 @@ import { editPresets } from "@/data/db/prompt-catalog";
 import { putSaved } from "@/data/db/saved";
 import { db, STARTERS, type LoraNote } from "@/data/db/schema";
 import type { Space } from "@/data/db/space";
-import { fromLegacy, type LegacyPreset } from "@/domain/built-ins";
+import { BUILT_IN, parseSetup, type Setup } from "@/domain/looks/setup";
 import { isRecord, isText, LEGACY_ROW } from "@/domain/parse";
 import { MIN_PASSWORD } from "@/domain/password";
+import { fromLegacy, type LegacyPreset } from "@/domain/presets/built-ins";
 import { GENDERS, type Gender } from "@/domain/presets/gender";
-import { NO_PRESETS, merge, type Presets, type Chunk, type Sub } from "@/domain/prompt-catalog";
-import { PRESET_ROWS, type PresetRow } from "@/domain/rows";
-import { toSaved, type Saved } from "@/domain/saved";
-import { BUILT_IN, parseSetup, type Setup } from "@/domain/setup";
+import { NO_PRESETS, merge, type Presets, type Chunk, type Sub } from "@/domain/presets/prompt-catalog";
+import { PRESET_ROWS, type PresetRow } from "@/domain/recipe/rows";
+import { toSaved, type Saved } from "@/domain/recipe/saved";
 
 const savedOf = async (space: Space) => {
   const rows = await db.chars.where("ws").equals(space.id).toArray();

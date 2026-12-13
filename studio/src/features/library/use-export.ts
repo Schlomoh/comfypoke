@@ -7,8 +7,8 @@ import { useSpace } from "@/data/db/space";
 import { useWorkspace } from "@/data/db/workspaces";
 import { chooseFolder, folderOf, saveToFolder } from "@/data/folder";
 import { errorText } from "@/domain/format";
-import type { LibraryFilter } from "@/domain/library-filter";
-import type { Render } from "@/domain/render";
+import type { LibraryFilter } from "@/domain/library/library-filter";
+import type { Render } from "@/domain/library/render";
 import { download, zipRenders } from "@/features/library/files";
 import { allAlbumsAtom, libraryFilterAtom } from "@/state/studio";
 

@@ -7,8 +7,8 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { useImage, useObjectUrl } from "@/data/db/renders";
 import { describe } from "@/domain/format";
-import { status, type Job } from "@/domain/job";
-import type { Render } from "@/domain/render";
+import { status, type Job } from "@/domain/library/job";
+import type { Render } from "@/domain/library/render";
 import { ActivityButton } from "@/features/activity/activity-button";
 import { ImageActions } from "@/features/library/image-actions";
 import { ZoomBar } from "@/features/stage/zoom-bar";

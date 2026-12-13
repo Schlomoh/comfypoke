@@ -3,7 +3,7 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
-import { byId, pathOf, placed } from "@/domain/albums";
+import { byId, pathOf, placed } from "@/domain/library/albums";
 import { NameSheet } from "@/features/albums/name-sheet";
 import { useAlbumActions } from "@/state/albums";
 import { allAlbumsAtom, filterAtom, libraryFilterAtom, recipeAtom } from "@/state/studio";

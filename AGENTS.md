@@ -78,9 +78,12 @@ explains where things are and how to change them without breaking the deployment
   in `pyproject.toml`). CI runs all three.
 - Studio app layers, each importing only from the ones below it (lint enforces it): `src/ui` (the
   primitives: Button, Chip, Segmented, Checkbox, fields, Modal and Sheet, Popover and Tip on the native Popover
-  API, Note; the only place a raw `<button>`, `<input>` or `<dialog>` may appear), `src/domain` (plain TypeScript: the recipe, its
-  rows and presets in `rows.ts`, `compose.ts`, versions, `batch.ts` that turns versions and seeds into
-  one job each, parsing of stored data), `src/data` (the API client, TanStack Query in `queries.ts`,
+  API, Note; the only place a raw `<button>`, `<input>` or `<dialog>` may appear), `src/domain` (plain TypeScript, by subject:
+  `recipe/` the recipe, its rows, `compose.ts`, versions and `batch.ts` that turns versions and seeds into one job each;
+  `presets/` the catalog and the built-ins; `people/` the cast, faces and outfits; `looks/` setups, LoRAs and the model
+  catalog; `library/` renders, records, jobs, lineage, albums and the filter. Only what every subject uses sits at the
+  top: `format.ts`, `parse.ts` (stored data), `password.ts`, `view.ts`. A new module goes in its subject's folder, a
+  test beside it), `src/data` (the API client, TanStack Query in `queries.ts`,
   IndexedDB in `db/`), `src/state` (Jotai atoms, one store per open workspace; the jobs runner;
   actions such as reuse, upscale, delete, step), then `src/features/*` (one folder per screen part)
   and `src/app` (the shell and layout; on a desktop a row's sheet opens over the editor's column instead of a modal,
@@ -105,7 +108,7 @@ explains where things are and how to change them without breaking the deployment
   crop of 1.5x the mask let the whole picture's prompt be drawn into a small area, so the crop is 3x. People
   (`edit/people/`) works on everyone at once: `/api/faces` (`graphs.faces`, StudioFaceLabels) finds every face and
   guesses whose it is by face photo, then side (`comfy_nodes/studio_face/assign.py`), as one sealed label image the
-  phone reads (`facesOf` in `domain/people.ts`); the faces are outlined on the stage in each person's color and each
+  phone reads (`facesOf` in `domain/people/people.ts`); the faces are outlined on the stage in each person's color and each
   gets a card: who, a new outfit over a part ("all clothes" and the like), its face redrawn (off to start). Every mask is kept by a
   key (`maskKey` in `edit/state.ts`): the image's own for Repaint, `<render id>:<face>` for a person, and the bar's
   tools, taps, finds and the mask list edit whichever key is current (`use-mask-key.ts`: the selected person in
@@ -119,8 +122,8 @@ explains where things are and how to change them without breaking the deployment
   (`graphs.people`) sends it as one render: each dressed person over their mask as shown, held to their depth when
   sent, by workflow 08's chain (`_dressed`: the depth into Z-Image's Fun Controlnet at the hold, then optionally a
   plain light finish); the server finds and fits nothing for it. Then each face picked gets the face pass with its own
-  words and LoRAs (`facePerson` in `domain/face.ts`).
-  Outfits are a person's Wearing row of the Prompt tab (`domain/outfits.ts`); versions go side by side
+  words and LoRAs (`facePerson` in `domain/people/face.ts`).
+  Outfits are a person's Wearing row of the Prompt tab (`domain/people/outfits.ts`); versions go side by side
   (`sideBySide`), one render per version, each `editAtom.takes` times with its own seed. Who and Look go into the
   prompt, never Doing (`portrait` in `compose.ts`, switch `editAtom.portrait`). The stage stays on the source:
   results land in its lineage (`edit/edit-lineage.tsx`, from `Job.source`; a tap on one edits it), a finished job never takes the stage,
@@ -128,30 +131,30 @@ explains where things are and how to change them without breaking the deployment
   (or C held) shows the source under the mask (`peekAtom`). The passes are chips (`edit/passes.tsx`). `/api/mask`,
   `/api/faces`, `/api/areas` and `/api/body` (one person's fitted body) run outside stop-after; every look of that kind
   goes through `lookAt` and keeps its stage by a key in `state/preview.ts`, and every edit through `edit` in
-  `state/jobs.ts`. Looks (`domain/setup.ts`, Dexie table `setups`; "setup" in code) are the
+  `state/jobs.ts`. Looks (`domain/looks/setup.ts`, Dexie table `setups`; "setup" in code) are the
   Look tab (model, family, steps, CFG and the stack's own LoRAs) saved under a name, shared by all workspaces,
   managed from the Look tab's head (`model/look-sheet.tsx`) and picked per pass. A LoRA in the stack belongs to
   the look or to a saved character in the cast (`StackLora.from`, the character's `loras[family]`); its row's tag
-  gives it to another in its place (`reassign` in `domain/loras.ts`, applied by `useCastLoras` once the
+  gives it to another in its place (`reassign` in `domain/looks/loras.ts`, applied by `useCastLoras` once the
   characters are written). The library shows stacks, an image and everything made from it
-  (`domain/lineage.ts`), grouped by the Generate that made them (a batch of several is a `Band` of its own). Swipes and arrows go
+  (`domain/library/lineage.ts`), grouped by the Generate that made them (a batch of several is a `Band` of its own). Swipes and arrows go
   through each stack's `trail`: depth first, or only its bests once any are marked. The dock's run line
   (`features/run/run-line.tsx`) opens one Run sheet with the look, size, draft, seeds and what runs after each
   render; a person's setup folds above their rows (`features/prompt/person-setup.tsx`, `ui/disclosure.tsx`), and on
   a phone the stage is a strip in the Prompt and Look tabs (`stripTab`). An empty workspace's stage offers an example
-  recipe (`domain/example.ts`); a batch can be seen all at once on the stage to mark the best
-  (`features/stage/compare.tsx`). Presets are a catalog the person owns (`domain/prompt-catalog.ts`, Dexie tables `subs`
+  recipe (`domain/recipe/example.ts`); a batch can be seen all at once on the stage to mark the best
+  (`features/stage/compare.tsx`). Presets are a catalog the person owns (`domain/presets/prompt-catalog.ts`, Dexie tables `subs`
   and `chunks`, shared and in the clear): the built-ins in `domain/presets/` are seeded once and new ones arrive through
-  `syncBuiltIns` (a removed one is remembered in `meta` and stays gone; `domain/built-ins.ts`). A built-in changed in a
+  `syncBuiltIns` (a removed one is remembered in `meta` and stays gone; `domain/presets/built-ins.ts`). A built-in changed in a
   release is a line in `domain/presets/revisions.ts`, never a bare edit of its text: devices that seeded it follow the
   change only where the person left it as it was; every edit is a pure function of the catalog,
   written as its difference by `editPresets`, which returns the Undo. The picker's "edit" moves or removes a preset;
   "arrange subcategories" reorders, renames (onto another's name merges), deletes, adds and resets a row. Images are
-  grouped in folders, called albums in the code (`domain/albums.ts`, Dexie table `albums`, sealed) because folder already
+  grouped in folders, called albums in the code (`domain/library/albums.ts`, Dexie table `albums`, sealed) because folder already
   means the directory Save writes to (`data/folder.ts`). An image names its album in `Render.album`; a stack moves as
   one (`moving`), an edit or upscale inherits its source's album, and a new render goes into the recipe's `album`, the
   one worked in, carried as `JobMeta.album`. Deleting an album moves what it held up a level. The library browses one
-  album at a time or everything (`domain/library-filter.ts`, with ★ and a character on top); every "move to" opens
+  album at a time or everything (`domain/library/library-filter.ts`, with ★ and a character on top); every "move to" opens
   the one picker (`albumPickAtom`, `features/albums/album-picker.tsx`). Keep outfit (a dressed image's ⋯) and Lookbook (the selection) are in
   `features/library`. A person's face photo (`data/db/faces.ts`, sealed) rides along as
   `reference` and a head swap pass runs after the render or repaint (`graphs._headswap`: the BFS LoRA

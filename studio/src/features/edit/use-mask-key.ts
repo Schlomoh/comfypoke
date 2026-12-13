@@ -2,7 +2,7 @@
 // until a face is tapped.
 import { useAtomValue } from "jotai";
 
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { selectedAtom } from "@/features/edit/people/state";
 import { editAtom, maskKey, type EditChoice } from "@/features/edit/state";
 

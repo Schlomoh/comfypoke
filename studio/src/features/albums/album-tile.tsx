@@ -1,8 +1,8 @@
 // A folder in the library grid: its newest image as the cover, dimmed, with its name and how many images are in it,
 // folders inside included. "→ here" marks the one new renders go into.
 import { useThumb } from "@/data/db/renders";
-import type { Album } from "@/domain/albums";
-import type { Render } from "@/domain/render";
+import type { Album } from "@/domain/library/albums";
+import type { Render } from "@/domain/library/render";
 import { Pressable } from "@/ui/pressable";
 
 function Cover({ id }: { id: string }) {

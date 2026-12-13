@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 
 import { updateRender, useImage, useObjectUrl } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { FIT, type View } from "@/domain/view";
 import { ZoomView } from "@/features/stage/zoom-view";
 import { pickAtom, rendersAtom, viewerAtom } from "@/state/studio";

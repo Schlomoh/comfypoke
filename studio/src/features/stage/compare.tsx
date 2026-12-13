@@ -5,7 +5,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 
 import { toggleBest, useImage, useObjectUrl } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { batchAtom, compareAtom, focusAtom, pickAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { cn } from "@/ui/cn";

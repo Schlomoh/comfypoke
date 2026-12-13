@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 
 import { useImage, useObjectUrl } from "@/data/db/renders";
 import { useGpu } from "@/data/queries";
-import { blank } from "@/domain/example";
 import { describe } from "@/domain/format";
-import { progress, running, status, type Job } from "@/domain/job";
-import { size } from "@/domain/recipe";
-import type { Render } from "@/domain/render";
+import { progress, running, status, type Job } from "@/domain/library/job";
+import type { Render } from "@/domain/library/render";
+import { blank } from "@/domain/recipe/example";
+import { size } from "@/domain/recipe/recipe";
 import { FIT } from "@/domain/view";
 import { EditCanvas } from "@/features/edit/edit-canvas";
 import { MaskTools } from "@/features/edit/mask-tools";

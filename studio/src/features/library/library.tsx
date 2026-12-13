@@ -1,4 +1,4 @@
-// Everything rendered in this workspace, in folders (domain/albums.ts) or all at once, filterable by the Best mark and
+// Everything rendered in this workspace, in folders (domain/library/albums.ts) or all at once, filterable by the Best mark and
 // character, with a selection mode for working on many at once (best, move, upscale, download, delete). Its header names the
 // workspace (switch, rename, hide images) and opens Export: what is shown as files or a zip, and the backup.
 import { useAtomValue, useSetAtom } from "jotai";
@@ -7,10 +7,10 @@ import { useRef, useState } from "react";
 import { addPhoto } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
 import { useWorkspace } from "@/data/db/workspaces";
-import { tiles } from "@/domain/albums";
 import { errorText } from "@/domain/format";
-import type { LibraryFilter } from "@/domain/library-filter";
-import type { Render } from "@/domain/render";
+import { tiles } from "@/domain/library/albums";
+import type { LibraryFilter } from "@/domain/library/library-filter";
+import type { Render } from "@/domain/library/render";
 import { AlbumBar } from "@/features/albums/album-bar";
 import { AlbumTile } from "@/features/albums/album-tile";
 import { ExportSheet } from "@/features/library/export-sheet";

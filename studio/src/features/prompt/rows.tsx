@@ -3,10 +3,10 @@
 // brought into view there.
 import { useAtomValue } from "jotai";
 
-import { sayTogether, type Key } from "@/domain/cast";
-import type { Phrase } from "@/domain/recipe";
-import { PERSON_ROWS, SCENE_ROWS, TOGETHER, type RowId } from "@/domain/rows";
-import { valuesOf } from "@/domain/versions";
+import { sayTogether, type Key } from "@/domain/people/cast";
+import type { Phrase } from "@/domain/recipe/recipe";
+import { PERSON_ROWS, SCENE_ROWS, TOGETHER, type RowId } from "@/domain/recipe/rows";
+import { valuesOf } from "@/domain/recipe/versions";
 import { PersonSetup } from "@/features/prompt/person-setup";
 import { recipeAtom } from "@/state/studio";
 import { Chip, ChipRow } from "@/ui/chip";

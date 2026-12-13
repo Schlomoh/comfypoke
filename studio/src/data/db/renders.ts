@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { sealBlob, sealJson, unsealBlob, unsealJson } from "@/data/crypto";
 import { db } from "@/data/db/schema";
 import { currentGeneration, images, thumbs, useSpace, useUnsealed, type Space } from "@/data/db/space";
-import { uploadedRender, type Render } from "@/domain/render";
+import { uploadedRender, type Render } from "@/domain/library/render";
 
 export async function putShot(space: Space, r: Render, image: Blob, thumb: Blob) {
   const [sealed, t, i] = await Promise.all([

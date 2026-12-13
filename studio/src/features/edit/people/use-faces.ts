@@ -8,10 +8,10 @@ import { loadFace } from "@/data/db/faces";
 import { useSpace } from "@/data/db/space";
 import { imageRef } from "@/data/images";
 import { lockApp } from "@/data/queries";
-import { FACE_PEOPLE, sideOf } from "@/domain/face";
 import { errorText } from "@/domain/format";
-import { facesOf } from "@/domain/people";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
+import { FACE_PEOPLE, sideOf } from "@/domain/people/face";
+import { facesOf } from "@/domain/people/people";
 import { pixelsOf } from "@/features/edit/mask";
 import {
   bodiesAtom,

@@ -5,12 +5,12 @@
 import { Dexie, type EntityTable } from "dexie";
 
 import type { Lock, Sealed } from "@/data/crypto";
-import { fromLegacy, sync, type LegacyPreset } from "@/domain/built-ins";
+import type { Render } from "@/domain/library/render";
+import type { Setup } from "@/domain/looks/setup";
 import { LEGACY_ROW } from "@/domain/parse";
-import { NO_PRESETS, type Chunk, type Sub } from "@/domain/prompt-catalog";
-import type { Render } from "@/domain/render";
-import type { PresetRow } from "@/domain/rows";
-import type { Setup } from "@/domain/setup";
+import { fromLegacy, sync, type LegacyPreset } from "@/domain/presets/built-ins";
+import { NO_PRESETS, type Chunk, type Sub } from "@/domain/presets/prompt-catalog";
+import type { PresetRow } from "@/domain/recipe/rows";
 
 /** What is known about a LoRA file, shared by all workspaces: its trigger words, and the model family it was trained
  * for, when said (a LoRA for another family is skipped when sent). */
@@ -56,7 +56,7 @@ export const db = new Dexie("studio") as Dexie & {
   pending: EntityTable<Row, "id">;
   faces: EntityTable<Row, "id">; // face reference photos, sealed: a person or character points at one by id
   setups: EntityTable<Setup, "id">; // model setups, shared like presets: model files and LoRAs are the volume's, not a workspace's
-  subs: EntityTable<Sub, "id">; // the catalog's subcategories, shared and in the clear (domain/prompt-catalog.ts)
+  subs: EntityTable<Sub, "id">; // the catalog's subcategories, shared and in the clear (domain/presets/prompt-catalog.ts)
   chunks: EntityTable<Chunk, "id">; // and the presets in them
   meta: EntityTable<{ key: string; value: unknown }, "key">; // "seen": the built-in presets seeded already
   edits: EntityTable<Row, "id">; // what the Edit tab made on each image, by its id, and the tab's choices (edits.ts)
@@ -175,7 +175,7 @@ db.version(8)
   });
 // What the Edit tab made on each image (masks, the people found, fitted bodies), so a reload keeps them.
 db.version(9).stores({ edits: "id, ws" });
-// Folders for the library (domain/albums.ts), in place of tags.
+// Folders for the library (domain/library/albums.ts), in place of tags.
 db.version(10).stores({ albums: "id, ws" });
 // Another tab purged everything (deleted the database): this one must not quietly recreate it
 // with its own draft or jobs. Reloading drops all of its state.

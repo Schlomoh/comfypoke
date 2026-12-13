@@ -3,7 +3,7 @@
 import { loadImage } from "@/data/db/renders";
 import type { Space } from "@/data/db/space";
 import { modelName } from "@/domain/format";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { outfitOf } from "@/features/library/keep-outfit";
 
 const CELL = { w: 480, h: 600, caption: 64, gap: 16 } as const; // a 4:5 box; others fit inside it

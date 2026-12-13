@@ -3,9 +3,9 @@
 // job still on its way opens the viewer to watch it.
 import { useAtomValue, useSetAtom } from "jotai";
 
-import { progress, running, type Job } from "@/domain/job";
-import { lineage } from "@/domain/lineage";
-import type { Render } from "@/domain/render";
+import { progress, running, type Job } from "@/domain/library/job";
+import { lineage } from "@/domain/library/lineage";
+import type { Render } from "@/domain/library/render";
 import { Step } from "@/features/viewer/lineage-strip";
 import { focusAtom, liveJobsAtom, rendersAtom, viewerAtom } from "@/state/studio";
 import { cn } from "@/ui/cn";

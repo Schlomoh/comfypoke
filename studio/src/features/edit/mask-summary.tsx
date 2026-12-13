@@ -3,8 +3,8 @@
 // being found.
 import { useAtom, useAtomValue } from "jotai";
 
-import { status } from "@/domain/job";
-import type { Render } from "@/domain/render";
+import { status } from "@/domain/library/job";
+import type { Render } from "@/domain/library/render";
 import type { Op } from "@/features/edit/mask";
 import { masksAtom, tapsAtom } from "@/features/edit/state";
 import { useFinding } from "@/features/edit/use-find";

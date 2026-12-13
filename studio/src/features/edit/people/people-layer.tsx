@@ -3,7 +3,7 @@
 // zoom.
 import { useAtom, useAtomValue } from "jotai";
 
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { colorOf, peopleAtom, selectedAtom } from "@/features/edit/people/state";
 import { recipeAtom } from "@/state/studio";
 import { cn } from "@/ui/cn";

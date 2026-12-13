@@ -2,8 +2,8 @@
 // it, and the picker's settings, which follow the person from row to row.
 import { atom } from "jotai";
 
-import type { Key, RowRef } from "@/domain/cast";
-import type { PresetRow } from "@/domain/rows";
+import type { Key, RowRef } from "@/domain/people/cast";
+import type { PresetRow } from "@/domain/recipe/rows";
 
 /** The tab in front: a person's id or "scene"; null is the first person. */
 export const castTabAtom = atom<Key | null>(null);

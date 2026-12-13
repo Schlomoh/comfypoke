@@ -1,8 +1,8 @@
 // The library's tiles: a finished render, or a job still running (or failed) ahead of them.
 import { useThumb } from "@/data/db/renders";
-import { isUpscale, progress, type Job } from "@/domain/job";
-import { kindOf } from "@/domain/lineage";
-import type { Render } from "@/domain/render";
+import { isUpscale, progress, type Job } from "@/domain/library/job";
+import { kindOf } from "@/domain/library/lineage";
+import type { Render } from "@/domain/library/render";
 import { cn } from "@/ui/cn";
 import { Pressable } from "@/ui/pressable";
 import { Progress } from "@/ui/text";

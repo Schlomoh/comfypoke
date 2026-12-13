@@ -4,7 +4,7 @@ import { useAtom, useAtomValue } from "jotai";
 
 import { useGpu } from "@/data/queries";
 import { describe } from "@/domain/format";
-import { isUpscale, progress, running, status, type Job } from "@/domain/job";
+import { isUpscale, progress, running, status, type Job } from "@/domain/library/job";
 import { GpuPanel } from "@/features/activity/gpu-panel";
 import { useNow } from "@/features/activity/use-now";
 import { useImageActions } from "@/state/actions";

@@ -4,7 +4,7 @@
 import { useAtomValue } from "jotai";
 
 import { useSpace } from "@/data/db/space";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { BestButton } from "@/features/library/best-button";
 import { saveImage } from "@/features/library/files";
 import { keepOutfit, outfitOf } from "@/features/library/keep-outfit";

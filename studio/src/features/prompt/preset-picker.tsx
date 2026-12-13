@@ -8,8 +8,8 @@ import { createPortal } from "react-dom";
 
 import { editPresets } from "@/data/db/prompt-catalog";
 import type { Gender } from "@/domain/presets/gender";
-import { addChunk, view, type Presets } from "@/domain/prompt-catalog";
-import { PRESET_ROWS, type PresetRow } from "@/domain/rows";
+import { addChunk, view, type Presets } from "@/domain/presets/prompt-catalog";
+import { PRESET_ROWS, type PresetRow } from "@/domain/recipe/rows";
 import { ChunkMenu } from "@/features/prompt/chunk-menu";
 import { flash } from "@/features/prompt/flash";
 import { keepTypedAtom, subcategoryAtom } from "@/features/prompt/state";

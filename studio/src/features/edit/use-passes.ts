@@ -4,10 +4,10 @@ import { useAtomValue } from "jotai";
 
 import { useSetups } from "@/data/db/setups";
 import { useCatalog } from "@/data/queries";
-import { resolve } from "@/domain/catalog";
 import { shortName } from "@/domain/format";
-import type { Render } from "@/domain/render";
-import { passOf, setupOf, toPass, type Pass } from "@/domain/setup";
+import type { Render } from "@/domain/library/render";
+import { resolve } from "@/domain/looks/catalog";
+import { passOf, setupOf, toPass, type Pass } from "@/domain/looks/setup";
 import type { PassChoice } from "@/features/edit/state";
 import { recipeAtom } from "@/state/studio";
 

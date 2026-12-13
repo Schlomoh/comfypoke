@@ -4,9 +4,9 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
 import { useSetups } from "@/data/db/setups";
-import { byId, pathName, placed } from "@/domain/albums";
-import { runsSaid } from "@/domain/batch";
 import { shortName } from "@/domain/format";
+import { byId, pathName, placed } from "@/domain/library/albums";
+import { runsSaid } from "@/domain/recipe/batch";
 import { LookList } from "@/features/model/look-sheet";
 import { useSetup } from "@/features/model/use-setup";
 import { FacePassSection } from "@/features/run/face-pass";

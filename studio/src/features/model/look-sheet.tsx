@@ -6,9 +6,9 @@ import { useState } from "react";
 
 import { deleteSetup, restoreSetup, saveSetup } from "@/data/db/setups";
 import { useCatalog } from "@/data/queries";
-import { resolve } from "@/domain/catalog";
 import { shortName } from "@/domain/format";
-import { setupOf, type Setup } from "@/domain/setup";
+import { resolve } from "@/domain/looks/catalog";
+import { setupOf, type Setup } from "@/domain/looks/setup";
 import { isBuiltIn, useSetup } from "@/features/model/use-setup";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";

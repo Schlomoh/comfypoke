@@ -3,8 +3,8 @@ import { useAtom } from "jotai";
 
 import { putSaved } from "@/data/db/saved";
 import { useSpace } from "@/data/db/space";
-import { adoptSaved, kindOf, ownerOf, replaceOwner, toEntry, type Key } from "@/domain/cast";
-import type { Saved } from "@/domain/saved";
+import { adoptSaved, kindOf, ownerOf, replaceOwner, toEntry, type Key } from "@/domain/people/cast";
+import type { Saved } from "@/domain/recipe/saved";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { notify } from "@/ui/notify";

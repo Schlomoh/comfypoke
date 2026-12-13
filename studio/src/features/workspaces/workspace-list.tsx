@@ -9,7 +9,7 @@ import type { Space } from "@/data/db/space";
 import { createWorkspace, openWorkspace, useImageCounts, useWorkspaces } from "@/data/db/workspaces";
 import { errorText } from "@/domain/format";
 import { passwordOk } from "@/domain/password";
-import type { Recipe } from "@/domain/recipe";
+import type { Recipe } from "@/domain/recipe/recipe";
 import { NewPassword, NO_RESET } from "@/features/workspaces/new-password";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/field";

@@ -6,9 +6,9 @@ import { SHOT, STYLE, WHERE } from "@/domain/presets/scene";
 import { TOGETHER } from "@/domain/presets/together";
 import { WEAR } from "@/domain/presets/wear";
 import { LOOK, WHO } from "@/domain/presets/who";
-import type { PresetRow } from "@/domain/rows";
+import type { PresetRow } from "@/domain/recipe/rows";
 
-/** The built-in presets: the seed of every catalog (domain/catalog.ts). */
+/** The built-in presets: the seed of every catalog (domain/looks/catalog.ts). */
 export const PRESETS: Record<PresetRow, readonly Group[]> = {
   who: WHO,
   look: LOOK,

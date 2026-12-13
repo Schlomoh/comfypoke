@@ -4,8 +4,8 @@
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { useThumb } from "@/data/db/renders";
-import { kindOf, lineage } from "@/domain/lineage";
-import type { Render } from "@/domain/render";
+import { kindOf, lineage } from "@/domain/library/lineage";
+import type { Render } from "@/domain/library/render";
 import { useImageActions } from "@/state/actions";
 import { pickAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";

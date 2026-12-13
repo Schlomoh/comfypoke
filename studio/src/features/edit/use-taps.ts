@@ -8,7 +8,7 @@ import { api, Locked } from "@/data/api";
 import { useSpace } from "@/data/db/space";
 import { lockApp } from "@/data/queries";
 import { errorText } from "@/domain/format";
-import type { Render } from "@/domain/render";
+import type { Render } from "@/domain/library/render";
 import { areaOf, type Op } from "@/features/edit/mask";
 import { masksAtom, tapsAtom, type Taps } from "@/features/edit/state";
 import { lookAt, setStage } from "@/state/preview";

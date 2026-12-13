@@ -1,8 +1,8 @@
 // The prompt as it will be sent, with the phrases that vary shown with all their versions.
 import { useAtomValue, useSetAtom } from "jotai";
 
-import { runCount } from "@/domain/batch";
-import { compose } from "@/domain/compose";
+import { runCount } from "@/domain/recipe/batch";
+import { compose } from "@/domain/recipe/compose";
 import { useTriggers } from "@/state/recipe";
 import { layerAtom, recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";

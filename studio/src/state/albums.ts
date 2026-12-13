@@ -1,4 +1,4 @@
-// The library's folders (domain/albums.ts) as the studio changes them: images moved with their stacks (with Undo),
+// The library's folders (domain/library/albums.ts) as the studio changes them: images moved with their stacks (with Undo),
 // albums made, renamed, moved and deleted, the album new renders go into, and the one picker every "move to" opens.
 import { atom, useStore } from "jotai";
 import { useEffect } from "react";
@@ -6,8 +6,8 @@ import { useEffect } from "react";
 import { putAlbum, removeAlbum, useAlbums } from "@/data/db/albums";
 import { updateRender } from "@/data/db/renders";
 import { useSpace, type Space } from "@/data/db/space";
-import { byId, emptied, moving, pathName, placed, within, type Album } from "@/domain/albums";
-import type { Render } from "@/domain/render";
+import { byId, emptied, moving, pathName, placed, within, type Album } from "@/domain/library/albums";
+import type { Render } from "@/domain/library/render";
 import { albumsAtom, allAlbumsAtom, filterAtom, recipeAtom, rendersAtom } from "@/state/studio";
 import { notify } from "@/ui/notify";
 
