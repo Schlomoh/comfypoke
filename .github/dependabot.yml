@@ -2,6 +2,8 @@ version: 2
 updates:
   - package-ecosystem: uv
     directory: /
+    exclude-paths:  # the image's pins are the pip entry's: watched by both, each bump came twice
+      - "comfy_modal/**"
     schedule:
       interval: weekly
   - package-ecosystem: pip  # the containers' own pins, comfy_modal/requirements-image.txt
