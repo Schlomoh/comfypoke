@@ -7,10 +7,9 @@ from pathlib import Path
 import pytest
 
 from comfy_modal.studio import graph, graphs
-from tests.samples import IMG, samples
+from tests.samples import FILES, IMG, samples
 
 INFO = json.loads((Path(__file__).parent / "object_info.json").read_text())
-FILES = (".safetensors", ".gguf", ".pt", ".pth", ".bin", ".ckpt")
 GRAPHS = samples()
 
 
@@ -135,5 +134,5 @@ def test_the_snapshot_lists_no_files():
     """tests/object_info.json is public, and a loader's choices are the volume's files, the person's own LoRAs and
     models included: tools/object_info_snapshot.py empties them."""
     named = sorted({f"{cls}.{name}" for cls, node in INFO.items() for fields in node["input"].values()
-                    for name, spec in fields.items() if any(v.endswith(FILES) for v in _strings(spec))})
+                    for name, spec in fields.items() if any(v.lower().endswith(FILES) for v in _strings(spec))})
     assert not named, named

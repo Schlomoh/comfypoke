@@ -14,6 +14,12 @@ def _png(w: int = 8, h: int = 8) -> str:
     return base64.b64encode(png).decode()
 
 
+# What a file on a volume ends in: models, and the images and videos a loader may list. Neither tests/object_info.json
+# (tools/object_info_snapshot.py) nor a test may hold one, since the repo is public and the volume's files are the
+# owner's own.
+FILES = (".safetensors", ".sft", ".gguf", ".pt", ".pth", ".bin", ".ckpt", ".onnx", ".pkl", ".pickle", ".npz", ".engine",
+         ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".mov", ".wav", ".mp3", ".flac")
+
 IMG = _png()
 LORAS = [("some_lora.safetensors", 0.8)]
 
