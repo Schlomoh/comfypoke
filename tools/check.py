@@ -8,6 +8,12 @@ cents; their seeds are random so ComfyUI's cache cannot skip them on a rerun.
     uv run tools/check.py                run all checks
     uv run tools/check.py --stop-stale   first stop containers whose ComfyUI does not answer (needs modal CLI)
     options: --url https://...  (default: the deployed UI)  --timeout SECONDS  (per render, default 900)
+             --idle-wait SECONDS  (how long to wait for the GPU to be free, default 600)
+
+The checks cancel, interrupt and read the GUI's history, so they need the app to themselves: a render from the GUI or
+the studio at the same time, or a GPU stop from either, fails them for no fault of the deploy. They start once the GUI
+reports the worker free, and give up without running when it stays busy. Someone starting a render once they run still
+spoils them: run the check when nobody is using the app.
 """
 import argparse
 import asyncio
@@ -63,6 +69,28 @@ async def wait_until_serving(url, timeout=180):
                 pass
             await asyncio.sleep(3)
     raise TimeoutError(f"{url} still not serving after {timeout}s")
+
+
+class Busy(Exception):
+    pass
+
+
+async def wait_until_idle(s, url, timeout):
+    """Wait until neither the GUI nor the studio has a render on the worker (the GUI's badge reads the studio's too, from
+    the worker's heartbeat, which can lag by its 20 s beat)."""
+    deadline = time.time() + timeout
+    said = False
+    while True:
+        async with s.get(f"{url}/gpu/status") as r:
+            state = (await r.json()).get("state")
+        if state != "busy":
+            return
+        if time.time() > deadline:
+            raise Busy(f"the GPU was still busy after {timeout:.0f} s: someone is rendering from the GUI or the studio")
+        if not said:
+            print("the GPU is busy with someone else's render: waiting for it to finish", flush=True)
+            said = True
+        await asyncio.sleep(10)
 
 
 async def check_unauthenticated(url):
@@ -292,9 +320,11 @@ async def check_logs(s, url):
     check("a [gpu] line is in /internal/logs/raw", any("[gpu]" in e.get("m", "") for e in entries), f"{len(entries)} entries")
 
 
-async def main(url, timeout):
+async def main(url, timeout, idle_wait):
     key = (REPO / config.ACCESS_KEY_FILE).read_text().strip()
     await check_unauthenticated(url)
+    async with session(url, key) as s:
+        await wait_until_idle(s, url, idle_wait)
     with tempfile.NamedTemporaryFile(suffix=".safetensors") as f:
         f.write(dummy_safetensors())
         f.flush()
@@ -318,10 +348,14 @@ if __name__ == "__main__":
     ap.add_argument("--url", default=None)
     ap.add_argument("--stop-stale", action="store_true")
     ap.add_argument("--timeout", type=float, default=900, help="seconds to wait for the render (cold worker: a few minutes)")
+    ap.add_argument("--idle-wait", type=float, default=600, help="seconds to wait for someone else's render to finish first")
     a = ap.parse_args()
     if a.stop_stale:
         stop_stale()
-    asyncio.run(main((a.url or default_url()).rstrip("/"), a.timeout))
+    try:
+        asyncio.run(main((a.url or default_url()).rstrip("/"), a.timeout, a.idle_wait))
+    except Busy as e:
+        sys.exit(f"not run: {e}")
     for name, ok, info in RESULTS:
         print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({info})" if info and not ok else ""))
     failed = [r for r in RESULTS if not r[1]]
