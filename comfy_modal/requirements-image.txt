@@ -1,7 +1,7 @@
 # Python packages the container images install on top of ComfyUI's own requirements (comfy_modal/pins.py reads this
 # file; image.py and studio/endpoint.py install them in separate layers, so a bump rebuilds only its own and those below).
 # A file of its own so Dependabot's pip ecosystem watches it: uv.lock covers only the laptop's tools.
-comfy-cli==1.30.0
+comfy-cli==1.32.0
 huggingface_hub[hf-xet]==2.7.0
 insightface==2.1
 onnxruntime==1.32.0
