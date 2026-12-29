@@ -73,6 +73,7 @@ class Worker:
         self.log.seek(0, 2)
         self.log_owner = None  # prompt_id of the one run that tails the log (overlapping runs would duplicate lines)
         self.dequeued = set()  # prompt_ids that interrupt() removed from ComfyUI's pending queue
+        self.heard = time.time()  # ComfyUI's last message to any run: long ago while one runs, it is wedged (comfy.held_up)
         self.sealed_active = 0  # keyed runs in progress: while any is, ComfyUI's log goes to no run (log_lines)
         self._beat("warm")
 
@@ -209,11 +210,11 @@ class Worker:
                                 error = error.get("type") if isinstance(error, dict) else "invalid prompt"
                             yield _error(pid, json.dumps(error) + "\n" + json.dumps(errors), "ValidationError")
                             return
-                    async for m in comfy.frames(ws, config.QUEUE_BEAT_SECONDS):
-                        if m is None:  # quiet: waiting behind a long job must not read as a wedged worker (WORKER_TIMEOUT_SECONDS)
-                            if pid in await comfy.pending(s, BASE):
-                                yield ("queued", None)
+                    async for m in comfy.frames(ws, config.QUEUE_BEAT_SECONDS, lambda: comfy.held_up(s, BASE, pid, self.heard)):
+                        if m is None:  # waiting behind a long job must not read as a wedged worker (WORKER_TIMEOUT_SECONDS)
+                            yield ("queued", None)
                             continue
+                        self.heard = time.time()
                         if m.type == aiohttp.WSMsgType.BINARY:
                             yield ("bytes", seal.seal_frame(key, m.data) if key else m.data)
                             continue

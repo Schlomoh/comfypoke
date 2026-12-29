@@ -43,15 +43,17 @@ def log_file(port: int) -> Path:
     return Path(config.COMFY_DIR, "user", f"comfyui_{port}.log")
 
 
-async def frames(ws, quiet: float):
-    """A ComfyUI websocket's messages until it closes, with None whenever `quiet` seconds pass without one."""
+async def frames(ws, quiet: float, waiting):
+    """A ComfyUI websocket's messages until it closes, with None each time `quiet` seconds pass without one while
+    `waiting()` (async) says the prompt has not started."""
     import aiohttp
 
     while True:
         try:
             m = await ws.receive(timeout=quiet)
         except asyncio.TimeoutError:
-            yield None
+            if await waiting():
+                yield None
             continue
         if m.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED):
             return
@@ -62,3 +64,9 @@ async def pending(session, base: str) -> list[str]:
     """The prompts waiting in ComfyUI's queue behind the one it runs."""
     async with session.get(f"{base}/queue") as r:
         return [item[1] for item in (await r.json())["queue_pending"]]
+
+
+async def held_up(session, base: str, prompt_id: str, heard: float) -> bool:
+    """Whether a prompt is only waiting its turn: pending, behind one that was `heard` from within the watchdog's time.
+    Behind a wedged one it is as stuck as that, and its own silence has to say so."""
+    return time.time() - heard < config.WORKER_TIMEOUT_SECONDS and prompt_id in await pending(session, base)

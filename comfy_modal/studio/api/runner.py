@@ -42,11 +42,12 @@ async def _stream(j: job.Job, payload: dict):
     gen = job.worker().run.remote_gen.aio(payload)
     try:
         async with _dispatch:  # the worker yields nothing before its own POST /prompt returned
+            j.sent = True
             msg = await _next(j, gen)
+            if j.cancelled:  # a cancel during the cold boot found nothing to interrupt
+                await job.worker().interrupt.remote.aio(j.id)
             while msg and msg[0] == "queued":  # held until it runs, so at most one more waits in a Worker call, whose
                 msg = await _next(j, gen)  # timeout (WORKER_CALL_TIMEOUT) counts the waiting too
-        if j.cancelled:  # a cancel during the cold boot found nothing to interrupt
-            await job.worker().interrupt.remote.aio(j.id)
         while True:
             if not _handle(j, msg):
                 return
@@ -153,9 +154,15 @@ async def events(job_id: str, request: Request):
 @router.post("/api/jobs/{job_id}/cancel")
 async def cancel(job_id: str):
     j = job.find(job_id)
-    if not j.ended:
-        j.cancelled = True
+    if j.ended:
+        return {"ok": True}
+    j.cancelled = True
+    if j.sent:
         await job.worker().interrupt.remote.aio(j.id)
+    else:  # still waiting here for the jobs ahead: the worker knows nothing of it
+        if j.task:
+            j.task.cancel()
+        j.end("failed", {"message": "cancelled"})
     return {"ok": True}
 
 

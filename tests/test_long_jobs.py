@@ -1,7 +1,9 @@
 """A job that waits behind a long one is not taken for a wedged worker, and the studio's container stays up while any
 runs (comfy_modal/comfy.py frames, studio/api/runner.py, studio/api/awake.py)."""
 import asyncio
+import time
 import types
+from pathlib import Path
 from unittest import mock
 
 import aiohttp
@@ -20,9 +22,28 @@ def test_frames_says_when_it_is_quiet_and_goes_on():
         text = types.SimpleNamespace(type=aiohttp.WSMsgType.TEXT)
         closed = types.SimpleNamespace(type=aiohttp.WSMsgType.CLOSED)
         ws = types.SimpleNamespace(receive=mock.AsyncMock(side_effect=[asyncio.TimeoutError, text, asyncio.TimeoutError, text, closed]))
-        assert [m async for m in comfy.frames(ws, 5)] == [None, text, None, text]
+        waiting = mock.AsyncMock(side_effect=[True, False])  # the second quiet spell is while it runs: nothing is said
+        assert [m async for m in comfy.frames(ws, 5, waiting)] == [None, text, text]
         assert ws.receive.await_args.kwargs == {"timeout": 5}
     asyncio.run(main())
+
+
+def test_a_prompt_is_held_up_only_in_the_queue_behind_a_live_one():
+    class Queue:
+        async def __aenter__(self):
+            return types.SimpleNamespace(json=mock.AsyncMock(return_value={"queue_running": [[0, "runs"]], "queue_pending": [[1, "waits"]]}))
+
+        async def __aexit__(self, *_):
+            pass
+    s, now = types.SimpleNamespace(get=lambda url: Queue()), time.time()
+    held = lambda pid, heard: asyncio.run(comfy.held_up(s, "http://x", pid, heard))  # noqa: E731
+    assert held("waits", now) and not held("runs", now)
+    assert not held("waits", now - config.WORKER_TIMEOUT_SECONDS - 1)  # the one ahead is wedged
+
+
+def test_the_worker_says_queued_from_that():
+    source = (Path(__file__).parents[1] / "comfy_modal" / "worker.py").read_text()  # its run needs a GPU container
+    assert "comfy.held_up(s, BASE, pid, self.heard)" in source and 'yield ("queued", None)' in source and "self.heard = time.time()\n" in source
 
 
 def _worker(*scripts):
@@ -93,4 +114,44 @@ def test_the_container_asks_itself_only_while_a_job_runs():
             n = len(asked)
             await asyncio.sleep(0.08)
             assert len(asked) == n and not awake._holding
+    asyncio.run(main())
+
+
+def test_starting_a_job_keeps_the_container_up():
+    async def main():
+        with mock.patch.dict(jobs.jobs, clear=True), mock.patch.object(runner, "_run", mock.AsyncMock()), \
+                mock.patch.object(awake, "hold") as hold:
+            runner.start({"key": {"key": ""}}, {}, {})
+            hold.assert_called_once_with()
+    asyncio.run(main())
+
+
+def test_a_job_cancelled_before_its_turn_ends_at_once_and_never_reaches_the_worker():
+    async def main():
+        w, called, interrupt = _worker([RUNS, 0.2, DONE], [RUNS, DONE])
+        first, second = jobs.Job({}), jobs.Job({})
+        with mock.patch.object(jobs, "worker", lambda: w), mock.patch.object(runner, "_dispatch", asyncio.Lock()), \
+                mock.patch.object(runner.gpu, "job_ended"), mock.patch.dict(jobs.jobs, {j.id: j for j in (first, second)}, clear=True):
+            async with runner._dispatch:  # a job ahead holds the turn
+                second.task = asyncio.create_task(runner._run(second, {}, "key"))
+                await asyncio.sleep(0.01)
+                await runner.cancel(second.id)
+                assert second.events[-1] == ("failed", {"message": "cancelled"})
+            await asyncio.sleep(0.05)
+        assert not called and not interrupt.await_count and len(second.events) == 1
+    asyncio.run(main())
+
+
+def test_a_cancel_the_worker_missed_is_sent_again_while_it_waits():
+    async def main():
+        w, _, interrupt = _worker([0.05, QUEUED, 0.05, QUEUED, 0.05, RUNS, DONE])
+        j = jobs.Job({})
+        with mock.patch.object(jobs, "worker", lambda: w), mock.patch.object(runner, "_dispatch", asyncio.Lock()), \
+                mock.patch.object(runner.gpu, "job_ended"), mock.patch.dict(jobs.jobs, {j.id: j}, clear=True):
+            j.task = asyncio.create_task(runner._run(j, {}, "key"))
+            await asyncio.sleep(0.01)
+            await runner.cancel(j.id)  # during the boot: nothing there to interrupt yet
+            await asyncio.sleep(0.07)
+            assert interrupt.await_count == 2 and not j.began
+            await j.task
     asyncio.run(main())

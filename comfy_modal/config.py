@@ -41,7 +41,8 @@ FALLBACK_IDLE_SECONDS = 120  # a worker on anything but GPUS[0]; keep-warm still
 # the worker is wedged: the relay interrupts the prompt and reports an error.
 WORKER_TIMEOUT_SECONDS = 900
 # A prompt waiting in ComfyUI's queue hears nothing either, for as long as the one ahead runs, and a long video can
-# take more than those 900 s. The worker says "queued" this often while it waits, so only a running prompt can time out.
+# take more than those 900 s. The worker says "queued" this often while it waits, so a prompt in
+# ComfyUI's queue times out only behind a wedged one. One still waiting for a Worker slot (max_inputs) says nothing.
 QUEUE_BEAT_SECONDS = 60
 
 # Modal's own ceiling on one Worker call, which is a different thing from the watchdog above: the
