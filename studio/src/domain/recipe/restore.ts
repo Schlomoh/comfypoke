@@ -12,6 +12,7 @@ import {
   type Reference,
 } from "@/domain/recipe/recipe";
 import { ofSomebody, rehomed } from "@/domain/recipe/references";
+import { sameText, valuesOf } from "@/domain/recipe/versions";
 
 /** The recipe with what a clip was made with. Only what it was made of comes back: from an image, the people and the scene
  * written now stay; from references they are part of it, also under a prompt by hand. The image settings always stay. */
@@ -90,15 +91,20 @@ export const ending = (now: Recipe, end: string): Recipe => ({
 
 const BY_THE_END = "by the end, ";
 /** A phrase of Motion as a pair puts it there. It is the pair's for as long as nobody changes it: its id says how it read. */
-const ofPair = (t: string): Phrase => ({ ...phrase(t), id: `pair:${t}` });
-const fromPair = (p: Phrase) => p.id === `pair:${p.t}` && !p.versions.length;
-/** The Motion row with what a pair put there as it was before. */
+const ofPair = (t: string): Phrase => ({ ...phrase(t), id: `pair:${crypto.randomUUID()}:${t}` });
+const fromPair = (p: Phrase) =>
+  p.id.startsWith("pair:") && p.id.split(":").slice(2).join(":") === p.t && !p.versions.length;
+/** The Motion row with a pair's phrases in place of those of the pair before: no move beside one picked, nothing said twice. */
+function withPair(row: Phrase[], ours: Phrase[]) {
+  const kept = row.filter((p) => !fromPair(p));
+  const said = kept.filter((p) => p.on).flatMap(valuesOf);
+  const moves = movesIn(kept).length > 0;
+  return [...kept, ...ours.filter((p) => !(moves && moveOf(p.t)) && !said.some((t) => sameText(t, p.t)))];
+}
+/** What a pair put into Motion as it was before. */
 const withPairOf = (now: Recipe, before: Recipe): Recipe => ({
   ...now,
-  video: {
-    ...now.video,
-    motion: [...now.video.motion.filter((p) => !fromPair(p)), ...before.video.motion.filter(fromPair)],
-  },
+  video: { ...now.video, motion: withPair(now.video.motion, before.video.motion.filter(fromPair)) },
 });
 const BACK: Readonly<Record<string, string>> = Object.fromEntries(
   [
@@ -156,10 +162,11 @@ export function paired(
   ends: { start: string; end: string },
   how: { move: Move | null; different: string },
 ): Recipe {
-  const motion = now.video.motion.filter((p) => !fromPair(p));
   const different = how.different.trim();
-  if (how.move && !movesIn(motion).length) motion.push(ofPair(sayMove(how.move)));
-  if (different) motion.push(ofPair(`${BY_THE_END}${different}`));
+  const motion = withPair(now.video.motion, [
+    ...(how.move ? [ofPair(sayMove(how.move))] : []),
+    ...(different ? [ofPair(`${BY_THE_END}${different}`)] : []),
+  ]);
   const next = ending(animated(now, ends.start), ends.end);
   return { ...next, video: { ...next.video, motion } };
 }

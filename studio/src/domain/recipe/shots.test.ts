@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Render } from "@/domain/library/render";
 import { NO_TRIGGERS } from "@/domain/looks/loras";
 import { parseRecipe } from "@/domain/parse";
+import { pickMove } from "@/domain/recipe/camera-move";
 import { clipBlocked, endCut } from "@/domain/recipe/clip";
 import { H3 } from "@/domain/recipe/h3.fixture";
 import {
@@ -11,6 +12,7 @@ import {
   endWaiting,
   newPerson,
   phrase,
+  type Phrase,
   type LaterShot,
   type Recipe,
   type VideoSettings,
@@ -162,6 +164,17 @@ describe("a start and an end framed on one picture", () => {
     mode: "image",
   };
   const made = paired(before, ends, { move, different: "she has turned " });
+  const withLast = (change: Partial<Phrase>) => {
+    const motion = made.video.motion.map((p) => (p.t.startsWith("by") ? { ...p, ...change } : p));
+    return paired({ ...made, video: { ...made.video, motion } }, ends, {
+      move,
+      different: "she has turned",
+    });
+  };
+  const pick = (r: Recipe) => ({
+    ...r,
+    video: { ...r.video, motion: pickMove(r.video.motion, "pans left") },
+  });
   it("are the next clip's, with the move they show and what has changed by the end", () => {
     expect(made).toMatchObject({
       mode: "video",
@@ -183,7 +196,22 @@ describe("a start and an end framed on one picture", () => {
       p.t.startsWith("by") ? { ...p, t: "she has turned at last" } : p,
     );
     const kept = paired({ ...made, video: { ...made.video, motion: own } }, ends, out);
-    expect(texts(kept)).toContain("she has turned at last");
+    expect(texts(kept)).toEqual([
+      "she walks in",
+      "she has turned at last",
+      "the camera pulls out",
+      "by the end, he smiles",
+    ]);
+  });
+  it("said again beside one changed by hand, are phrases of their own, and never the same twice", () => {
+    const again = withLast({ t: "she has turned at last" }).video.motion;
+    expect(new Set(again.map((p) => p.id)).size).toBe(4);
+    expect(texts(withLast({ versions: ["by the end, she is gone"] }))).toHaveLength(3);
+  });
+  it("undone, leave the one move picked since", () => {
+    const next = paired(made, ends, { move: { ...move, verb: "pulls out" }, different: "" });
+    for (const back of [unturned(pick(turned(made)), made), unpaired(pick(next), made, next)])
+      expect(texts(back)).toEqual(["she walks in", "the camera pans left", "by the end, she has turned"]);
   });
   it("turned round, go back the way they came, and Undo has them as they were", () => {
     const back = turned(made);
