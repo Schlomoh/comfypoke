@@ -11,7 +11,7 @@ from .runner import start
 router = APIRouter()
 
 
-async def _uploads(folder: str, extensions: tuple[str, ...] = (".safetensors",)) -> list[str]:
+async def uploads(folder: str, extensions: tuple[str, ...] = (".safetensors",)) -> list[str]:
     """Files put on the models volume with tools/sync.sh (extra/<folder>), listed without waking the GPU."""
     try:
         entries = await modal.Volume.from_name(config.VOLUME_MODELS).listdir.aio(f"{config.CONTAINER_ENV['COMFY_EXTRA_MODELS']}/{folder}")
@@ -22,11 +22,11 @@ async def _uploads(folder: str, extensions: tuple[str, ...] = (".safetensors",))
 
 @router.get("/api/models")
 async def models():
-    uploads, loras = await _uploads("diffusion_models", graphs.MODEL_EXTENSIONS), await _uploads("loras")
-    files = dict.fromkeys([*graphs.VERIFIED, *graphs.catalog_files(), *(f for f in uploads if not config.is_h3(f))])
+    checkpoints, loras = await uploads("diffusion_models", graphs.MODEL_EXTENSIONS), await uploads("loras")
+    files = dict.fromkeys([*graphs.VERIFIED, *graphs.catalog_files(), *(f for f in checkpoints if not config.is_h3(f))])
     listed = sorted((graphs.describe(f) for f in files), key=lambda m: (not m["verified"], m["file"].lower()))
     return {"models": listed, "families": [{"id": k, **{x: f[x] for x in ("label", "steps", "cfg")}} for k, f in graphs.FAMILIES.items()],
-            "loras": loras, "video": video.offered(uploads, loras)}
+            "loras": loras, "video": video.offered(checkpoints, loras)}
 
 
 @router.post("/api/generate")

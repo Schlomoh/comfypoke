@@ -52,6 +52,10 @@ def describe(file: str) -> dict:
     return {"file": file, "family": family, "verified": bool(v), "steps": (v or f)["steps"], "cfg": (v or f)["cfg"]}
 
 
+def shipped(folder: str) -> list[str]:
+    """The names of the files the deploy itself puts into a models folder."""
+    return [m.name or m.file.rsplit("/", 1)[-1] for m in CATALOG if m.folder == folder]
+
+
 def catalog_files() -> list[str]:
-    return [m.name or m.file.rsplit("/", 1)[-1] for m in CATALOG
-            if m.folder == "diffusion_models" and not any(k in m.file for k in NO_FAMILY)]
+    return [f for f in shipped("diffusion_models") if not any(k in f for k in NO_FAMILY)]

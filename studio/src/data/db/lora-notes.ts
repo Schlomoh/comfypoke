@@ -23,3 +23,13 @@ const putNote = (name: string, patch: Partial<LoraNote>) =>
 export const setTrigger = (name: string, trigger: string) => putNote(name, { trigger });
 /** The family a LoRA was trained for; "" for not said. */
 export const setLoraFamily = (name: string, family: string) => putNote(name, { family: family || undefined });
+/** What a download brings with it, where nothing was noted by hand. */
+export const noteDownloaded = (name: string, trigger: string, family: string | null) =>
+  db.transaction("rw", db.loraNotes, async () => {
+    const old = await db.loraNotes.get(name);
+    await db.loraNotes.put({
+      name,
+      trigger: old?.trigger || trigger,
+      family: old?.family ?? family ?? undefined,
+    });
+  });

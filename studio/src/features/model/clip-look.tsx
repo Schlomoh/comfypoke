@@ -57,13 +57,7 @@ function Checkpoint({ video, offered, put }: Props) {
         </Note>
       )}
       {others.length === 0 && (
-        <Note>
-          Add another {offered.label} checkpoint with{" "}
-          <code className="font-mono text-muted">
-            tools/sync.sh civitai &lt;url&gt; diffusion_models --h3
-          </code>
-          .
-        </Note>
+        <Note>Another {offered.label} checkpoint comes with Download a model, below.</Note>
       )}
     </Section>
   );

@@ -65,8 +65,10 @@ explains where things are and how to change them without breaking the deployment
   `comfy_modal/requirements-image.txt`, which Dependabot watches. A bump is deliberate: read the pack's changes first.
   The image installs ComfyUI without ComfyUI-Manager. Files from Civitai or Hugging Face go straight
   into the models volume from Modal's side: `tools/sync.sh civitai|hf` (and the console) call `tools/fetch.py`,
-  which runs `comfy_modal/fetch.py`. The token never reaches Modal: `tools/fetch.py` sends it only to its own host
-  (`config.TOKEN_HOSTS`, https) and passes on the signed CDN link that host redirects to. Only `.safetensors` and
+  which runs `comfy_modal/fetch.py`. From the laptop the token never reaches Modal: `comfy_modal/links.py` sends it only to its own host
+  (`config.TOKEN_HOSTS`, https) and the signed link that host redirects to is passed on. The studio downloads too (`studio/api/downloads.py`,
+  `sources.py` for what a link leads to, `fetch.download`, progress in the Modal Dict `config.DOWNLOADS`): there the phone sends
+  its token with the request, and the studio uses it in memory for that one link. Never store, log or pass it on. Only `.safetensors` and
   `.gguf` are fetched or uploaded unless `--allow-pickle` (`ALLOW_PICKLE=1` for sync.sh). `--local` is the old way, through
   the laptop. Keep the model layer before the
   node-pack layer in `image.py`, so a pack change never re-downloads models.
@@ -120,4 +122,4 @@ explains where things are and how to change them without breaking the deployment
   a worker from an older deploy refuses new prompts and the relay retries once on a fresh container.
   Keep that in mind when adding worker methods: `ping` and `stop` are exempt on purpose.
 - Never commit `.access_key`. Tokens for Civitai and Hugging Face are environment variables on
-  the laptop, never in the repo or the image.
+  the laptop, or sealed on the phone (`studio/src/data/db/tokens.ts`), never in the repo, the image, a Modal Secret or a backup.

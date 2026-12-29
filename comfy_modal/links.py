@@ -5,6 +5,7 @@ The token is sent as a header, only to its own host (config.TOKEN_HOSTS) over ht
 first request a URL is tried without it first, as Civitai signs URLs on a subdomain of its own (b2.civitai.com) too.
 Standard library only: tools/fetch.py runs this on the laptop, the studio (studio/api/downloads.py) in its container."""
 import http.client
+import json
 import urllib.error
 import urllib.request
 from urllib.parse import urljoin, urlparse
@@ -44,6 +45,30 @@ def _ask(url: str, token: str | None) -> tuple[int, str, str]:
             return e.code, e.headers.get_content_type(), e.headers.get("Location") or ""
     except (OSError, http.client.HTTPException) as e:  # by its type only: the text can have the signed link in it
         raise LinkError(f"could not reach {urlparse(url).hostname} ({type(e).__name__})") from None
+
+
+def read_json(url: str, token: str | None, allowed: set[str]):
+    """What the site's API says at `url`. A renamed repo redirects; like the token, the question stays on its hosts."""
+    for _ in range(5):
+        if not trusted(url, allowed):
+            break
+        request = urllib.request.Request(url, headers={"User-Agent": "model-fetch", **({"Authorization": f"Bearer {token}"} if token else {})})
+        try:
+            with urllib.request.build_opener(_Stop).open(request, timeout=30) as r:
+                return json.loads(r.read(32 * 2**20))
+        except urllib.error.HTTPError as e:
+            with e:
+                if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+                    url = urljoin(url, e.headers["Location"])
+                    continue
+                if e.code in (401, 403):
+                    raise LinkError("it is not there, or the site wants a token for it, or refused the one it got")
+                raise LinkError("the site has nothing there" if e.code == 404 else f"the site answered HTTP {e.code}")
+        except (OSError, http.client.HTTPException) as e:
+            raise LinkError(f"could not reach the site ({type(e).__name__})") from None
+        except ValueError:
+            raise LinkError("the site's answer was not readable")
+    raise LinkError("the site sent the question elsewhere")
 
 
 def signed_url(url: str, token: str | None, allowed: set[str]) -> str:

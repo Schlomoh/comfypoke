@@ -4,6 +4,7 @@
 import { useAtomValue } from "jotai";
 
 import { ClipLook } from "@/features/model/clip-look";
+import { DownloadModel } from "@/features/model/download-sheet";
 import { LookHead } from "@/features/model/look-sheet";
 import { Loras } from "@/features/model/loras";
 import { ModelSection } from "@/features/model/model-section";
@@ -11,7 +12,16 @@ import { SamplingSection } from "@/features/model/sampling";
 import { recipeAtom } from "@/state/studio";
 
 export function LookPanel() {
-  if (useAtomValue(recipeAtom).mode === "video") return <ClipLook />;
+  const clip = useAtomValue(recipeAtom).mode === "video";
+  return (
+    <div>
+      {clip ? <ClipLook /> : <ImageLook />}
+      <DownloadModel />
+    </div>
+  );
+}
+
+function ImageLook() {
   return (
     <div>
       <LookHead />

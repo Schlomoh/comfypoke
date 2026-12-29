@@ -96,9 +96,10 @@ def test_what_is_no_link_for_modal_is_an_error_without_the_token(answer, says):
 def test_the_modal_function_takes_no_token_and_refuses_pickles_unless_asked():
     import ast
     source = (Path(__file__).parents[1] / "comfy_modal" / "fetch.py").read_text()  # importing it needs Modal credentials
-    fn = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "fetch")
-    assert [a.arg for a in fn.args.args] == ["url", "folder", "name", "allow_pickle", "h3"]
-    assert "headers=" not in ast.get_source_segment(source, fn) and "SAFE_MODEL_TYPES" in ast.get_source_segment(source, fn)
+    fns = {n.name: n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)}
+    assert [a.arg for a in fns["fetch"].args.args] == ["url", "folder", "name", "allow_pickle", "h3"]
+    assert [a.arg for a in fns["download"].args.args] == ["ticket", "url", "folder", "name"]  # nor a way to ask for a pickle
+    assert "headers=" not in source and "SAFE_MODEL_TYPES" in ast.get_source_segment(source, fns["_pull"])
     assert config.SAFE_MODEL_TYPES == (".safetensors", ".gguf")
 
 
@@ -197,24 +198,73 @@ def test_sync_sh_names_and_places_a_file_made_for_h3(tmp_path):
         assert code == 1 and not calls, args
 
 
-def test_a_download_on_modal_is_named_for_h3_when_asked(tmp_path):
+def _on_modal(tmp_path, chunks=(b"x",), length=None, book=None):
+    """comfy_modal/fetch.py's functions with the volume in `tmp_path` and a site that answers with `chunks`; importing it
+    needs Modal credentials."""
     import ast
+    import contextlib
+    import time
     import types
-    source = (Path(__file__).parents[1] / "comfy_modal" / "fetch.py").read_text()  # importing it needs Modal credentials
-    fns = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)]
+    from urllib.parse import unquote, urlparse
+    fns = [n for n in ast.parse((Path(__file__).parents[1] / "comfy_modal" / "fetch.py").read_text()).body if isinstance(n, ast.FunctionDef)]
     for fn in fns:
         fn.decorator_list = []
-    import re
-    from urllib.parse import unquote, urlparse
-    space = {"re": re, "Path": Path, "unquote": unquote, "urlparse": urlparse, "FOLDER": re.compile("."), "CHUNK": 1,
-             "config": mock.Mock(wraps=config, CACHE_DIR=str(tmp_path), CONTAINER_ENV=config.CONTAINER_ENV, SAFE_MODEL_TYPES=config.SAFE_MODEL_TYPES), "volumes": mock.Mock()}
+    ticks = iter(range(0, 10**6, 10))  # every look at the clock is 10 s later
+    space = {"re": re, "Path": Path, "unquote": unquote, "urlparse": urlparse, "FOLDER": re.compile("."), "CHUNK": 1, "contextlib": contextlib,
+             "time": mock.Mock(wraps=time, time=lambda: next(ticks)), "volumes": mock.Mock(),
+             "modal": types.SimpleNamespace(Dict=types.SimpleNamespace(from_name=lambda *a, **k: book)),
+             "config": mock.Mock(wraps=config, CACHE_DIR=str(tmp_path), CONTAINER_ENV=config.CONTAINER_ENV, SAFE_MODEL_TYPES=config.SAFE_MODEL_TYPES)}
     exec(compile(ast.Module(fns, []), "fetch.py", "exec"), space)
-    answer = mock.MagicMock(headers={"content-disposition": 'attachment; filename="walk.safetensors"'}, iter_content=lambda n: [b"x"])
+    answer = mock.MagicMock(headers={"content-disposition": 'attachment; filename="walk.safetensors"', "content-length": length}, iter_content=lambda n: iter(chunks))
     answer.__enter__.return_value = answer
-    with mock.patch.dict(sys.modules, requests=types.SimpleNamespace(get=lambda *a, **k: answer)):
+    answer.__exit__.return_value = False
+    fake = types.SimpleNamespace(get=lambda *a, **k: answer, RequestException=type("RequestException", (OSError,), {"response": None}))
+    return space, mock.patch.dict(sys.modules, requests=fake), tmp_path / config.CONTAINER_ENV["COMFY_EXTRA_MODELS"] / "loras"
+
+
+def test_a_download_on_modal_is_named_for_h3_when_asked(tmp_path):
+    space, web, folder = _on_modal(tmp_path)
+    with web:
         for h3, name in ((True, "minimax_h3_walk.safetensors"), (False, "walk.safetensors")):
             assert list(space["fetch"]("https://x/y", "loras", h3=h3))[-1] == f"done {name} 1"
-            assert (tmp_path / config.CONTAINER_ENV["COMFY_EXTRA_MODELS"] / "loras" / name).read_bytes() == b"x"
+            assert (folder / name).read_bytes() == b"x"
+
+
+class _Book(dict):
+    """A Modal Dict, struck of its ticket at the `lasts`th look at it: just after, and so before what is then written."""
+    lasts = 99
+
+    def get(self, key, default=None):
+        found = super().get(key, default)
+        self.lasts -= 1
+        if not self.lasts:
+            self.pop("t", None)
+        return found
+
+    def put(self, key, value):
+        self[key] = dict(value)  # and nothing returned that says whether it was new
+
+
+def test_the_studios_download_says_how_far_it_is_and_leaves_no_half_file(tmp_path):
+    def run(chunks, length, lasts=99):
+        book = _Book(t={"name": "a.safetensors"})
+        book.lasts = lasts
+        space, web, folder = _on_modal(tmp_path, chunks, length, book)
+        with web:
+            space["download"]("t", "https://x/y?sig=secret", "loras", "a.safetensors")
+        return dict.get(book, "t/progress"), sorted(f.name for f in folder.iterdir()), space["volumes"].models.commit.called
+    def broken():
+        yield b"a"
+        raise sys.modules["requests"].RequestException("Max retries exceeded with url: /y?sig=secret")
+    entry, files, committed = run([b"a"], 3)
+    assert entry["state"] == "failed" and "1 of 3 bytes" in entry["error"] and not files and not committed
+    entry, files, _ = run(broken(), 3)
+    assert entry["state"] == "failed" and "secret" not in str(entry) and "connection broke" in entry["error"] and not files
+    for lasts in range(1, 6):  # cancelled at every step, up to the one before it is put in place
+        entry, files, committed = run([b"a", b"b", b"c"], 3, lasts=lasts)
+        assert (entry is None and not files and not committed) or lasts == 5, lasts
+    entry, files, committed = run([b"a", b"b", b"c"], 3)
+    assert (entry["state"], entry["done"], entry["total"]) == ("done", 3, 3) and files == ["a.safetensors"] and committed
 
 
 @pytest.mark.parametrize("flag, sent", [(["--h3"], {"h3": True}), ([], {})])

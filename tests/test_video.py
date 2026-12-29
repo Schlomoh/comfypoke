@@ -115,7 +115,7 @@ def test_a_file_for_h3_is_known_by_its_name(name, h3):
 
 def test_h3_files_are_offered_for_clips_and_never_for_images():
     volume = {"diffusion_models": ["remix_h3_Turbo.safetensors", graphs.REF, "h3_Hybrid.safetensors", "my_zit.safetensors"], "loras": ["h3_walk.safetensors", "grain.safetensors"]}
-    with mock.patch("comfy_modal.studio.api.renders._uploads", mock.AsyncMock(side_effect=lambda folder, *_: volume[folder])):
+    with mock.patch("comfy_modal.studio.api.renders.uploads", mock.AsyncMock(side_effect=lambda folder, *_: volume[folder])):
         listed = client().get("/api/models").json()
     files = [m["file"] for m in listed["models"]]
     assert "my_zit.safetensors" in files and not any(config.is_h3(f) for f in files)
@@ -157,7 +157,7 @@ def test_a_checkpoint_for_references_starts_no_clip_from_words_and_a_deploy_with
     r, s = _post({**GOOD, "unet": graphs.REF})
     assert r.status_code == 400 and "references" in r.text and not s
     without = [m for m in graphs.models.CATALOG if not m.file.endswith(graphs.REF)]
-    with mock.patch("comfy_modal.studio.api.video.CATALOG", without), mock.patch("comfy_modal.studio.api.renders._uploads", mock.AsyncMock(return_value=[])):
+    with mock.patch("comfy_modal.studio.api.video.CATALOG", without), mock.patch("comfy_modal.studio.api.renders.uploads", mock.AsyncMock(return_value=[])):
         r, s = _post({**GOOD, "references": [upload(64, 64)]})
         offered = client().get("/api/models").json()["video"]
     assert r.status_code == 400 and not s and offered["references"] is None

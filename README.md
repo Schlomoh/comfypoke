@@ -279,6 +279,10 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   environment variable still wins over the file. `modal deploy` reads `HF_TOKEN` the same way
   and ships it to the image build, so a gated model in `comfy_modal/catalog.py` needs nothing
   else; a Modal secret named `huggingface-secret` also works and takes precedence.
+- **From the phone.** In the studio, Look has "Download a model": paste the link of a Civitai or Hugging Face page, pick
+  the file, and it goes straight to the volume while you do something else; no GPU runs for it. Trigger words come along.
+  Civitai wants your API key for every file: type it once under Tokens there. It is kept encrypted in the workspace, and
+  unlike the laptop's it passes through your studio on Modal with each download, which uses it once and stores nothing.
 - **LoRAs and other models.** `tools/sync.sh civitai <url>` takes the model page URL, the
   Download button's link, or a bare version id; a model page resolves to its newest version. A
   download link is used exactly as pasted, host and all, because its query string chooses which

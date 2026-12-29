@@ -65,6 +65,9 @@ the app lives and why it works the way it does.
 - Everything that shows or changes a stack takes it from `useStack` (`state/stacks.ts`): its LoRAs, its family and
   whose characters bring theirs.
 
+- "Download a model" (`features/model/download-sheet.tsx`, `data/downloads.ts`) looks a link up and starts its download on Modal,
+  which the app only follows. A LoRA's trigger words and family are noted as it starts, under the name the server gives it.
+
 ## Presets
 
 - Presets are a catalog the person owns (`domain/presets/prompt-catalog.ts`, Dexie tables `subs` and `chunks`, shared
