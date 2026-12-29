@@ -7,7 +7,7 @@ const FILLER = set(
   "a an the and or of in on at to by as is it its be we i me my am are was were being has have had with for from that this their they them one some very into onto over under while then there where when what up so do who off out " +
     "der die das den dem des und oder mit ein eine einen einem einer eines von aus auf bei ist sind im am zu zum zur es wir ich ihre ihr sein seine an um da als wie",
 );
-export const tokens = (t: string) => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+export const tokens = (t: string): string[] => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 /** The words of a text that say something: numbers and "no" among them. */
 export const telling = (t: string) => tokens(t).filter((w) => !FILLER.has(w));
 /** "laughs" and "laughing", "sells" and "selling": the same as far as this goes. */
@@ -32,29 +32,33 @@ const PLAIN: Readonly<Record<Gender, ReadonlySet<string>>> = {
   person: set("person people somebody someone leute menschen jemand"),
 };
 const KIN: Readonly<Record<Gender, ReadonlySet<string>>> = {
-  woman: set("mother mom sister daughter wife girlfriend bride grandmother mutter schwester tochter freundin braut oma"),
-  man: set("father dad brother son husband boyfriend groom grandfather vater bruder sohn freund bräutigam opa"),
+  woman: set(
+    "mother mom sister daughter wife girlfriend bride grandmother mutter schwester tochter freundin braut oma",
+  ),
+  man: set(
+    "father dad brother son husband boyfriend groom grandfather vater bruder sohn freund bräutigam opa",
+  ),
   person: set(""),
 };
 export const isPlain = (w: string, g: Gender) => PLAIN[g].has(w);
 export const saysGender = (idea: string, g: Gender) =>
   tokens(idea).some((w) => PLAIN[g].has(w) || KIN[g].has(w));
 /** Words for how many, which that many people say again. */
-export const COUNTS: Readonly<Record<string, number>> = (({
-	couple: 2,
-	pair: 2,
-	both: 2,
-	two: 2,
-	three: 3,
-	four: 4,
-	five: 5,
-	paar: 2,
-	beide: 2,
-	zwei: 2,
-	drei: 3,
-	vier: 4,
-	fünf: 5
-}));
+export const COUNTS: Readonly<Record<string, number>> = {
+  couple: 2,
+  pair: 2,
+  both: 2,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  paar: 2,
+  beide: 2,
+  zwei: 2,
+  drei: 3,
+  vier: 4,
+  fünf: 5,
+};
 
 // ---- how it is taken
 

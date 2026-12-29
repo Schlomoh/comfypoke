@@ -19,6 +19,12 @@ const lost = (idea: string, answer: object) => {
 };
 const ts = (ps: { t: string }[]) => ps.map((p) => p.t);
 
+/** What of the camera an idea of a woman picks. */
+const shot = (idea: string) =>
+  place(EMPTY, idea, { people: [{ gender: "woman", who: ["woman"] }] }).scene.shot.map(
+    (p) => frameOf(p.t)?.label,
+  );
+
 const BUS = "Mia laughs with two friends on a night bus, a tired man asleep behind them, filmed on a phone";
 const SORTED = {
   people: [
@@ -56,13 +62,20 @@ describe("the model's answer", () => {
     const dogs = { people: [{ gender: "woman", who: ["years old"], doing: ["with dogs"] }] };
     expect(lost("a woman, 70 years old, with 3 dogs", dogs)).toEqual(["70", "3"]);
     const idea = "a woman with no makeup and no shoes, in LA";
-    const s = read(idea, { people: [{ gender: "woman", look: ["makeup"], wearing: ["no shoes"] }], where: ["in LA"] });
+    const s = read(idea, {
+      people: [{ gender: "woman", look: ["makeup"], wearing: ["no shoes"] }],
+      where: ["in LA"],
+    });
     expect(s?.people[0]).toMatchObject({ look: [], wear: ["no shoes"] });
     expect(s?.scene.where).toEqual(["in LA"]);
   });
   it("knows whom it was told of: their whole name, and their gender", () => {
     const names = [{ name: "Mia Rose", gender: "woman" as const }];
-    const s = readSorted('{"people":[{"name":"Mia Rose","gender":"person","doing":["Mia Rose drinks coffee"]}]}', "Mia Rose drinks coffee", names);
+    const s = readSorted(
+      '{"people":[{"name":"Mia Rose","gender":"person","doing":["Mia Rose drinks coffee"]}]}',
+      "Mia Rose drinks coffee",
+      names,
+    );
     expect(s?.people[0]).toMatchObject({ name: "Mia Rose", gender: "woman", doing: ["drinks coffee"] });
   });
   it("reads German", () => {
@@ -115,13 +128,14 @@ describe("placing it", () => {
   });
   it("keeps a man on his phone in a photo of him", () => {
     const idea = "photo of a man on his phone in a cafe";
-    const r = place(EMPTY, idea, { people: [{ gender: "man", doing: ["on his phone"] }], where: ["in a cafe"] });
+    const r = place(EMPTY, idea, {
+      people: [{ gender: "man", doing: ["on his phone"] }],
+      where: ["in a cafe"],
+    });
     expect(lookOf(r.scene)).toBeUndefined();
     expect(ts(r.cast[0].doing)).toEqual(["on his phone"]);
   });
   it("does not take light from above or a hug from behind for where it is seen from", () => {
-    const shot = (idea: string) =>
-      place(EMPTY, idea, { people: [{ gender: "woman", who: ["woman"] }] }).scene.shot.map((p) => frameOf(p.t)?.label);
     expect(shot("a man hugs a woman from behind")).toEqual([]);
     expect(shot("a woman, warm light from above falls on her")).toEqual([]);
     expect(shot("a woman under overhead lights, her head tilted")).toEqual([]);

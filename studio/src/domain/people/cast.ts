@@ -176,7 +176,10 @@ export function adoptSaved<T extends Owner>(o: T, kind: Kind, s: Saved): T {
 export const asSaved = (r: Recipe, id: string, s: Saved) =>
   withPerson(r, id, (p) => {
     const next = adoptSaved(p, "person", s);
-    const both = (row: PersonRow) => [...next[row], ...p[row].filter((x) => !next[row].some((y) => y.t === x.t))];
+    const both = (row: PersonRow) => [
+      ...next[row],
+      ...p[row].filter((x) => !next[row].some((y) => y.t === x.t)),
+    ];
     return { ...next, who: both("who"), look: both("look"), wear: both("wear"), doing: both("doing") };
   });
 

@@ -21,7 +21,8 @@ import {
 } from "@/domain/recipe/restore";
 import { upscaleOf } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
-import { missedAtom,
+import {
+  missedAtom,
   cursorAtom,
   focusAtom,
   jobsAtom,
