@@ -16,9 +16,9 @@ import { errorText } from "@/domain/format";
 import { passwordOk } from "@/domain/password";
 import { NewPassword, NO_RESET } from "@/features/workspaces/new-password";
 import { Purge } from "@/features/workspaces/purge";
-import { layerAtom, veilAtom } from "@/state/studio";
+import { WorkspaceControls } from "@/features/workspaces/workspace-controls";
+import { layerAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
-import { Checkbox } from "@/ui/checkbox";
 import { Input } from "@/ui/field";
 import { Sheet } from "@/ui/modal";
 import { notify } from "@/ui/notify";
@@ -45,7 +45,6 @@ function MenuBody({ w, onSwitch }: { w: Workspace; onSwitch: () => void }) {
   const [repeat, setRepeat] = useState("");
   const [note, setNote] = useState("");
   const [sure, setSure] = useState(""); // the name, typed again to delete
-  const [veil, setVeil] = useAtom(veilAtom);
   const [busy, setBusy] = useState(false); // PBKDF2 takes a moment: one change at a time
 
   const guard = async (pw: string) => {
@@ -67,17 +66,8 @@ function MenuBody({ w, onSwitch }: { w: Workspace; onSwitch: () => void }) {
   return (
     // the sections are ruled edge to edge, past the sheet's own margin
     <div className="-mx-4 flex flex-col">
-      <div className="flex flex-col gap-2 border-b border-line px-4 pb-4">
-        <Button onClick={onSwitch} className="w-full">
-          Switch workspace
-        </Button>
-        <Checkbox
-          on={veil}
-          onChange={setVeil}
-          label={
-            <span className="text-xs text-muted">Hide all images, for working where others can see (H)</span>
-          }
-        />
+      <div className="border-b border-line px-4 pb-4">
+        <WorkspaceControls onSwitch={onSwitch} />
       </div>
       <Section title="Name">
         <form

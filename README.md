@@ -148,7 +148,7 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
 - Everything happens in a workspace, and opening the app shows only the list of them. Each
   workspace keeps its own renders, characters, draft and jobs in flight; nothing of one shows
   in another. All of it is encrypted on the device with the workspace's own key. Give a workspace
-  a password (when creating it, or later in the workspace dialog, from the activity sheet) and that
+  a password (when creating it, or later in the workspace dialog, behind its name in the Library) and that
   key is itself encrypted with the password, so without it the workspace is unreadable, to
   anyone, you included: there is no reset. Without a password the key sits next to the data and
   anyone using the browser can open it. Adding a password to an existing workspace protects it
@@ -203,7 +203,7 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   characters, drafts, presets, LoRA trigger words and saved folders, so the app starts over as on
   a new device. Both ask for "purge" typed out. Files saved to a folder or downloaded stay; the
   browser frees the space, which is not a secure erase.
-- H, or "Hide all images" in the activity sheet, blanks every image on screen to a plain tile
+- H, or "Hide all images and clips" in the activity sheet, blanks every image on screen to a plain tile
   until pressed again; it stays on across reloads. Prompts and settings stay visible.
 - The button at the right of the tab row (and in the full-screen viewer) is always in view: the
   GPU's state, or the running render's progress with how many more are queued and how many

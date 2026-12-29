@@ -187,6 +187,15 @@ export function Viewer() {
     }
   }, [open]);
 
+  // switching the workspace from the activity sheet takes the whole viewer away, still open
+  useEffect(
+    () => () => {
+      if (pushed.current && ours()) history.back();
+      pushed.current = false;
+    },
+    [],
+  );
+
   useEffect(() => {
     const back = () => {
       if (dialog.current?.open) close(); // Back, or the iOS edge swipe

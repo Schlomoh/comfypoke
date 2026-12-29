@@ -132,7 +132,7 @@ export function Studio({ onClose }: { onClose: () => void }) {
         </aside>
       </div>
       <Viewer />
-      <ActivitySheet />
+      <ActivitySheet onSwitch={onClose} />
       <SeedsSheet />
       <WorkspaceMenu onSwitch={onClose} />
       <PickSheet />
