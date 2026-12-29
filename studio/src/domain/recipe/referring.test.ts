@@ -90,13 +90,22 @@ describe("putting it in and taking it back", () => {
   it("takes back with Undo only what it did, and leaves what was changed since", () => {
     const before = clip([ref("person")], { cast: [mia] });
     const other = { ...EMPTY, cast: [{ ...mia, name: "Bob" }] };
-    const added = imageReused(referring(before, "b.png"), other);
-    expect(unreferred(added, before, "b.png").video.refs).toMatchObject([{ id: "person", who: null }]);
-    const again = referring(before, "person.png"); // was there already
-    expect(unreferred(again, before, "person.png").video.refs).toHaveLength(1);
+    const added = imageReused(referring(before, "b.png", "new"), other);
+    expect(unreferred(added, before, "new").video.refs).toMatchObject([{ id: "person", who: null }]);
+    const again = referring(before, "person.png", "new"); // was there already
+    expect(unreferred(again, before, "new").video.refs).toHaveLength(1);
+    const since = [ref("outfit", { id: "since", image: "b.png" }), ref("place")]; // the same image again, and another
+    const more = referring(before, "b.png", "new");
+    const all = { ...more, video: { ...more.video, refs: [...more.video.refs, ...since] } };
+    expect(unreferred(all, before, "new").video.refs.map((x) => x.id)).toEqual(["person", "since", "place"]);
     const bob = { ...mia, name: "Bob", savedId: "bob" };
     const now = describedAs(replaceOwner(before, "mia", bob), "person", "with freckles");
     expect(putBack(now, "mia", mia, before).video.refs).toMatchObject([{ who: "mia", is: "with freckles" }]);
+    const two = clip([ref("person"), ref("outfit", { who: null })], { cast: [mia, jen] });
+    const given = replaceOwner(two, "mia", bob);
+    const [first, second] = given.video.refs;
+    const toJen = { ...given, video: { ...given.video, refs: [{ ...first, who: "jen" }, second] } };
+    expect(putBack(toJen, "mia", mia, two).video.refs.map((x) => x.who)).toEqual(["jen", null]);
     const scene = describedAs(before, "person", "new");
     expect(putBack(scene, "scene", before.scene, before).video.refs).toEqual(scene.video.refs);
   });

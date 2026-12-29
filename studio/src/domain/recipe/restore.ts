@@ -21,25 +21,26 @@ export const imageReused = (now: Recipe, image: Recipe): Recipe => ({
   album: now.album,
 });
 
-/** The next clip taking something from an image, a person to begin with; one it takes from already is there once. */
-export const referring = (now: Recipe, image: string): Recipe => ({
+/** The next clip taking something from an image, a person to begin with; one it takes from already is there once. `id`:
+ * the new reference's, to take it back by. */
+export const referring = (now: Recipe, image: string, id: string = crypto.randomUUID()): Recipe => ({
   ...now,
   mode: "video",
   video: {
     ...withReferences(now.video, true),
     refs: now.video.refs.some((x) => x.image === image)
       ? now.video.refs
-      : [...now.video.refs, reference(now, image)],
+      : [...now.video.refs, { ...reference(now, image), id }],
   },
 });
 
 /** That undone: only what it added goes, the other references stay as they are by now. */
-export const unreferred = (now: Recipe, { mode, video }: Recipe, image: string): Recipe => ({
+export const unreferred = (now: Recipe, { mode, video }: Recipe, id: string): Recipe => ({
   ...now,
   mode,
   video: {
     ...withReferences(now.video, video.referenced),
-    refs: now.video.refs.filter((x) => x.image !== image || video.refs.some((y) => y.id === x.id)),
+    refs: now.video.refs.filter((x) => x.id !== id),
   },
 });
 
