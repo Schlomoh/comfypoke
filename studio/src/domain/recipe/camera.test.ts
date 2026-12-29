@@ -26,10 +26,12 @@ import {
   sayMove,
   setMove,
 } from "@/domain/recipe/camera-move";
+import { comparedAgain } from "@/domain/recipe/camera-row";
 import { phrase, type Phrase } from "@/domain/recipe/recipe";
 
 const [, distance, angle] = FRAME;
 const [close, waist] = [distance.choices[1], distance.choices[2]];
+const alone = (ps: Phrase[]) => oneFrame(ps, distance);
 const texts = (ps: Phrase[]) => ps.map((p) => p.t);
 
 describe("the camera's choices", () => {
@@ -99,6 +101,38 @@ describe("comparing in a group", () => {
     expect(one.map((p) => p.versions)).toEqual([[], [], ["high angle"]]);
     const off = { ...phrase(waist.text, [full.text]), on: false };
     expect(oneFrame([...row, off], distance)[2]).toBe(off);
+  });
+  it("makes phrases of one group that were both on versions of the first", () => {
+    const two = [phrase(close.text), phrase("rim light"), phrase(full.text)];
+    expect(framesIn(two, distance)).toEqual([face, full]);
+    const all = compareFrame(two, distance, waist);
+    expect(all.map((p) => [p.t, ...p.versions])).toEqual([
+      [close.text, full.text, waist.text],
+      ["rim light"],
+    ]);
+    expect(texts(compareFrame(two, distance, full))).toEqual([close.text, "rim light"]);
+  });
+  it("comes back after one only, beside what was picked since", () => {
+    const two = [phrase(close.text, [waist.text]), phrase("back view"), phrase(full.text, ["wide shot"])];
+    expect(comparedAgain(alone(two), two, alone)).toEqual(two);
+    const picked = alone(two).map((p, i) => (i === 0 ? { ...p, t: "extreme close-up" } : p));
+    expect(comparedAgain(picked, two, alone)[0]).toMatchObject({
+      t: "extreme close-up",
+      versions: [close.text, waist.text],
+    });
+    expect(comparedAgain([two[1]], two, alone)).toEqual([two[1], two[0], two[2]]);
+  });
+  it("is left alone by a look also in a second phrase, or switched off", () => {
+    const [phone] = LOOKS;
+    const second = [
+      phrase("first-person view"),
+      phrase("casual snapshot from a few steps away", ["seen in a mirror"]),
+    ];
+    const off = [{ ...phrase("first-person view", ["seen in a mirror"]), on: false }];
+    for (const shot of [second, off]) {
+      const on = putLook({ shot, style: [] }, phone);
+      expect(on.shot.slice(0, shot.length)).toEqual(shot);
+    }
   });
   it("is left alone by a look, put on and taken off", () => {
     const [phone] = LOOKS;
@@ -185,5 +219,7 @@ describe("how it moves", () => {
     ]);
     expect(comparesMove(row)).toBe(true);
     expect(oneMove(row)[0].versions).toEqual([]);
+    const same = [phrase("the camera pushes in at slow speed", ["the camera pushes in at fast speed"])];
+    expect(setMove(same, { speed: "normal" })[0]).toMatchObject({ t: "the camera pushes in", versions: [] });
   });
 });

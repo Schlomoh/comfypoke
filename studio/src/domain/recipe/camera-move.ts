@@ -1,8 +1,8 @@
 // How a clip's camera moves, as phrases of the Motion row, in the words MiniMax's prompt guide gives H3: a move, then its
 // size and speed.
-import { compared, single, swap, textsOf } from "@/domain/recipe/camera-row";
+import { compared, compares, single, swap, textsOf } from "@/domain/recipe/camera-row";
 import type { Phrase } from "@/domain/recipe/recipe";
-import { sameText } from "@/domain/recipe/versions";
+import { sameText, valuesOf } from "@/domain/recipe/versions";
 
 export const SIZES = ["small", "medium", "large"] as const;
 export const SPEEDS = ["slow", "normal", "fast"] as const;
@@ -86,14 +86,18 @@ export function compareMove(ps: Phrase[], verb: string) {
 }
 export const oneMove = (ps: Phrase[]) => single(ps, isMove);
 export const movesIn = (ps: Phrase[]) => textsOf(ps, isMove).flatMap((t) => moveOf(t) ?? []);
-export const comparesMove = (ps: Phrase[]) => textsOf(ps, isMove).length > 1;
-/** The move there with another size or speed, and every one compared with it. */
+export const comparesMove = (ps: Phrase[]) => compares(ps, isMove);
+/** The move there with another size or speed, and every one compared with it. Two that say the same then are one. */
 export const setMove = (ps: Phrase[], change: Partial<Move>) => {
   const to = (t: string) => {
     const m = moveOf(t);
     return m && !isStill(m.verb) ? sayMove({ ...m, ...change }) : t;
   };
-  return ps.map((p) => (p.on && isMove(p.t) ? { ...p, t: to(p.t), versions: p.versions.map(to) } : p));
+  return ps.map((p) => {
+    if (!p.on || !isMove(p.t)) return p;
+    const [t, ...versions] = valuesOf({ ...p, t: to(p.t), versions: p.versions.map(to) });
+    return { ...p, t, versions };
+  });
 };
 export const pickedMove = (ps: Phrase[]) =>
   ps

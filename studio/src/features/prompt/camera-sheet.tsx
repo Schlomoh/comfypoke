@@ -29,6 +29,7 @@ import {
   SIZES,
   SPEEDS,
 } from "@/domain/recipe/camera-move";
+import { comparedAgain } from "@/domain/recipe/camera-row";
 import type { Phrase } from "@/domain/recipe/recipe";
 import { openAtom } from "@/features/prompt/state";
 import { useGenerate } from "@/state/generate";
@@ -47,13 +48,11 @@ const FRAME_AT: RowRef = { key: "scene", row: "shot" };
 const MOVE_AT: RowRef = { key: CLIP, row: "motion" };
 type Props = { phrases: Phrase[]; edit: (change: (ps: Phrase[]) => Phrase[]) => void };
 
-/** Leaves a group its first choice, with an Undo that puts back that phrase alone: edits made since stay. */
+/** Leaves a group its first choice, with an Undo that keeps what was edited since. */
 function toOne({ phrases, edit }: Props, one: (ps: Phrase[]) => Phrase[], said: string) {
-  const now = one(phrases);
-  const was = phrases.find((p, i) => now[i] !== p);
   edit(one);
   notify(said, {
-    action: { label: "Undo", run: () => edit((ps) => ps.map((p) => (p.id === was?.id ? was : p))) },
+    action: { label: "Undo", run: () => edit((ps) => comparedAgain(ps, phrases, one)) },
   });
 }
 
@@ -65,7 +64,7 @@ function Compare({ on, start, stop }: { on: boolean; start: () => void; stop: ()
       size="inline"
       aria-pressed={on}
       onClick={on ? stop : start}
-      title={on ? "Keep the first one only" : "Pick several: one render each, with the same seed"}
+      title={on ? "Keep the first one only" : "Pick several: one render each"}
     >
       {on ? "one only" : "+ compare"}
     </Button>
@@ -75,7 +74,7 @@ function Compare({ on, start, stop }: { on: boolean; start: () => void; stop: ()
 function Group({ g, phrases, edit }: Props & { g: CameraGroup }) {
   const [asked, setAsked] = useState(false);
   const picked = framesIn(phrases, g);
-  const comparing = comparesFrame(phrases, g) || (asked && picked.length > 0);
+  const comparing = picked.length > 0 && (asked || comparesFrame(phrases, g));
   const stop = () => {
     setAsked(false);
     if (!comparesFrame(phrases, g)) return;
@@ -147,7 +146,7 @@ function Moves({ phrases, edit }: Props) {
   const [asked, setAsked] = useState(false);
   const picked = movesIn(phrases);
   const sized = picked.find((m) => !MOVES.find((x) => x.verb === m.verb)?.still);
-  const comparing = comparesMove(phrases) || (asked && picked.length > 0);
+  const comparing = picked.length > 0 && (asked || comparesMove(phrases));
   const stop = () => {
     setAsked(false);
     if (!comparesMove(phrases)) return;
@@ -190,7 +189,7 @@ function Moves({ phrases, edit }: Props) {
           />
         </>
       )}
-      <Note>{comparing ? "One clip each, with the same seed." : "One move a shot holds best."}</Note>
+      <Note>{comparing ? "One clip each." : "One move a shot holds best."}</Note>
     </>
   );
 }
@@ -217,10 +216,7 @@ export function CameraSheet() {
       {of === "frame" && FRAME.map((g) => <Group key={g.name} g={g} {...props} />)}
       {of === "move" && <Moves {...props} />}
       {of === "frame" && (
-        <Note>
-          One of each; a second tap takes it out again. “+ compare” takes several: a render each, with the
-          same seed.
-        </Note>
+        <Note>One of each; a second tap takes it out again. “+ compare” takes several: a render each.</Note>
       )}
     </Shell>
   );

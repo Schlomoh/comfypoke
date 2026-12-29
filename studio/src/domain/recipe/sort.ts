@@ -3,7 +3,7 @@
 // what found no place is said, and what it is taken with (selfie, phone, from above) is told from the words by code.
 import { isPlaceholder } from "@/domain/people/cast";
 import type { Gender } from "@/domain/presets/gender";
-import { FRAME, holds, lookOf, LOOKS, pickFrame, pickedIn, putLook } from "@/domain/recipe/camera";
+import { FRAME, framesIn, holds, lookOf, LOOKS, pickFrame, putLook } from "@/domain/recipe/camera";
 import { MAX_PEOPLE, newPerson, phrase, type Person, type Phrase, type Recipe } from "@/domain/recipe/recipe";
 import { PERSON_ROWS } from "@/domain/recipe/rows";
 import {
@@ -211,7 +211,7 @@ export function placeSorted(
     const c = g?.choices.find((x) => x.label === label);
     if (!words.length || !g || !c) continue;
     if (!holds(shot, g)) shot = pickFrame(shot, g, c); // what is there stays, a switched-off one too
-    if (pickedIn(shot, g) === c) used.push(...words);
+    if (framesIn(shot, g).includes(c)) used.push(...words);
   }
   let rows = { shot, style: adding(r.scene.style, scene.style) };
   if (BY_PHONE.test(idea)) {

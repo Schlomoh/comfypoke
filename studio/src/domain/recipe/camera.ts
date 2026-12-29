@@ -1,7 +1,7 @@
 // The camera as single choices, or several to compare: what the frame shows. A choice is a phrase of the Shot row like any
 // other, told by its text, so nothing is kept twice and one typed or picked there is known here. How a clip moves: camera-move.ts.
 // The texts say what is seen. A phone, a photographer or who holds the camera is drawn into the picture when it is named.
-import { compared, single, swap, textsOf } from "@/domain/recipe/camera-row";
+import { compared, compares, single, swap, textsOf } from "@/domain/recipe/camera-row";
 import { phrase, type Phrase } from "@/domain/recipe/recipe";
 import { sameText } from "@/domain/recipe/versions";
 
@@ -90,9 +90,8 @@ export const oneFrame = (ps: Phrase[], g: CameraGroup) => single(ps, (t) => !!ch
 /** Every choice of a group that is rendered: one, or those compared. */
 export const framesIn = (ps: Phrase[], g: CameraGroup) =>
   textsOf(ps, (t) => !!choiceIn(g, t)).flatMap((t) => choiceIn(g, t) ?? []);
-/** Whether a group compares: its phrase has versions, typed ones too. */
-export const comparesFrame = (ps: Phrase[], g: CameraGroup) =>
-  textsOf(ps, (t) => !!choiceIn(g, t)).length > 1;
+/** Whether a group compares: a phrase of it has versions, typed ones too, also while it is switched off. */
+export const comparesFrame = (ps: Phrase[], g: CameraGroup) => compares(ps, (t) => !!choiceIn(g, t));
 
 /** The Shot row with a choice picked, in place of the group's other one; picked again, it goes. */
 export const pickFrame = (ps: Phrase[], g: CameraGroup, c: Choice) =>
