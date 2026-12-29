@@ -37,7 +37,8 @@ PRIVATE, os.environ[config.TRANSPORT_PUBLIC_ENV] = seal.mint()  # read when the 
 TRANSPORT = seal.load_private(PRIVATE)
 
 from comfy_modal.studio import api as studio_api  # noqa: E402
-from comfy_modal.studio.api import awake, gpu, job  # noqa: E402
+from comfy_modal import links  # noqa: E402
+from comfy_modal.studio.api import awake, gpu, job, sources  # noqa: E402
 
 STEP_SECONDS = 0.4
 
@@ -198,6 +199,11 @@ class Heartbeat:
         self.get = Remote(self._get)
 
 
+class Spawned:
+    def __init__(self):
+        self.spawn = Remote(spawn)
+
+
 class Entry:
     def __init__(self, path):
         self.path = path
@@ -205,17 +211,68 @@ class Entry:
 
 class Models:
     async def _ls(self, path):
-        files = {"loras": ("mock_character_v1.safetensors", "mock_style.safetensors", "minimax_h3_mock_walk.safetensors"),
-                 "diffusion_models": ("mock_krea2_remix.safetensors", "mock_h3_remix.safetensors", "mock_h3_turbo_v2.safetensors", "mock_h3_ref2va_remix.safetensors", "mock_h3_hybrid.safetensors")}
-        return [Entry(f"{path}/{n}") for n in files.get(path.rsplit("/", 1)[-1], ())]
+        return [Entry(f"{path}/{n}") for n in FILES.get(path.rsplit("/", 1)[-1], ())]
 
     def __init__(self):
         self.listdir = Remote(self._ls)
 
 
+FILES = {"loras": ("mock_character_v1.safetensors", "mock_style.safetensors", "minimax_h3_mock_walk.safetensors"),
+         "diffusion_models": ("mock_krea2_remix.safetensors", "mock_h3_remix.safetensors", "mock_h3_turbo_v2.safetensors", "mock_h3_ref2va_remix.safetensors", "mock_h3_hybrid.safetensors")}
+BOOK: dict[str, dict] = {}
+
+
+class Book:
+    """The Modal Dict of the downloads, and Heartbeat's for the GPU."""
+    async def _items(self):
+        for item in list(BOOK.items()):
+            yield item
+
+    async def _put(self, k, v):
+        BOOK[k] = v
+
+    async def _pop(self, k, default=None):
+        return BOOK.pop(k, default)
+
+    def __init__(self):
+        self.items, self.put, self.pop = Remote(self._items), Remote(self._put), Remote(self._pop)
+
+
+async def spawn(ticket, url, folder, name):
+    """A download of 2 GB in ten seconds; one with "fail" in its name breaks half way."""
+    async def run():
+        for i in range(1, 21):
+            await asyncio.sleep(0.5)
+            if ticket not in BOOK:
+                return
+            failed = i == 10 and "fail" in name
+            BOOK[ticket] |= {"at": time.time(), "done": i * 10**8, "total": 2 * 10**9, "rate": 2e8, "state": "failed" if failed else "done" if i == 20 else "running",
+                             **({"error": "the connection broke"} if failed else {})}
+            if failed:
+                return
+        FILES[folder] += (name,)
+    asyncio.get_running_loop().create_task(run())
+
+
+def found(link, token):
+    """Civitai with a token only, and Hugging Face, each with one model whatever the link."""
+    if sources.site(link) == sources.CIVITAI:
+        if not token:
+            raise links.LinkError("it is not there, or the site wants a token for it, or refused the one it got")
+        return {"title": "Slow Walk · v2", "base": "MiniMax H3", "family": "h3", "triggers": ["sl0w walk"], "files": [
+            {"name": "slow_walk_v2.safetensors", "size": 2 * 10**9, "url": "https://civitai.com/api/download/models/1?fileId=1", "kind": "lora"}]}
+    base = "Illustrious" if "sdxl" in link else ""
+    return {"title": "/".join(link.split("/")[-2:]), "base": base, "family": None, "triggers": [], "files": [
+        {"name": n, "size": size, "url": f"https://huggingface.co/a/b/resolve/main/{n}", "kind": kind}
+        for n, size, kind in (("krea2_mock_big.safetensors", 40 * 10**9, "checkpoint"), ("mock_fail.safetensors", 3 * 10**8, "lora"), ("mock_style.safetensors", 10**8, "lora"))]}
+
+
+sources.find = found
+links.signed_url = lambda url, token, allowed: url
 job.worker = lambda: Worker()
 awake.hold = lambda: None  # nothing stops this one
-modal.Dict.from_name = staticmethod(lambda *a, **k: Heartbeat())
+modal.Dict.from_name = staticmethod(lambda name, **k: Book() if name == config.DOWNLOADS else Heartbeat())
+modal.Function.from_name = staticmethod(lambda *a, **k: Spawned())
 modal.Volume.from_name = staticmethod(lambda *a, **k: Models())
 gpu.billing.update(at=time.time() + 1e9, data={"used": 0.0, "left": 30.0, "monthly": 30})
 

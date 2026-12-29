@@ -86,6 +86,8 @@ TOKEN_HOSTS = {"CIVITAI_TOKEN": ("civitai.com",), "HF_TOKEN": ("huggingface.co",
 # Model files a download or upload may be: weights that load without running code. A pickle (.ckpt, .pt, .pth, .bin) can
 # run code when a node pack loads it with torch.load; --allow-pickle (ALLOW_PICKLE=1 for tools/sync.sh) lets one through.
 SAFE_MODEL_TYPES = (".safetensors", ".gguf")
+DOWNLOADS = f"{APP_NAME}-downloads"  # Modal Dict: how far each of the studio's model downloads is (fetch.py, studio/api/downloads.py)
+STUDIO_MAX_DOWNLOADS = 2  # at once
 ACCESS_KEY_FILE = ".access_key"  # repo root, git-ignored, read at deploy time only
 ACCESS_KEY_MIN_LENGTH = 16  # a deploy with a shorter key stops: an empty or truncated file would publish both apps
 
