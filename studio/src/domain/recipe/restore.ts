@@ -7,9 +7,9 @@ import { ofSomebody, rehomed } from "@/domain/recipe/references";
 /** The recipe with what a clip was made with. Only what it was made of comes back: from an image, the people and the scene
  * written now stay; from references they are part of it, also under a prompt by hand. The image settings always stay. */
 export function clipReused(now: Recipe, clip: Render): Recipe {
-  const { video, cast, scene, together } = parseRecipe(clip.recipe);
+  const { video, cast, scene, together, wording } = parseRecipe(clip.recipe);
   const next = { ...now, mode: "video" as const, video: { ...video, seed: clip.seed, count: 1 } };
-  if (video.referenced || inUse(next).picture) return { ...next, cast, scene, together };
+  if (video.referenced || inUse(next).picture) return { ...next, cast, scene, together, wording };
   return { ...next, video: { ...next.video, refs: rehomed(video.refs, cast, now.cast) } };
 }
 

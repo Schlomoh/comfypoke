@@ -43,7 +43,7 @@ async def generate(request: Request):
         "loras": [{"name": n, "strength": w} for n, w in finish["loras"]]}
     prompt = graphs.graph(p["family"], p["unet"], p["prompt"], p["negative"], p["width"], p["height"], p["seed"], p["steps"], p["cfg"],
                           [(x["name"], x["strength"]) for x in p["loras"]], reference, finish, p["face_pass"], people,
-                          inputs.reference_at(body.get("reference_at")) if reference else None)
+                          inputs.face_side(body.get("face_side")) or (inputs.reference_at(body.get("reference_at")) if reference else None))
     return start(body, p, prompt)
 
 

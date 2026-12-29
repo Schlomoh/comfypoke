@@ -47,6 +47,9 @@ the app lives and why it works the way it does.
   after each render. A render can have a finish pass: another setup over the whole image at a strength.
 - A person's setup folds above their rows (`features/prompt/person-setup.tsx`, `ui/disclosure.tsx`). On a phone the
   stage is a strip in the Prompt and Look tabs (`stripTab`).
+- `recipe.wording` says which sentences `compose.ts` makes. A recipe without 2 keeps the old ones to the letter, so that an
+  old image can be made again; never change what it reads as. Whoever is in `scene.others` has no tab, so the largest face
+  can be theirs: `toPlace` (`domain/people/face.ts`) asks for the side of the person a face photo or face pass is for.
 - An empty workspace's stage offers an example recipe (`domain/recipe/example.ts`); a batch can be seen all at once on
   the stage to mark the best (`features/stage/compare.tsx`).
 - Upscales are `graphs.upscale` (workflow 03's SeedVR2 chain, with an optional img2img retouch first); the image

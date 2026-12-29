@@ -26,7 +26,8 @@ export function axes(r: Recipe): Axis[] {
   if (uses.rows) for (const row of CLIP_ROWS) for (const p of r.video[row.id]) add("Clip", row.label, p);
   if (!uses.picture) return out;
   for (const c of r.cast) for (const row of PERSON_ROWS) for (const p of c[row.id]) add(c.name, row.label, p);
-  for (const row of SCENE_ROWS) for (const p of r.scene[row.id]) add("Scene", row.label, p);
+  // a render from before Others was a row has none
+  for (const row of SCENE_ROWS) for (const p of r.scene[row.id] ?? []) add("Scene", row.label, p);
   // edited on the scene's tab, and named by who does it to whom so two pairs' versions read apart
   const name = (id: string) => r.cast.find((c) => c.id === id)?.name ?? "";
   for (const p of r.together) add("Scene", `${TOGETHER.label} (${name(p.from)} → ${name(p.to)})`, p);
@@ -57,6 +58,7 @@ export function collapse(r: Recipe, choice: Map<string, string>): Recipe {
     })),
     scene: {
       ...r.scene,
+      others: fix(r.scene.others ?? []),
       where: fix(r.scene.where),
       shot: fix(r.scene.shot),
       style: fix(r.scene.style),

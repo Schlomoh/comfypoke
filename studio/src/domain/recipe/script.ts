@@ -16,7 +16,7 @@ import {
   type Pick,
 } from "@/domain/recipe/compose";
 import { marked, marking } from "@/domain/recipe/marked";
-import { inUse, startOf, type Phrase, type Recipe } from "@/domain/recipe/recipe";
+import { amongOthers, inUse, startOf, type Phrase, type Recipe } from "@/domain/recipe/recipe";
 import { subjects, type Subjects } from "@/domain/recipe/references";
 
 /** What a clip holds on to of its start image, unless told otherwise. */
@@ -36,7 +36,7 @@ function knownIn(r: Recipe, pick: Pick, s: Subjects | null): Known {
   return new Map(
     described.flatMap((c) => {
       const label = s?.labels.person[c.id];
-      const alone = described.length === 1 ? ANYBODY : [];
+      const alone = described.length === 1 && !amongOthers(r) ? ANYBODY : [];
       return label
         ? [c.name, reference(c, described), ...alone].map((n) => [n.trim().toLowerCase(), label])
         : [];

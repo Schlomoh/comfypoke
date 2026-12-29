@@ -2412,6 +2412,12 @@
     "ref_3": [
      "IMAGE"
     ],
+    "side": [
+     "STRING",
+     {
+      "default": ""
+     }
+    ],
     "slot": [
      "INT",
      {

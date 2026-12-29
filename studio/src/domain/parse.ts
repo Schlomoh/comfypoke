@@ -170,6 +170,12 @@ function cleanVideo(raw: unknown): VideoSettings {
   };
 }
 
+const empty = (rows: object) =>
+  !Object.values(rows).some((v) => Array.isArray(v) && v.some((p) => isRecord(p) && p.t));
+/** Nothing written in it yet: the draft every workspace keeps. Old wording has nothing to keep there. */
+const unwritten = ({ cast, scene, together, video }: Pick<Recipe, "cast" | "scene" | "together" | "video">) =>
+  !video.written && [...cast, scene, video, { together }].every(empty);
+
 /** A stored or imported recipe made whole: old fields renamed, the old blocks turned into a person and a scene. */
 export function parseRecipe(raw: unknown): Recipe {
   const r = record(raw);
@@ -182,15 +188,19 @@ export function parseRecipe(raw: unknown): Recipe {
   let unet = isText(r.model) ? legacyUnet(r.model) : EMPTY.unet;
   if (isText(r.unet)) unet = r.unet;
   const cast = castRaw.length ? castRaw.slice(0, MAX_PEOPLE).map(cleanPerson) : EMPTY.cast;
+  const video = cleanVideo(r.video);
+  const sceneIs = {
+    name: isText(scene.name) ? scene.name : "",
+    savedId: isText(scene.savedId) ? scene.savedId : null,
+    ...cleanRows(sceneRaw, SCENE_ROWS),
+  };
+  const together = cleanTogether(r.together, cast);
   return {
     ...EMPTY,
+    wording: r.wording === 2 || unwritten({ cast, scene: sceneIs, together, video }) ? 2 : 1,
     cast,
-    scene: {
-      name: isText(scene.name) ? scene.name : "",
-      savedId: isText(scene.savedId) ? scene.savedId : null,
-      ...cleanRows(sceneRaw, SCENE_ROWS),
-    },
-    together: cleanTogether(r.together, cast),
+    scene: sceneIs,
+    together,
     unet,
     family: isText(r.family) ? r.family : null,
     negative: isText(r.negative) ? r.negative : EMPTY.negative,
@@ -206,7 +216,7 @@ export function parseRecipe(raw: unknown): Recipe {
     draft: r.draft === true,
     album: isText(r.album) && r.album ? r.album : undefined,
     mode: r.mode === "video" ? "video" : "image",
-    video: cleanVideo(r.video),
+    video,
     upscale: {
       auto: up.auto === true,
       megapixels: [2, 4, 8].find((m) => m === up.megapixels) ?? EMPTY.upscale.megapixels,

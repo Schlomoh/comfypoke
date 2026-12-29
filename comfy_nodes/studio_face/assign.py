@@ -31,6 +31,26 @@ def assign(faces: Sequence[tuple[float, Sequence[float]]], people: Sequence[tupl
     return out
 
 
+AMONG = 0.5  # of the tallest face near them: a smaller one is somebody in the background
+FAR = 0.2  # of the tallest face in the picture: a smaller one is nobody the picture is about
+
+
+def beside(faces: Sequence[tuple[float, float]], side: str, width: float) -> int | None:
+    """The face of the one person a picture is about, among others the request does not name one by one. It is looked for
+    where they stand first, so that somebody larger elsewhere does not hide them: of the faces there that are near the
+    largest there in size, the one furthest to their `side`, or nearest the middle. With no face there, of all of them.
+    `faces`: (x of its center, its height)."""
+    if not faces:
+        return None
+    lo, hi = {"left": (0.0, 0.5), "right": (0.5, 1.0)}.get(side, (1 / 3, 2 / 3))
+    seen = [i for i, (_, h) in enumerate(faces) if h >= FAR * max(h for _, h in faces)]
+    there = [i for i in seen if lo * width <= faces[i][0] <= hi * width] or seen
+    near = [i for i in there if faces[i][1] >= AMONG * max(faces[k][1] for k in there)]
+    if side in ("left", "right"):
+        return (min if side == "left" else max)(near, key=lambda i: faces[i][0])
+    return min(near, key=lambda i: abs(faces[i][0] - width / 2))
+
+
 # The finder's label image (StudioFaceLabels): every face's box filled with one gray level, LEVEL apart. Level 1 to
 # PEOPLE is person 1 to PEOPLE of the request; faces nobody took come after, left to right, up to TOP (a crowd's
 # further faces are left out). The phone reads it back (studio/src/domain/people.ts), so one sealed image carries the

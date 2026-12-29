@@ -6,6 +6,7 @@ import { compose } from "@/domain/recipe/compose";
 import { marking } from "@/domain/recipe/marked";
 import { copyPrompt } from "@/features/prompt/copy";
 import { Marked } from "@/features/prompt/marked";
+import { Wording } from "@/features/prompt/wording";
 import { useTriggers } from "@/state/recipe";
 import { layerAtom, recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -38,6 +39,7 @@ export function PromptPreview() {
           "Add a phrase to a row to build the prompt."
         )}
       </p>
+      <Wording />
       {(triggers.lead.length > 0 || Object.keys(triggers.of).length > 0) && (
         <Note>
           {triggers.lead.length > 0 && "Starts with the trigger words of the active LoRAs. "}

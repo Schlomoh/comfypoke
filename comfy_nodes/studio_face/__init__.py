@@ -21,7 +21,7 @@ import torch
 import folder_paths
 from server import PromptServer
 
-from .assign import LEVEL, assign, levels
+from .assign import LEVEL, assign, beside, levels
 
 MESSAGE = "studio_face"
 PACK = os.path.join(folder_paths.models_dir, "insightface", "models", "buffalo_l")
@@ -80,8 +80,8 @@ class StudioFaceScore:
         return float("nan")  # never from ComfyUI's cache: a cached node sends no message, and the score is its only output
 
     def score(self, image, reference):
-        a, b = _embedding(image), _embedding(reference)
-        score = None if a is None or b is None else float(np.dot(a, b))
+        face = _embedding(reference)  # the likeliest face in the picture: the largest can be somebody else's
+        score = None if face is None else max((float(np.dot(f.normed_embedding, face)) for f in _all(image)), default=None)
         server = PromptServer.instance
         server.send_sync(MESSAGE, {"prompt_id": server.last_prompt_id, "score": score}, server.client_id)
         return {}
@@ -117,7 +117,8 @@ def _optional_people() -> dict:
 class StudioFaceMask:
     """A face's box, grown by `grow` of its size on each side, as a mask and as a BOUNDING_BOX (for SAM 3.1 to find the
     head in it); empty when there is none. With `box`
-    ("x0,y0,x1,y1" in pixels) that box as it is: a face the phone picked. With `slot` -1 the largest face. Otherwise
+    ("x0,y0,x1,y1" in pixels) that box as it is: a face the phone picked. With `side` the face of the one person who
+    stands there among others (assign.beside). With `slot` -1 the largest face. Otherwise
     the face of person `slot` of `people` (a JSON list of where each stands: "left", "center", "right" or ""), each
     person's face photo as `ref_<n>` when they have one (assign.py)."""
 
@@ -126,17 +127,21 @@ class StudioFaceMask:
         return {
             "required": {"image": ("IMAGE",), "grow": ("FLOAT", {"default": 0.15, "min": 0.0, "max": 1.0, "step": 0.05})},
             "optional": {"slot": ("INT", {"default": -1, "min": -1, "max": REFS - 1}), "box": ("STRING", {"default": ""}),
-                         **_optional_people()},
+                         "side": ("STRING", {"default": ""}), **_optional_people()},
         }
 
     RETURN_TYPES = ("MASK", "BOUNDING_BOX")
     FUNCTION = "find"
     CATEGORY = "mask"
 
-    def find(self, image, grow, slot=-1, box="", people="", **refs):
+    def find(self, image, grow, slot=-1, box="", side="", people="", **refs):
         h, w = image.shape[1], image.shape[2]
         if box:
             at = tuple(float(v) for v in box.split(","))
+        elif side:
+            faces = _all(image)
+            i = beside([((f.bbox[0] + f.bbox[2]) / 2, f.bbox[3] - f.bbox[1]) for f in faces], side, w)
+            at = None if i is None else _grown(faces[i], grow)
         elif slot < 0:
             face = _largest(image)
             at = None if face is None else _grown(face, grow)

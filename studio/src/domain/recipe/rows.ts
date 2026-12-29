@@ -7,6 +7,7 @@ export const PERSON_ROWS = [
   { id: "doing", label: "Doing", hint: "pose, expression" },
 ] as const;
 export const SCENE_ROWS = [
+  { id: "others", label: "Others", hint: "anybody else there, in a few words" },
   { id: "where", label: "Where", hint: "setting" },
   { id: "shot", label: "Shot", hint: "framing, light" },
   { id: "style", label: "Style", hint: "medium, finish" },

@@ -1,6 +1,7 @@
 import type { Triggers } from "@/domain/looks/loras";
 import { noun, nouns, type Gender } from "@/domain/presets/gender";
-import { inUse, type Person, type Phrase, type Recipe } from "@/domain/recipe/recipe";
+import { unmarkedText } from "@/domain/recipe/marked";
+import { amongOthers, inUse, type Person, type Phrase, type Recipe } from "@/domain/recipe/recipe";
 import { PERSON_ROWS } from "@/domain/recipe/rows";
 
 // The prompt as deterministic sentences, as Krea 2 reads its prompt with Qwen3-VL.
@@ -66,6 +67,33 @@ function person(gender: Gender, who: string[], look: string[], wear: string[]) {
   return [all.join(", ") + hair, wear.length && `wearing ${and(wear)}`].filter(Boolean).join(", ");
 }
 
+const JOINS = /^(in|of|with|from)\b/i;
+const PLACED =
+  /^(in|on|at|by|near|under|over|above|below|beneath|inside|outside|behind|beside|between|among|against|around|along|across|through|next to)\b/i;
+const begins = (how: RegExp, t: string) => how.test(unmarkedText(t));
+const WEARS: Record<Gender, string> = { woman: "She wears", man: "He wears", person: "They wear" };
+
+/** As Who names them, whatever the switch says: "an old man" wears it as a he, "two women" as a they. */
+function wears(gender: Gender, who: string[]) {
+  const named = GENDER_WORD.exec(who.join(" "))?.[1].toLowerCase();
+  if (!named) return WEARS[gender];
+  if (/^(women|men|people|person)$/.test(named)) return WEARS.person;
+  return /^(man|boy|guy|male)$/.test(named) ? WEARS.man : WEARS.woman;
+}
+
+/** The same as sentences of their own: "a woman in her thirties with red hair, laughing. She wears a coat". */
+function told(
+  gender: Gender,
+  who: string[],
+  look: string[],
+  { wear, doing }: Record<"wear" | "doing", string[]>,
+) {
+  const all = who.some((t) => GENDER_WORD.test(t)) ? who : [noun(gender), ...who];
+  const is = all.reduce((said, t) => said + (begins(JOINS, t) ? " " : ", ") + t);
+  const first = [is + (look.length ? ` with ${and(look)}` : ""), ...doing].join(", ");
+  return [first, wear.length && `${wears(gender, who)} ${and(wear)}`].filter(Boolean).join(". ");
+}
+
 const clean = (ps: Phrase[]) =>
   ps
     .filter((p) => p.on && p.t.trim())
@@ -114,6 +142,7 @@ export function describedIn(r: Recipe, pick: Pick, labels: Labels = NO_LABELS) {
   const acts = r.together.filter((i) => here.has(i.from) && here.has(i.to) && on([i]));
   const described = r.cast.filter(
     (c) =>
+      (r.wording === 2 && c.face) ||
       labels.person[c.id] ||
       labels.wear[c.id] ||
       PERSON_ROWS.some((row) => on(c[row.id])) ||
@@ -124,16 +153,21 @@ export function describedIn(r: Recipe, pick: Pick, labels: Labels = NO_LABELS) {
 
 function pictureOf(r: Recipe, triggers: Triggers, pick: Pick, labels: Labels) {
   const on = (ps: Phrase[]) => chosen(ps, pick);
+  const now = r.wording === 2;
   const { acts, described } = describedIn(r, pick, labels);
   const many = described.length > 1;
+  const placed = many || amongOthers(r);
   const people = described.map((c) => {
     const own = c.savedId ? (triggers.of[c.savedId] ?? []).map(verbatim) : [];
     const doing = on(c.doing).filter(Boolean); // a version of only punctuation says nothing
     const outfit = labels.wear[c.id] ? [`the outfit of ${labels.wear[c.id]}`] : [];
-    const said = person(c.gender, [...own, ...on(c.who)], on(c.look), [...outfit, ...on(c.wear)]);
+    const [who, look, wear] = [[...own, ...on(c.who)], on(c.look), [...outfit, ...on(c.wear)]];
+    const said = now
+      ? told(c.gender, who, look, { wear, doing })
+      : [person(c.gender, who, look, wear), ...doing].join(", ");
     const as = labels.person[c.id];
-    const body = `${as ? `${as}, ` : ""}${article([said, ...doing].join(", "))}`;
-    const where = many ? place(c) : "";
+    const body = `${as ? `${as}, ` : ""}${article(said)}`;
+    const where = placed ? place(c) : "";
     return cap(where ? `${where}, ${body}` : body) + ".";
   });
   const ref = (id: string) => {
@@ -144,18 +178,25 @@ function pictureOf(r: Recipe, triggers: Triggers, pick: Pick, labels: Labels) {
     const [a, b, [t]] = [ref(i.from), ref(i.to), on([i])];
     return a && b && t ? [cap(`${a} ${onto(t, b)}`) + "."] : [];
   });
+  const others = sentences(r.scene.others ?? [], pick);
   const where = on(r.scene.where).join(", ");
+  const at = now && begins(PLACED, where); // it says its own "by" or "on"
+  const there = at ? cap(where) : `In ${article(where)}`;
   const scene = [
-    labels.place ? `In ${labels.place}${where && `, ${article(where)}`}.` : where && `In ${article(where)}.`,
+    labels.place ? `In ${labels.place}${where && `, ${at ? where : article(where)}`}.` : where && `${there}.`,
     ...labels.objects.map((o) => `${o} is in the scene.`),
-    ...[on(r.scene.shot), on(r.scene.style)]
-      .map((x) => x.join(", "))
-      .filter(Boolean)
-      .map((s) => cap(s) + "."),
   ];
+  const [shot, style] = [on(r.scene.shot).join(", "), on(r.scene.style).join(", ")];
+  const view = (now ? [[style, shot].filter(Boolean).join(", ")] : [shot, style])
+    .filter(Boolean)
+    .map((s) => cap(s) + ".");
   const extra = on(r.scene.extra).map((s) => cap(s) + ".");
   const lead = triggers.lead.map((t) => verbatim(t) + ".");
-  return [...lead, many ? headcount(described) : "", ...people, ...together, ...scene, ...extra]
+  const count = many && !others.length ? headcount(described) : ""; // with others there it would miscount
+  const shown = [count, ...people, ...together, ...others];
+  return (
+    now ? [...lead, ...view, ...shown, ...scene, ...extra] : [...lead, ...shown, ...scene, ...view, ...extra]
+  )
     .filter(Boolean)
     .join(" ");
 }

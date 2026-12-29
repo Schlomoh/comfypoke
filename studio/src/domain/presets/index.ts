@@ -3,7 +3,7 @@ import { MOTION, MUSIC, SOUND, SPEECH } from "@/domain/presets/clip";
 import { DOING } from "@/domain/presets/doing";
 import { fill, isGendered, type Gender, type Group } from "@/domain/presets/gender";
 import { REVISIONS } from "@/domain/presets/revisions";
-import { SHOT, STYLE, WHERE } from "@/domain/presets/scene";
+import { OTHERS, SHOT, STYLE, WHERE } from "@/domain/presets/scene";
 import { TOGETHER } from "@/domain/presets/together";
 import { WEAR } from "@/domain/presets/wear";
 import { LOOK, WHO } from "@/domain/presets/who";
@@ -15,6 +15,7 @@ export const PRESETS: Record<PresetRow, readonly Group[]> = {
   look: LOOK,
   wear: WEAR,
   doing: DOING,
+  others: OTHERS,
   where: WHERE,
   shot: SHOT,
   style: STYLE,

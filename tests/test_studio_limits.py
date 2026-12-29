@@ -103,6 +103,18 @@ def test_no_route_starts_a_job_on_a_value_no_field_holds(route, bad):
     assert r.status_code == 400 and not started, r.text
 
 
+@pytest.mark.parametrize("ref", [False, True])
+def test_the_side_of_the_one_person_among_others_reaches_the_graph(ref):
+    from comfy_modal.studio import graphs
+    face = {"unet": "krea2_turbo_bf16.safetensors", "reference": upload(64, 64)} if ref else {"face_pass": 0.3}
+    with mock.patch.object(graphs, "graph", wraps=graphs.graph) as made:
+        r, started = _start("generate", {**face, "face_side": "right"})
+    assert started == 1, r.text
+    assert made.call_args.args[-1] == {"side": "right"}
+    r, started = _start("generate", {**face, "face_side": "up"})
+    assert r.status_code == 400 and not started
+
+
 def test_good_render_input_passes():
     p = inputs.params({**GOOD, "seed": 2**53 - 1, "loras": [{"name": "a.safetensors", "strength": 1}]})
     assert p["seed"] == 2**53 - 1 and 0 <= inputs.params(GOOD)["seed"] < 2**53

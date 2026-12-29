@@ -1,6 +1,23 @@
 // The scene: where it is, how it is shot and how it looks.
 import type { Group } from "@/domain/presets/gender";
 
+/** Anybody besides the people with a tab: a sentence of its own, saying where they are and what they do. */
+export const OTHERS: readonly Group[] = [
+  {
+    name: "Close by",
+    items: ["a friend laughing close by", "two friends leaning in", "a child in front, looking up"],
+  },
+  {
+    name: "Behind",
+    items: [
+      "a few people talking in the background",
+      "a stranger walking past in the background",
+      "guests at the tables in the background",
+      "a crowd fills the background",
+    ],
+  },
+];
+
 export const WHERE: readonly Group[] = [
   {
     name: "Home",

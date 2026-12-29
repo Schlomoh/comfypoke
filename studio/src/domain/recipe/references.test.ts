@@ -47,7 +47,7 @@ retention_analysis:
 
 detailed_description:
 Its look: film photo.
-[Shot 1] <Subject 1>, a woman, in her thirties, wearing the outfit of <Subject 2>, reading a book. In <Subject 3>. Medium shot. She turns a page. <Subject 1> (S1), softly, says: <d>[English] I know this one</d>
+[Shot 1] Medium shot. <Subject 1>, a woman in her thirties, reading a book. She wears the outfit of <Subject 2>. In <Subject 3>. She turns a page. <Subject 1> (S1), softly, says: <d>[English] I know this one</d>
 
 overall_soundscape:
 Rain.
@@ -76,7 +76,7 @@ N/A`,
     ]);
     expect(f.summary).toContain("shows <Subject 1> and <Subject 2>.");
     expect(f.detailed_description).toContain(
-      "<Subject 2>, a woman with short black hair, wearing the outfit of <Subject 3>.",
+      "<Subject 2>, a woman with short black hair. She wears the outfit of <Subject 3>.",
     );
   });
 
@@ -131,7 +131,7 @@ N/A`,
       "<Subject 4> is the visual style in <Picture 5> and <Picture 6>.",
     ]);
     expect(f.detailed_description).toBe(
-      "The target video is in the style of <Subject 4>.\n[Shot 1] A woman, in her thirties, wearing the outfit of <Subject 1> and <Subject 2>. In <Subject 3>.",
+      "The target video is in the style of <Subject 4>.\n[Shot 1] A woman in her thirties. She wears the outfit of <Subject 1> and <Subject 2>. In <Subject 3>.",
     );
     const sent = subjects(r, asWritten).pictures.map((x) => "image" in x && x.image);
     expect(sent).toEqual(["outfit.png", "x.png", "place.png", "x.png", "style.png", "x.png"]);
@@ -141,10 +141,10 @@ N/A`,
     const r = clip([ref("person")], {}, { start: "img", motion: [phrase("she waves", ["she nods"])] });
     expect(inUse(r)).toMatchObject({ picture: true, rows: true });
     expect(runCount(r)).toBe(2);
-    expect(gist(r, NONE)).toBe("A woman, in her thirties. She waves.");
+    expect(gist(r, NONE)).toBe("A woman in her thirties. She waves.");
     const written = script({ ...r, video: { ...r.video, start: null } }, NONE);
     const byHand = gist({ ...r, video: { ...r.video, written } }, NONE);
-    expect(byHand).toBe("a woman, in her thirties. She waves.");
+    expect(byHand).toBe("a woman in her thirties. She waves.");
   });
 
   it("checks a prompt written by hand for the images it is sent", () => {
