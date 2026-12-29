@@ -10,7 +10,7 @@ export type Job = {
   steps: number;
   preview?: string;
   error?: string;
-  image?: Blob; // set only when storing it on this device failed: the person can still download it
+  file?: Blob; // set only when storing it on this device failed: the person can still download it
   saved?: boolean; // stored as a render under the same id; dropped once the library shows it
   source?: string; // the image an edit or upscale is made from
 };
@@ -42,12 +42,14 @@ export function status(job: Job, booted?: boolean) {
       return "Comparing the faces";
     case "decoding":
       return "Decoding";
+    case "saving":
+      return "Writing the clip";
     default:
       return booted === false ? "Booting GPU, up to 2 min" : "Queued";
   }
 }
 
 export function progress(job: Job) {
-  if (job.stage === "decoding") return 1;
+  if (job.stage === "decoding" || job.stage === "saving") return 1;
   return job.steps ? job.step / job.steps : 0;
 }

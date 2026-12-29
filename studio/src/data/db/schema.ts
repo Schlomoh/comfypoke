@@ -51,6 +51,7 @@ export const db = new Dexie("studio") as Dexie & {
   shots: EntityTable<Shot, "id">; // a render's settings; its pixels are in thumbs and images, read one at a time
   thumbs: EntityTable<Bytes, "id">;
   images: EntityTable<Bytes, "id">;
+  videos: EntityTable<Bytes, "id">; // a clip's MP4, by its render's id; its first frame is the render's image
   chars: EntityTable<Row, "id">;
   drafts: EntityTable<{ ws: string; sealed: Sealed }, "ws">;
   pending: EntityTable<Row, "id">;
@@ -177,6 +178,8 @@ db.version(8)
 db.version(9).stores({ edits: "id, ws" });
 // Folders for the library (domain/library/albums.ts), in place of tags.
 db.version(10).stores({ albums: "id, ws" });
+// Clips (domain/library/render.ts Render.video).
+db.version(11).stores({ videos: "id" });
 // Another tab purged everything (deleted the database): this one must not quietly recreate it
 // with its own draft or jobs. Reloading drops all of its state.
 db.on("versionchange", () => {

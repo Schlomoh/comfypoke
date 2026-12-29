@@ -132,3 +132,12 @@ the app lives and why it works the way it does.
   top). Arrows and swipes step through the albums inside the one browsed before its own images, each
   album's own albums first, as their tiles come first (`inStepOrder`, `sequenceAtom`); "into folders" switches that off. Every "move to" opens the one picker (`albumPickAtom`, `features/albums/album-picker.tsx`).
 - Keep outfit (a dressed image's ⋯) and Lookbook (the selection) are in `features/library`.
+
+## Clips
+
+- A clip is a render whose `video` says what it was asked for. Its first frame is its image, so tiles, folders and lineage
+  treat it like any other; its MP4 is in the `videos` table. Both arrive sealed in one job, and both must be there to save it.
+- What needs a still image (Edit, Upscale, the face match) asks `isPicture` first. A clip links to the image it started from,
+  and stays when that is deleted.
+- Clips play through `features/stage/render-view.tsx` wherever a render is shown large. `ui/use-player.ts` decides when: never
+  while the images are hidden (H) or another view plays the same one.

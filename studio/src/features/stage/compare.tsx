@@ -6,6 +6,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { toggleBest, useImage, useObjectUrl } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
 import type { Render } from "@/domain/library/render";
+import { ClipOver } from "@/features/stage/render-view";
 import { batchAtom, compareAtom, focusAtom, pickAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { cn } from "@/ui/cn";
@@ -30,6 +31,7 @@ function Cell({ render, shown }: { render: Render; shown: boolean }) {
         className="absolute inset-0"
       >
         {url && <img src={url} alt={render.prompt} className="size-full object-contain" />}
+        <ClipOver render={render} />
       </Pressable>
       <span
         aria-hidden

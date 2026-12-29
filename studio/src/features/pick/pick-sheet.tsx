@@ -8,7 +8,7 @@ import { updateRender, useImage, useObjectUrl } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
 import type { Render } from "@/domain/library/render";
 import { FIT, type View } from "@/domain/view";
-import { ZoomView } from "@/features/stage/zoom-view";
+import { RenderView } from "@/features/stage/render-view";
 import { pickAtom, rendersAtom, viewerAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Modal } from "@/ui/modal";
@@ -31,7 +31,7 @@ function Side({
   const url = useObjectUrl(useImage(render.id));
   return (
     <div className="relative min-h-0 min-w-0 flex-1 border border-line">
-      {url && <ZoomView src={url} alt={render.prompt} view={view} setView={setView} onTap={onPick} />}
+      {url && <RenderView render={render} src={url} view={view} setView={setView} onTap={onPick} />}
     </div>
   );
 }

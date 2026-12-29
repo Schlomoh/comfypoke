@@ -11,7 +11,7 @@ import { useSpace } from "@/data/db/space";
 import { imageRef } from "@/data/images";
 import { lockApp, useGpu } from "@/data/queries";
 import { errorText, median } from "@/domain/format";
-import type { Render } from "@/domain/library/render";
+import { isPicture, type Render } from "@/domain/library/render";
 import { toPass } from "@/domain/looks/setup";
 import { portrait } from "@/domain/recipe/compose";
 import { legacyUnet } from "@/domain/recipe/recipe";
@@ -110,13 +110,14 @@ export function useEdit() {
   const repaint = useRepaint();
   const people = usePeopleEdit();
   const a = mode === "people" ? people : repaint;
+  const blocked = render && !isPicture(render) ? "a clip cannot be edited" : a.blocked;
   const each = useEditTime(a.dressing);
   const seconds = each == null ? null : each * a.count;
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
   const submit = async () => {
-    if (a.blocked || sending || !render) return;
+    if (blocked || sending || !render) return;
     setSending(true);
     setError("");
     // the stage stays on this image, also while the takes go out; what comes back is in its lineage
@@ -135,7 +136,7 @@ export function useEdit() {
     submit,
     sending,
     error,
-    blocked: a.blocked,
+    blocked,
     label: a.label,
     button: a.button,
     seconds,

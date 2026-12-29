@@ -65,7 +65,7 @@ export function Thumb({
           className="absolute bottom-0 left-0 bg-bg/80 px-1 font-mono text-[10px] leading-4 text-ink"
           aria-hidden
         >
-          {kindOf(render)}
+          {render.video ? `▶ ${render.video.seconds} s` : kindOf(render)}
         </span>
       )}
       {picking && (

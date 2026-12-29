@@ -41,7 +41,7 @@ async function moveLegacy() {
     const legacy = await db.renders.get(id);
     if (!legacy) continue;
     const { image, thumb, ...r } = legacy;
-    await putShot(space, r, image, thumb);
+    await putShot(space, r, { image, thumb });
     await db.renders.delete(id);
   }
   for (const c of await db.characters.toArray()) {

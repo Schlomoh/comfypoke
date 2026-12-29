@@ -96,7 +96,8 @@ dialog::backdrop {
 }
 
 /* H: the images stay where they are, as blank tiles, until shown again */
-html.veil img {
+html.veil img,
+html.veil video {
   visibility: hidden;
 }
 

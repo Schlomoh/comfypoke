@@ -5,11 +5,19 @@
 import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect } from "react";
 
-import { api, quietly, type ImageRef, type Request, type Started } from "@/data/api";
+import { api, quietly, type AnimateRequest, type ImageRef, type Request, type Started } from "@/data/api";
 import { addPending, dropPending, pendingIds, pendingMeta } from "@/data/db/pending";
 import { loadImage, saveRender } from "@/data/db/renders";
 import { useSpace, type Space } from "@/data/db/space";
-import { imageRef, openImage, openPreview, pngSize, withImages, type Transport } from "@/data/images";
+import {
+  imageRef,
+  openImage,
+  openPreview,
+  openVideo,
+  pngSize,
+  withImages,
+  type Transport,
+} from "@/data/images";
 import { errorText } from "@/domain/format";
 import { isUpscale, type Job } from "@/domain/library/job";
 import { recordOf } from "@/domain/library/record";
@@ -22,6 +30,8 @@ import { notify } from "@/ui/notify";
 type Store = ReturnType<typeof useStore>;
 /** A person of the face pass and their face photo, when they have one. */
 export type FaceOf = { person: FacePerson; photo?: Blob };
+/** What came back, as the worker sealed it: the image, or a clip and its first frame. */
+type Sealed = { image: string; video?: string };
 /** Stages that count steps of their own: a step keeps them on screen instead of reading as the render's sampling. */
 const STEPPED = new Set(["swapping", "refining"]);
 
@@ -59,14 +69,17 @@ function createRunner(store: Store, space: Space) {
     });
   };
 
-  const keep = async (id: string, params: Params, image: string, seconds: number) => {
-    const blob = await openImage(space, image).catch(() => null);
-    if (!blob) {
+  const keep = async (id: string, params: Params, sealed: Sealed, seconds: number) => {
+    const [blob, video] = await Promise.all([
+      openImage(space, sealed.image).catch(() => null),
+      sealed.video ? openVideo(space, sealed.video).catch(() => null) : undefined,
+    ]);
+    if (!blob || video === null) {
       // Not finish(): that would delete the server's copy. A page from before a deploy cannot open what the new worker
       // seals; after a reload the job is attached again and opened by the new code.
       sources.delete(id);
       return update(id, {
-        error: "The image came back but did not open. Reload the page: the studio may have been updated.",
+        error: "It came back but did not open. Reload the page: the studio may have been updated.",
       });
     }
     let then: (() => Promise<unknown>) | undefined;
@@ -74,7 +87,7 @@ function createRunner(store: Store, space: Space) {
       const meta = await pendingMeta(space, id);
       if (!meta) return finish(id); // purged while it ran: the image is not wanted
       const record = recordOf({ id, params, seconds, size: await pngSize(blob) }, meta);
-      await saveRender(space, record, blob);
+      await saveRender(space, record, blob, video);
       if (meta.then) {
         const u = meta.then;
         await dropPending(id); // now, not in finish: a reload in between would resave it and upscale it twice
@@ -83,7 +96,7 @@ function createRunner(store: Store, space: Space) {
     } catch (e) {
       // Not finish(): that would delete the server's copy. The job stays listed, so a reload retries the save.
       sources.delete(id);
-      return update(id, { error: `Could not store the image on this device: ${errorText(e)}`, image: blob });
+      return update(id, { error: `Could not store it on this device: ${errorText(e)}`, file: video ?? blob });
     }
     finish(id, undefined, true); // the stage stays where it is: see settled
     then?.().catch((e: unknown) => notify(`Could not start the upscale: ${errorText(e)}`, { bad: true }));
@@ -99,7 +112,7 @@ function createRunner(store: Store, space: Space) {
     const es = new EventSource(`/api/jobs/${id}/events`);
     sources.set(id, es);
     let params: Params | undefined;
-    let image = "";
+    const got: Sealed = { image: "" };
     const on = (name: string, fn: (data: never) => void) =>
       es.addEventListener(name, (e) => fn(JSON.parse((e as MessageEvent<string>).data) as never));
 
@@ -118,11 +131,13 @@ function createRunner(store: Store, space: Space) {
       ),
     );
     on("preview", (sealed: string) => openPreview(space, sealed, (preview) => update(id, { preview })));
-    on("image", (b64: string) => (image = b64));
+    on("image", (b64: string) => (got.image = b64));
+    on("video", (b64: string) => (got.video = b64));
     on("done", ({ seconds }: { seconds: number }) => {
       es.close(); // before the await: the server ends the stream and EventSource would reconnect
-      if (!image || !params) return finish(id, "The render finished but no image came back.");
-      void keep(id, params, image, seconds);
+      if (!got.image || !params) return finish(id, "The render finished but no image came back.");
+      if (params.video && !got.video) return finish(id, "The render finished but no clip came back.");
+      void keep(id, params, got, seconds);
     });
     on("failed", ({ message }: { message: string }) =>
       finish(id, message === "cancelled" ? undefined : message),
@@ -175,6 +190,17 @@ function createRunner(store: Store, space: Space) {
     return r;
   };
 
+  /** A clip, starting from an image or from words alone. Like a render it is a new work, linked to the image. */
+  const animate = async (a: AnimateRequest, meta: JobMeta) => {
+    const png = meta.from && (await loadImage(space, meta.from.id));
+    const r = await withImages(space, async (t) =>
+      api.animate(t.wire, png ? { ...a, image: await imageRef(t, png) } : a),
+    );
+    await addPending(space, r.id, meta);
+    attach(r.id);
+    return r;
+  };
+
   /** The image goes to the studio, which runs graphs.upscale: SeedVR2, after a retouch when there is a prompt. */
   const upscale = async (r: Render, u: Upscale, stopAfter?: boolean): Promise<Started> => {
     const retouch = retouchOf(r, u);
@@ -205,6 +231,7 @@ function createRunner(store: Store, space: Space) {
 
   return {
     generate,
+    animate,
     upscale,
     edit,
     cancel: (id: string) => api.cancel(id).catch(() => finish(id)),
@@ -256,6 +283,7 @@ export function useJobs() {
   const runner = useAtomValue(runnerAtom);
   return {
     generate: runner?.generate ?? notRunning,
+    animate: runner?.animate ?? notRunning,
     upscale: runner?.upscale ?? notRunning,
     edit: runner?.edit ?? notRunning,
     cancel: (id: string) => void runner?.cancel(id),

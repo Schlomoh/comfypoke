@@ -1,6 +1,6 @@
 // The studio endpoint (comfy_modal/studio/api). Same origin, so the key cookie rides along.
 
-import type { Hold, Lora, Params } from "@/domain/library/render";
+import type { Clip, Hold, Lora, Params } from "@/domain/library/render";
 import type { Catalog } from "@/domain/looks/catalog";
 import type { Pass } from "@/domain/looks/setup";
 
@@ -15,6 +15,16 @@ export type Request = Omit<Params, "family" | "seed" | "steps" | "cfg" | "refere
   reference_at?: { slot: number; sides: string[] } | null; // whose head it is, in a picture of several
   // the face pass with several people: each one's description, own LoRAs, side and face photo (graphs._facepasses)
   face_people?: { text: string; loras: Lora[]; side: string; face?: ImageRef }[];
+};
+/** A clip, from an image or, with a size, from words alone (api/video.py). */
+export type AnimateRequest = Clip & {
+  prompt: string;
+  loras: Lora[];
+  seed?: number | null;
+  image?: ImageRef;
+  width?: number;
+  height?: number;
+  stop_after?: boolean;
 };
 /** An upscale: SeedVR2 to `megapixels`, with an optional prompt retouch at the image's own size first. */
 export type UpscaleRequest = {
@@ -141,6 +151,7 @@ export const api = {
   // Every request that makes an image carries the key it comes back sealed with (data/images.ts).
   generate: (key: WrappedKey, p: Request) => post<Started>("/api/generate", { ...p, key }),
   upscale: (key: WrappedKey, u: UpscaleRequest) => post<Started>("/api/upscale", { ...u, key }),
+  animate: (key: WrappedKey, a: AnimateRequest) => post<Started>("/api/animate", { ...a, key }),
   inpaint: (key: WrappedKey, i: InpaintRequest) => post<Started>("/api/inpaint", { ...i, key }),
   /** One person's fitted body as depth, by their face's box (none: whoever is likeliest): what dressing holds to. */
   body: (key: WrappedKey, image: ImageRef, box: [number, number, number, number] | null) =>

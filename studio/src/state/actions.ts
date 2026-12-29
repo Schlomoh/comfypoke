@@ -8,7 +8,7 @@ import { removeRender, useRenders } from "@/data/db/renders";
 import { lockApp, useCatalog } from "@/data/queries";
 import { errorText } from "@/domain/format";
 import { placeIn } from "@/domain/library/lineage";
-import { withUpscales, type Render } from "@/domain/library/render";
+import { isPicture, withUpscales, type Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
 import { EMPTY, fromSize, legacyUnet, phrase, type Recipe } from "@/domain/recipe/recipe";
 import { upscaleOf } from "@/state/generate";
@@ -78,19 +78,24 @@ export function useImageActions() {
     setTab("prompt");
   };
 
-  /** Puts a render on the stage with the Edit tab open beside it. */
-  const edit = (r: Render) => {
+  /** Puts a render on the stage with the Edit tab open beside it; for a clip, the image it was made from. */
+  const edit = (clicked: Render) => {
+    const r = isPicture(clicked) ? clicked : store.get(rendersAtom)?.find((x) => x.id === clicked.source);
+    if (!r) return notify("A clip cannot be edited, and there is no image behind this one.");
     store.set(focusAtom, r.id);
     store.set(viewerAtom, null);
     setTab("edit");
   };
 
   /** Upscales with the Model tab's settings, one job each; the results land in the library as new images. */
-  const upscaleMany = async (rs: Render[]) => {
+  const upscaleMany = async (chosen: Render[]) => {
+    const rs = chosen.filter(isPicture);
+    const clips = chosen.length - rs.length;
+    if (!rs.length) return notify("Clips cannot be upscaled.");
     const recipe = store.get(recipeAtom);
     const u = upscaleOf(recipe);
     notify(
-      `Upscaling ${rs.length > 1 ? `${rs.length} images` : "the image"} to ${u.megapixels} MP${u.prompt.trim() ? " with a touch-up" : ""}`,
+      `Upscaling ${rs.length > 1 ? `${rs.length} images` : "the image"} to ${u.megapixels} MP${u.prompt.trim() ? " with a touch-up" : ""}${clips ? `; ${clips} clip${clips > 1 ? "s" : ""} left out` : ""}`,
     );
     for (const r of rs) {
       try {
@@ -112,13 +117,14 @@ export function useImageActions() {
       store.get(rendersAtom) ?? [],
     );
     const extra = ids.size - rs.length;
-    const what = rs.length === 1 ? "this image" : `${rs.length} images`;
+    const word = rs.every((r) => r.video) ? "clip" : "image";
+    const what = rs.length === 1 ? `this ${word}` : `${rs.length} ${word}s`;
     const also = extra
       ? ` and ${extra} upscale${extra > 1 ? "s" : ""} made from ${rs.length === 1 ? "it" : "them"}`
       : "";
     if (!confirm(`Delete ${what}${also} from this device?`)) return null;
     for (const id of ids) await removeRender(id);
-    notify(`Deleted ${ids.size} image${ids.size > 1 ? "s" : ""}`);
+    notify(`Deleted ${ids.size} ${word}${ids.size > 1 ? "s" : ""}`);
     return ids;
   };
 

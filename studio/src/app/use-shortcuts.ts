@@ -1,5 +1,5 @@
 // The keyboard: arrows and J/K browse, F opens, I shows info, Z and +/−/0 zoom, B marks best, U
-// upscales, S saves, R reuses, E edits, M moves to a folder, Delete deletes, H hides every image, ⌘↵ generates (or sends the edit),
+// upscales, P plays or pauses a clip, S saves, R reuses, E edits, M moves to a folder, Delete deletes, H hides every image, ⌘↵ generates (or sends the edit),
 // ? lists them all. In the Edit tab X swaps brush and eraser, [ and ] size the brush, ⌘Z undoes a mask step,
 // C held shows the image the edited one was made from.
 // Every key reads the store as it is at that moment, so a held arrow never acts on a stale image.
@@ -115,7 +115,7 @@ export function useShortcuts(submit: () => void) {
       const id = store.get(cursorAtom);
       const cur =
         store.get(shownAtom).find((r) => r.id === id) ?? viewing.render ?? store.get(stageAtom).render;
-      if (!cur || (e.repeat && ["b", "s", "u", "Delete", "Backspace"].includes(k))) return; // a held key acts once
+      if (!cur || (e.repeat && ["b", "s", "u", "p", "Delete", "Backspace"].includes(k))) return; // a held key acts once
       const open = !!viewing.render;
       if ((k === "f" || k === "Enter") && !open) {
         e.preventDefault();
@@ -128,9 +128,10 @@ export function useShortcuts(submit: () => void) {
       else if (k === "m") latest.current.albums.moveTo([cur]);
       else if (k === "s") void saveImage(space, cur);
       else if (k === "b") void toggleBest(space, cur);
-      else if (k === "u") {
-        // the same question a tap gets, from the Upscale button showing this image: the viewer's or the stage's
-        const here = open ? "dialog[open] [data-upscale]" : "[data-upscale]";
+      else if (k === "u" || k === "p") {
+        // what a tap on its button does, the viewer's or the stage's: Upscale's question, a clip's play and pause
+        const button = k === "u" ? "[data-upscale]" : "[data-play]";
+        const here = open ? `dialog[open] ${button}` : button;
         if (open || cur.id === store.get(stageAtom).render?.id)
           document.querySelector<HTMLButtonElement>(here)?.click();
       } else if (k === "Delete" || k === "Backspace") {
