@@ -29,15 +29,10 @@ export const animated = (now: Recipe, start: string): Recipe => ({
   video: { ...now.video, start },
 });
 
-/** Animate undone. What was written since stays; the characters' LoRAs, which follow the start image, come back with the
- * place, strength and switch they had. */
+/** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
+ * start image, come back with the place, strength and switch they had. */
 export function unanimated(now: Recipe, before: Recipe): Recipe {
-  const own = now.video.loras.filter((l) => !l.from);
-  const back = before.video.loras.flatMap((l) => (l.from ? [l] : own.filter((o) => o.name === l.name)));
-  const added = own.filter((o) => !back.includes(o));
-  return {
-    ...now,
-    mode: before.mode,
-    video: { ...now.video, start: before.video.start, loras: [...back, ...added] },
-  };
+  const loras = now.video.loras.filter((l) => !l.from);
+  for (const [i, l] of before.video.loras.entries()) if (l.from) loras.splice(i, 0, l);
+  return { ...now, mode: before.mode, video: { ...now.video, start: before.video.start, loras } };
 }

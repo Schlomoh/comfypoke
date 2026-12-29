@@ -220,5 +220,7 @@ describe("Animate undone", () => {
     const undone = unanimated(touched, before);
     expect(undone).toMatchObject({ mode: "image", video: { start: "old" } });
     expect(undone.video.loras).toEqual([{ ...mine, strength: 2 }, hers, later]);
+    const moved = { ...now, video: { ...now.video, loras: [later, mine] } };
+    expect(unanimated(moved, before).video.loras).toEqual([later, hers, mine]); // the order made since, hers in her place
   });
 });
