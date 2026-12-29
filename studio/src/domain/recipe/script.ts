@@ -25,11 +25,11 @@ function line(text: string) {
 }
 
 /** What stands before a colon and is spoken all the same, as it names nobody the clip shows: "Mia", "Listen". */
-export const spokenNames = (r: Recipe) =>
-  lines(r.video.speech).flatMap((p) => {
-    const said = BEFORE_COLON.exec(p.t.trim())?.[1];
-    return said && !SOMEBODY.test(said) ? [said] : [];
-  });
+export function spokenNames(r: Recipe) {
+  const texts = lines(r.video.speech).flatMap((p) => [p.t, ...p.versions]);
+  const said = texts.map((t) => BEFORE_COLON.exec(t.trim())?.[1] ?? "");
+  return [...new Set(said.filter((who) => who && !SOMEBODY.test(who)))];
+}
 
 /** Each line as H3 has it: the words untouched in their tag, and one number a speaker keeps. */
 function spoken({ video }: Recipe, pick: Pick) {
