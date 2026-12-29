@@ -5,8 +5,8 @@ import { useEffect, useRef } from "react";
 import { api } from "@/data/api";
 import { noteDownloaded } from "@/data/db/lora-notes";
 import { useSpace } from "@/data/db/space";
-import { loadToken } from "@/data/db/tokens";
-import { siteOf, type Download, type Found, type Kind, type SourceFile } from "@/domain/looks/download";
+import { tokenFor } from "@/data/db/tokens";
+import { type Download, type Found, type Kind, type SourceFile } from "@/domain/looks/download";
 
 const KEY = ["downloads"];
 const NONE: Download[] = [];
@@ -42,7 +42,7 @@ export function useFind() {
   const space = useSpace();
   return useMutation({
     mutationFn: async (link: string): Promise<Found> =>
-      api.findModel({ link, token: await loadToken(space, siteOf(link)) }),
+      api.findModel({ link, token: await tokenFor(space, link) }),
   });
 }
 
@@ -54,7 +54,7 @@ export function useDownload() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ file: { url, name }, kind, h3, family, trigger }: Wanted) => {
-      const started = await api.download({ url, name, kind, h3, token: await loadToken(space, siteOf(url)) });
+      const started = await api.download({ url, name, kind, h3, token: await tokenFor(space, url) });
       if (kind === "lora") await noteDownloaded(started.name, trigger.trim(), h3 ? "h3" : family);
       return started;
     },

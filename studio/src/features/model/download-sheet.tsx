@@ -130,7 +130,8 @@ function DownloadSheet({
   const [link, setLink] = useState("");
   const { mutate: find, data: found, isPending, error, reset } = useFind();
   const kept = useTokenSites();
-  const tokenless = !!error && /token/.test(error.message) && !!kept && !kept.includes(siteOf(link));
+  const site = SITES.find((s) => s.id === siteOf(link));
+  const tokenless = !!error && /token/.test(error.message) && !!site && !!kept && !kept.includes(site.id);
   return (
     <Sheet open={open} onClose={onClose} title="Download a model">
       <form
@@ -161,9 +162,7 @@ function DownloadSheet({
       </form>
       {error && (
         <Note tone="warn">
-          {errorText(error)}.{" "}
-          {tokenless &&
-            `No ${SITES.find((s) => s.id === siteOf(link))?.label} token is kept yet: add yours under Tokens.`}
+          {errorText(error)}. {tokenless && `No ${site.label} token is kept yet: add yours under Tokens.`}
         </Note>
       )}
       {found && (

@@ -2,7 +2,7 @@
 
 import type { Clip, Hold, Lora, Params } from "@/domain/library/render";
 import type { Catalog } from "@/domain/looks/catalog";
-import type { Download, Found, Kind } from "@/domain/looks/download";
+import type { Download, Found, Kind, Site } from "@/domain/looks/download";
 import type { Pass } from "@/domain/looks/setup";
 
 export type Request = Omit<Params, "family" | "seed" | "steps" | "cfg" | "reference" | "finish"> & {
@@ -150,12 +150,15 @@ const post = <T>(path: string, data?: unknown) =>
 /** A point on an image in whole pixels, as SAM takes taps. */
 export type Pt = { x: number; y: number };
 
+/** A model site's token, named for the site: the studio refuses it for a link of another. */
+type SiteToken = { site: Site | null; value: string };
+
 export const api = {
   login: (key: string) => post<{ ok: true }>("/api/login", { key }),
   models: () => call<Catalog>("/api/models"),
   /** What a link to a model leads to. A token goes to its own site, asked by the studio. */
-  findModel: (q: { link: string; token?: string }) => post<Found>("/api/downloads/find", q),
-  download: (d: { url: string; name: string; kind: Kind; h3: boolean; token?: string }) =>
+  findModel: (q: { link: string; token?: SiteToken }) => post<Found>("/api/downloads/find", q),
+  download: (d: { url: string; name: string; kind: Kind; h3: boolean; token?: SiteToken }) =>
     post<{ id: string; name: string }>("/api/downloads", d),
   downloads: () => call<{ downloads: Download[] }>("/api/downloads"),
   forgetDownload: (id: string) => call<unknown>(`/api/downloads/${id}`, { method: "DELETE" }),

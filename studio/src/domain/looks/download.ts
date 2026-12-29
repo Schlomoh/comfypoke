@@ -26,8 +26,16 @@ export const SITES = [
   { id: "huggingface", label: "Hugging Face", where: "huggingface.co/settings/tokens, type Read" },
 ] as const;
 export type Site = (typeof SITES)[number]["id"];
-/** Whose token goes with a link: only its own site's is sent along. */
-export const siteOf = (link: string): Site => (/civitai\./i.test(link) ? "civitai" : "huggingface");
+/** Whose link it is, by its host as the server tells them apart (api/sources.py): only that site's token goes with it. */
+export function siteOf(link: string): Site | null {
+  const said = link.trim();
+  if (/^[\w.-]+\/[\w.-]+$/.test(said) && !/^(www\.)?(civitai\.\w+|huggingface\.co|hf\.co)\//.test(said))
+    return "huggingface"; // owner/repo
+  const url = said.includes("://") ? said : `https://${said}`;
+  const host = URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : "";
+  if (/^civitai\.(com|red|green)$/.test(host)) return "civitai";
+  return host === "huggingface.co" || host === "hf.co" ? "huggingface" : null;
+}
 
 export const size = (bytes: number) =>
   bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
@@ -53,6 +61,7 @@ export const share = ({ state, done, total }: Download) =>
 /** "1.2 of 4.0 GB · 210 MB/s · 13 s left" */
 export function progressSaid({ done, total, rate }: Download) {
   if (!done || !rate) return "starting…";
+  if (done === total) return "saving…";
   const left = total ? Math.ceil((total - done) / rate) : 0;
   const time = left >= 90 ? `${Math.ceil(left / 60)} min` : `${left} s`;
   const at = `${size(rate)}/s`;

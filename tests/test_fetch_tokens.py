@@ -231,25 +231,28 @@ def test_a_download_on_modal_is_named_for_h3_when_asked(tmp_path):
 
 
 class _Book(dict):
-    """A Modal Dict, struck of its tickets after `lasts` notes."""
+    """A Modal Dict, struck of its ticket at the `lasts`th look at it: just after, and so before what is then written."""
     lasts = 99
 
-    def put(self, key, value):
-        self[key] = value
+    def get(self, key, default=None):
+        found = super().get(key, default)
         self.lasts -= 1
         if not self.lasts:
-            self.clear()
-        return True
+            self.pop("t", None)
+        return found
+
+    def put(self, key, value):
+        self[key] = dict(value)  # and nothing returned that says whether it was new
 
 
 def test_the_studios_download_says_how_far_it_is_and_leaves_no_half_file(tmp_path):
     def run(chunks, length, lasts=99):
-        book = _Book(t={"name": "a.safetensors", "state": "running"})
+        book = _Book(t={"name": "a.safetensors"})
         book.lasts = lasts
         space, web, folder = _on_modal(tmp_path, chunks, length, book)
         with web:
             space["download"]("t", "https://x/y?sig=secret", "loras", "a.safetensors")
-        return book.get("t"), sorted(f.name for f in folder.iterdir()), space["volumes"].models.commit.called
+        return dict.get(book, "t/progress"), sorted(f.name for f in folder.iterdir()), space["volumes"].models.commit.called
     def broken():
         yield b"a"
         raise sys.modules["requests"].RequestException("Max retries exceeded with url: /y?sig=secret")
@@ -257,10 +260,11 @@ def test_the_studios_download_says_how_far_it_is_and_leaves_no_half_file(tmp_pat
     assert entry["state"] == "failed" and "1 of 3 bytes" in entry["error"] and not files and not committed
     entry, files, _ = run(broken(), 3)
     assert entry["state"] == "failed" and "secret" not in str(entry) and "connection broke" in entry["error"] and not files
-    entry, files, committed = run([b"a", b"b", b"c"], 3, lasts=2)  # cancelled while it runs
-    assert entry is None and not files and not committed
+    for lasts in range(1, 6):  # cancelled at every step, up to the one before it is put in place
+        entry, files, committed = run([b"a", b"b", b"c"], 3, lasts=lasts)
+        assert (entry is None and not files and not committed) or lasts == 5, lasts
     entry, files, committed = run([b"a", b"b", b"c"], 3)
-    assert (entry["state"], entry["done"], entry["total"], entry["name"]) == ("done", 3, 3, "a.safetensors") and files == ["a.safetensors"] and committed
+    assert (entry["state"], entry["done"], entry["total"]) == ("done", 3, 3) and files == ["a.safetensors"] and committed
 
 
 @pytest.mark.parametrize("flag, sent", [(["--h3"], {"h3": True}), ([], {})])

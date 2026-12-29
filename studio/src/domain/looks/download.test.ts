@@ -41,7 +41,29 @@ describe("a model to download", () => {
       "civitai",
       "civitai",
     ]);
-    expect(["https://huggingface.co/a/b", "a/b", ""].map(siteOf)).toEqual(Array(3).fill("huggingface"));
+    expect(["https://huggingface.co/a/b", "a/b", ""].map(siteOf)).toEqual([
+      "huggingface",
+      "huggingface",
+      null,
+    ]);
+    const inside = [
+      "https://huggingface.co/u/r/blob/main/civitai.safetensors",
+      "huggingface.co/a/b",
+      "a/civitai.com",
+    ];
+    expect(inside.map(siteOf)).toEqual(Array(3).fill("huggingface"));
+    expect(["civitai.com/models/1", "https://www.civitai.com/models/1"].map(siteOf)).toEqual([
+      "civitai",
+      "civitai",
+    ]);
+    for (const other of [
+      "https://civitai.com.evil.example/models/1",
+      "https://example.com/?civitai.com",
+      "civitai.fans/lora",
+      "https://civitai.com@evil.example/x",
+      "x",
+    ])
+      expect(siteOf(other)).toBeNull();
   });
   it("says what speaks against it", () => {
     expect(doubts(found("MiniMax H3", "h3"), file(21), "checkpoint", catalog)).toEqual([]);
@@ -56,6 +78,7 @@ describe("a model to download", () => {
   it("says how far it is", () => {
     expect(progressSaid(going)).toBe("starting…");
     expect(progressSaid({ ...going, done: 1e9, rate: 2e8 })).toBe("1.0 GB of 4.0 GB · 200 MB/s · 15 s left");
+    expect(progressSaid({ ...going, done: 4e9, rate: 1e7 })).toBe("saving…");
     expect(progressSaid({ ...going, done: 1e9, rate: 1e7 })).toContain("5 min left");
     expect(progressSaid({ ...going, total: 0, done: 5e6, rate: 1e6 })).toBe("5 MB · 1 MB/s");
     expect([

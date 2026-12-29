@@ -88,6 +88,13 @@ TOKEN_HOSTS = {"CIVITAI_TOKEN": ("civitai.com",), "HF_TOKEN": ("huggingface.co",
 SAFE_MODEL_TYPES = (".safetensors", ".gguf")
 DOWNLOADS = f"{APP_NAME}-downloads"  # Modal Dict: how far each of the studio's model downloads is (fetch.py, studio/api/downloads.py)
 STUDIO_MAX_DOWNLOADS = 2  # at once
+
+
+def download_progress(ticket: str) -> str:
+    """The key of config.DOWNLOADS that a download itself writes to; its ticket's is the studio's."""
+    return f"{ticket}/progress"
+
+
 ACCESS_KEY_FILE = ".access_key"  # repo root, git-ignored, read at deploy time only
 ACCESS_KEY_MIN_LENGTH = 16  # a deploy with a shorter key stops: an empty or truncated file would publish both apps
 

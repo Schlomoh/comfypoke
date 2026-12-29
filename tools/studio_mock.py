@@ -246,7 +246,7 @@ async def spawn(ticket, url, folder, name):
             if ticket not in BOOK:
                 return
             failed = i == 10 and "fail" in name
-            BOOK[ticket] |= {"at": time.time(), "done": i * 10**8, "total": 2 * 10**9, "rate": 2e8, "state": "failed" if failed else "done" if i == 20 else "running",
+            BOOK[config.download_progress(ticket)] = {"at": time.time(), "done": i * 10**8, "total": 2 * 10**9, "rate": 2e8, "state": "failed" if failed else "done" if i == 20 else "running",
                              **({"error": "the connection broke"} if failed else {})}
             if failed:
                 return

@@ -5,13 +5,15 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { sealJson, unsealJson } from "@/data/crypto";
 import { db } from "@/data/db/schema";
 import { useSpace, type Space } from "@/data/db/space";
-import type { Site } from "@/domain/looks/download";
+import { siteOf, type Site } from "@/domain/looks/download";
 
 const idOf = (space: Space, site: Site) => `${space.id}:${site}`;
 
-export async function loadToken(space: Space, site: Site) {
-  const row = await db.tokens.get(idOf(space, site));
-  return row && unsealJson<string>(space.key, row.sealed);
+/** The token that goes with a link, named for its site; none for a link of no known site. */
+export async function tokenFor(space: Space, link: string) {
+  const site = siteOf(link);
+  const row = site && (await db.tokens.get(idOf(space, site)));
+  return row ? { site, value: await unsealJson<string>(space.key, row.sealed) } : undefined;
 }
 
 /** Keeps a token, or with "" forgets it. */

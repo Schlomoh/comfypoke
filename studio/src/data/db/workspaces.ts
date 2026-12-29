@@ -39,34 +39,16 @@ export async function setPassword(w: Workspace, current: string, password: strin
 }
 export const renameWorkspace = (id: string, name: string) => db.workspaces.update(id, { name });
 
+/** The tables whose rows name their workspace (`ws`), other than the renders': all go with it. */
+export const ownTables = [db.chars, db.pending, db.faces, db.edits, db.albums, db.tokens];
+
 export async function deleteWorkspace(id: string) {
-  await db.transaction(
-    "rw",
-    [
-      db.workspaces,
-      ...renderTables,
-      db.chars,
-      db.drafts,
-      db.pending,
-      db.faces,
-      db.edits,
-      db.albums,
-      db.tokens,
-    ],
-    async () => {
-      const shots = await db.shots.where("ws").equals(id).primaryKeys();
-      await Promise.all(renderTables.map((t) => t.bulkDelete(shots)));
-      await Promise.all([
-        db.chars.where("ws").equals(id).delete(),
-        db.pending.where("ws").equals(id).delete(),
-        db.faces.where("ws").equals(id).delete(),
-        db.edits.where("ws").equals(id).delete(),
-        db.albums.where("ws").equals(id).delete(),
-        db.tokens.where("ws").equals(id).delete(),
-      ]);
-      await Promise.all([db.drafts.delete(id), db.workspaces.delete(id)]);
-    },
-  );
+  await db.transaction("rw", [db.workspaces, ...renderTables, ...ownTables, db.drafts], async () => {
+    const shots = await db.shots.where("ws").equals(id).primaryKeys();
+    await Promise.all(renderTables.map((t) => t.bulkDelete(shots)));
+    await Promise.all(ownTables.map((t) => t.where("ws").equals(id).delete()));
+    await Promise.all([db.drafts.delete(id), db.workspaces.delete(id)]);
+  });
 }
 
 /** The deep purge. Without inputs: every generated image in every workspace (protected ones too:

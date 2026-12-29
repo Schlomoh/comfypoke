@@ -35,8 +35,8 @@ def _name(response, url: str) -> str:
 
 def _pull(url: str, folder: str, name: str | None, allow_pickle: bool, h3: bool, every: float):
     """Streams `url` to extra/<folder>/<name> on the models volume, yielding (name, bytes so far, bytes in all or 0) at the
-    start, `every` so many seconds and once it is there. It is <name>.part until then, and gone if it fails or is
-    cancelled, so half a file is never listed. Only config.SAFE_MODEL_TYPES, unless allow_pickle."""
+    start, `every` so many seconds, before it is put in place and once it is saved. It is <name>.part until then, and gone
+    if it fails or the caller stops asking, so half a file is never listed. Only config.SAFE_MODEL_TYPES, unless allow_pickle."""
     import requests
 
     if not FOLDER.match(folder):
@@ -64,6 +64,7 @@ def _pull(url: str, folder: str, name: str | None, allow_pickle: bool, h3: bool,
                         yield name, done, total
             if total and done != total:
                 raise OSError(f"the connection ended after {done} of {total} bytes")
+            yield name, done, total
             part.replace(dest / name)
         finally:
             part.unlink(missing_ok=True)
@@ -85,16 +86,21 @@ def fetch(url: str, folder: str, name: str | None = None, allow_pickle: bool = F
 
 @app.function(**OPTIONS)
 def download(ticket: str, url: str, folder: str, name: str):
-    """The studio's download: a call of its own, so it outlives the phone and the studio's container. How far it is, it
-    writes under `ticket` in config.DOWNLOADS, where the studio reads it; once the studio strikes the ticket, it stops."""
+    """The studio's download: a call of its own, so it outlives the phone and the studio's container. In config.DOWNLOADS
+    the studio writes `ticket` and this function only its progress, under a key of its own: once the studio strikes the
+    ticket, nothing here brings it back, and the download stops."""
     import requests
 
     book = modal.Dict.from_name(config.DOWNLOADS, create_if_missing=True)
-    start = time.time()
+    start, said, progress = time.time(), {}, config.download_progress(ticket)
 
     def note(**more) -> bool:
-        entry = book.get(ticket)
-        return entry is not None and book.put(ticket, {**entry, "at": time.time(), **more})
+        if book.get(ticket) is None:
+            book.pop(progress, None)
+            return False
+        said.update(more, at=time.time())
+        book.put(progress, said)
+        return True
     try:
         with contextlib.closing(_pull(url, folder, name, False, False, every=2)) as steps:  # closed early, it takes its .part along
             for _, done, total in steps:
