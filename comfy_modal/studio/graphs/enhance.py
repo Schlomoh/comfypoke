@@ -5,13 +5,13 @@ from .parts import _save
 from .video import FPS
 
 RIFE = "rife_v4.26.safetensors"
-SHORT = 1080
+SHORT, LONG = 1080, 4096  # LONG: as far as StudioVideoSharpen goes
 CRF = 18  # about 5 MB for 5 s of 1080p at 48 frames a second
 
 
 def enhanced(width: int, height: int) -> tuple[int, int]:
-    """The size a clip is sharpened to: 1080 on the short side, or its own when that is more."""
-    s = max(1.0, SHORT / min(width, height))
+    """The size a clip is sharpened to: 1080 on the short side, less for a very long one, or its own when that is more."""
+    s = max(1.0, min(SHORT / min(width, height), LONG / max(width, height)))
     return tuple(round(v * s / 8) * 8 for v in (width, height))
 
 

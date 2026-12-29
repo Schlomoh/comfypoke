@@ -225,6 +225,7 @@ def test_a_clip_is_doubled_before_it_is_sharpened_and_keeps_its_sound():
     assert _of(sharper, "StudioVideoOutput")[0]["fps"] == 24 and not _of(sharper, "FrameInterpolate")
     assert not _of(graphs.enhance(IMG, 768, 960, False, True), "StudioVideoSharpen")
     assert graphs.enhanced(1344, 768) == (1888, 1080) and graphs.enhanced(1200, 1600) == (1200, 1600)
+    assert max(graphs.enhanced(2016, 512)) <= 4096 and max(graphs.enhanced(*graphs.canvas(300, 900))) <= 4096
 
 
 def test_the_route_enhances_a_clip_by_what_is_asked():
@@ -238,7 +239,7 @@ def test_the_route_enhances_a_clip_by_what_is_asked():
     r, s = post(good)
     assert r.status_code == 200 and (s["params"]["width"], s["params"]["height"]) == (1888, 1080), r.text
     assert (_of(s["graph"], "StudioVideoSharpen")[0]["width"], s["params"]["video"]) == (1888, {"seconds": 5})
-    for bad in ({"sharper": False}, {"sharper": "yes"}, {"clip": None}, {"clip": upload(4000, 768)}):
+    for bad in ({"sharper": False}, {"sharper": "yes"}, {"clip": None}, {"clip": upload(5000, 768)}):
         r, s = post({**good, **bad})
         assert r.status_code == 400 and not s, bad
 

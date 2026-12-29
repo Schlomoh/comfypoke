@@ -97,8 +97,8 @@ async def enhance(request: Request):
     if not isinstance(sharper, bool) or not isinstance(smoother, bool) or not (sharper or smoother):
         raise HTTPException(400, "say whether to make it sharper, smoother or both")
     w, h = images.png_size(body, "clip")
-    if not (64 <= w <= 2048 and 64 <= h <= 2048):
-        raise HTTPException(400, "a clip to enhance is 64 to 2048 on a side")
+    if not (64 <= w <= 4096 and 64 <= h <= 4096):
+        raise HTTPException(400, "a clip to enhance is 64 to 4096 on a side")
     w, h = graphs.enhanced(w, h) if sharper else (w, h)
     params = {"kind": "enhance", "unet": "enhance", "family": "enhance", "prompt": "", "negative": "", "width": w, "height": h, "steps": 1,
               "cfg": 1.0, "seed": 0, "loras": [], "video": {"seconds": body.get("seconds")}}

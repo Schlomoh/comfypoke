@@ -6,14 +6,14 @@ import { useState } from "react";
 
 import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
-import { isPicture, type Render } from "@/domain/library/render";
+import { isPicture, pictureBehind, type Render } from "@/domain/library/render";
 import { BestButton } from "@/features/library/best-button";
 import { saveImage } from "@/features/library/files";
 import { keepOutfit, outfitOf } from "@/features/library/keep-outfit";
 import { useImageActions } from "@/state/actions";
 import { useAlbumActions } from "@/state/albums";
 import { useGenerate } from "@/state/generate";
-import { recipeAtom } from "@/state/studio";
+import { recipeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { cn } from "@/ui/cn";
@@ -66,6 +66,7 @@ function More({ render }: { render: Render }) {
   const space = useSpace();
   const { reuse, edit, refer, upscaleMany, remove } = useImageActions();
   const { video } = useCatalog().catalog;
+  const behind = pictureBehind(render, useAtomValue(rendersAtom) ?? []);
   const { megapixels, prompt } = useAtomValue(recipeAtom).upscale;
   const touch = prompt.trim() ? `, touched up: “${prompt.trim()}”` : "";
   const upscale = () =>
@@ -86,7 +87,7 @@ function More({ render }: { render: Render }) {
         Reuse settings
       </MenuItem>
       <MenuItem onClick={() => void saveImage(space, render)}>Save to device</MenuItem>
-      {render.video && render.source && (
+      {behind && render.video && (
         <MenuItem onClick={() => edit(render)}>Edit the image it started from</MenuItem>
       )}
       {render.draft && <MenuItem onClick={() => edit(render)}>Edit</MenuItem>}
