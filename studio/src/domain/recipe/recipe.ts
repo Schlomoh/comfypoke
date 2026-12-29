@@ -150,6 +150,8 @@ export type VideoSettings = {
   refs: Reference[];
   refUnet: string | null; // the checkpoint for references, which is another; null: the deploy's own
   loras: StackLora[];
+  end: string | null; // the image it ends on, by its render id; only beside one it starts from
+  shots: LaterShot[]; // what it cuts to after the rows' own shot
   keep: string | null; // what of that image stays as it is, in words; null is the usual (KEEP in domain/recipe/script.ts)
   language: string; // what is spoken in it
   written: string | null; // the whole prompt by hand, in place of every row; null while the rows make it
@@ -163,6 +165,10 @@ export type VideoSettings = {
   seed: number | null;
   count: number;
 } & Record<ClipRow, Phrase[]>;
+/** A shot after a cut: what happens in it, how close it is (a label of the camera's Distance), and for how long. */
+export type LaterShot = { id: string; text: string; view: string | null; seconds: number };
+export const LATER_SHOTS = 2;
+export const SHOT_SECONDS = [2, 3, 4, 5] as const;
 /** As graphs.LENGTHS and graphs.QUALITY on the server. */
 export const CLIP_SECONDS = [5, 8, 10] as const;
 /** The turbo setting as the checkpoint changes: on by hand becomes on by itself, which leaves it out over a merged-in one. */
@@ -172,6 +178,10 @@ export const withReferences = (v: VideoSettings, referenced: boolean): VideoSett
   v.referenced === referenced ? v : { ...v, referenced, turbo: turboAfter(v.turbo) };
 /** The image a clip has as its first frame, if any. */
 export const startOf = (v: VideoSettings) => (v.referenced ? null : v.start);
+/** The shots after the first that say something. */
+export const laterShots = (v: VideoSettings) => (v.shots ?? []).filter((s) => s.text.trim());
+/** The image a clip ends on, if any. H3 draws one path to it: a clip with cuts has none. */
+export const endOf = (v: VideoSettings) => (startOf(v) && !laterShots(v).length ? (v.end ?? null) : null);
 /** Which rows the next Generate reads: a clip from an image leaves the picture's out, as the image already shows them. */
 export function inUse(r: Recipe) {
   const clip = r.mode === "video"; // a recipe from before clips has neither field
@@ -222,6 +232,8 @@ export const EMPTY: Recipe = {
     referenced: false,
     refs: [],
     refUnet: null,
+    end: null,
+    shots: [],
     keep: null,
     language: "English",
     written: null,

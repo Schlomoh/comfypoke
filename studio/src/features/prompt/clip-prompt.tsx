@@ -6,7 +6,7 @@ import { useCatalog } from "@/data/queries";
 import { runCount } from "@/domain/recipe/batch";
 import { asWritten } from "@/domain/recipe/compose";
 import { marking } from "@/domain/recipe/marked";
-import { inUse } from "@/domain/recipe/recipe";
+import { endOf, inUse } from "@/domain/recipe/recipe";
 import { subjects } from "@/domain/recipe/references";
 import { pictured, script, untold } from "@/domain/recipe/script";
 import { copyPrompt } from "@/features/prompt/copy";
@@ -66,9 +66,13 @@ export function ClipPrompt() {
   const triggers = useTriggers();
   const setLayer = useSetAtom(layerAtom);
   const fromImage = useAtomValue(startAtom).state === "image";
-  const first = useCatalog().catalog.video?.first_frame;
+  const offered = useCatalog().catalog.video;
+  const ends = endOf(recipe.video);
+  const first = ends ? offered?.both_frames?.[recipe.video.seconds] : offered?.first_frame;
   const { written, referenced } = recipe.video;
-  const images = referenced ? subjects(recipe, asWritten).pictures.length : Number(fromImage);
+  const images = referenced
+    ? subjects(recipe, asWritten).pictures.length
+    : Number(fromImage) + Number(!!ends);
   const put = (to: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, written: to } }));
   const text = script(recipe, triggers);
   const sent = fromImage && first ? `${first}\n\n${text}` : text;

@@ -13,7 +13,7 @@ import { runnable, unmarked } from "@/domain/looks/loras";
 import { plan, runCount, summary } from "@/domain/recipe/batch";
 import { canvas, clipBlocked, clipShape, firstGuess, sampling } from "@/domain/recipe/clip";
 import { asWritten } from "@/domain/recipe/compose";
-import type { Recipe } from "@/domain/recipe/recipe";
+import { endOf, type Recipe } from "@/domain/recipe/recipe";
 import { subjects } from "@/domain/recipe/references";
 import type { Generate } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
@@ -103,6 +103,8 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
     try {
       const batch = crypto.randomUUID();
       const references = r.video.referenced ? await picturesOf(space, r) : [];
+      const last = endOf(r.video);
+      const end = last ? await loadImage(space, last) : undefined;
       const active = runnable(
         loras.filter((l) => !unmarked(l, notes)),
         notes,
@@ -124,7 +126,7 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
           },
           // in its start image's stack, and so its folder
           { recipe: run.recipe, characterName, batch, from, album: from ? from.album : r.album },
-          references,
+          { references, end },
         );
         if (i === 0) setFocus(started.id);
       }

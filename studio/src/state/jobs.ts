@@ -30,6 +30,8 @@ import { notify } from "@/ui/notify";
 type Store = ReturnType<typeof useStore>;
 /** A person of the face pass and their face photo, when they have one. */
 export type FaceOf = { person: FacePerson; photo?: Blob };
+/** The images a clip is sent beside its start. */
+type ClipImages = { references?: Blob[]; end?: Blob };
 /** Stages that count steps of their own: a step keeps them on screen instead of reading as the render's sampling. */
 const STEPPED = new Set(["swapping", "refining"]);
 
@@ -189,12 +191,12 @@ function createRunner(store: Store, space: Space) {
   };
 
   /** A clip, a new work like a render: from words, from the image it starts on (`meta.from`), which it is linked to, or from `references`, in the order the script counts them. */
-  const animate = async (a: AnimateRequest, meta: JobMeta, references: Blob[] = []) => {
+  const animate = async (a: AnimateRequest, meta: JobMeta, { references = [], end }: ClipImages = {}) => {
     const png = meta.from && (await loadImage(space, meta.from.id));
     const r = await withImages(space, async (t) => {
-      const image = png && (await imageRef(t, png));
+      const [image, last] = [png && (await imageRef(t, png)), end && (await imageRef(t, end))];
       const refs = await Promise.all(references.map((b) => imageRef(t, b)));
-      return api.animate(t.wire, { ...a, image, references: refs.length ? refs : undefined });
+      return api.animate(t.wire, { ...a, image, last, references: refs.length ? refs : undefined });
     });
     await addPending(space, r.id, meta);
     attach(r.id);

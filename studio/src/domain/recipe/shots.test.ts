@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+
+import { NO_TRIGGERS } from "@/domain/looks/loras";
+import { parseRecipe } from "@/domain/parse";
+import {
+  EMPTY,
+  endOf,
+  phrase,
+  type LaterShot,
+  type Recipe,
+  type VideoSettings,
+} from "@/domain/recipe/recipe";
+import { animated } from "@/domain/recipe/restore";
+import { gist, script } from "@/domain/recipe/script";
+import { cutsOf } from "@/domain/recipe/shots";
+
+const shot = (text: string, seconds = 3, view: string | null = null): LaterShot => ({
+  id: text,
+  text,
+  seconds,
+  view,
+});
+const clip = (v: Partial<VideoSettings>): Recipe => ({
+  ...EMPTY,
+  mode: "video",
+  video: { ...EMPTY.video, motion: [phrase("she walks in")], seconds: 8, ...v },
+});
+const read = (r: Recipe) => script(r, NO_TRIGGERS).split("\n")[0];
+
+describe("shots after the first", () => {
+  it("are cuts at their time, in H3's words, after everything of the first", () => {
+    const r = clip({
+      speech: [phrase("she: Hello")],
+      shots: [shot("she opens a letter", 3, "Face"), shot("rain falls.", 2)],
+    });
+    expect(read(r)).toBe(
+      "integrated_multimodal_description: [Shot 1] She walks in. She (S1) says: <d>[English] Hello</d> " +
+        "[Shot 2] At 00:03.000, the camera cuts to a close-up of the face. She opens a letter. " +
+        "[Shot 3] At 00:06.000, the camera cuts to another view of the scene. Rain falls.",
+    );
+    expect(gist(r, NO_TRIGGERS)).toContain("She opens a letter. Rain falls.");
+  });
+  it("leave the first two seconds, however long they are", () => {
+    expect(cutsOf(clip({ seconds: 5, shots: [shot("a", 5), shot("b", 5)] }).video)).toEqual([2, 3.5]);
+    expect(cutsOf(clip({ seconds: 10, shots: [shot("a", 2)] }).video)).toEqual([8]);
+  });
+  it("say nothing while they are empty", () => {
+    expect(read(clip({ shots: [shot(" ")] }))).not.toContain("[Shot 2]");
+  });
+  it("come back as they were stored, and an older recipe has none", () => {
+    const r = clip({ start: "a", end: "b", shots: [shot("x", 4, "Wide")] });
+    expect(parseRecipe(JSON.parse(JSON.stringify(r))).video).toEqual(r.video);
+    expect(parseRecipe({ mode: "video", video: { start: "a" } }).video).toMatchObject({
+      end: null,
+      shots: [],
+    });
+    const { shots: _, end: __, ...old } = clip({}).video;
+    expect(read({ ...clip({}), video: old as VideoSettings })).not.toContain("[Shot 2]"); // a stored clip, sent as it is
+  });
+});
+
+describe("the image it ends on", () => {
+  it("goes along beside a first frame only, and not with cuts or references", () => {
+    expect(endOf(clip({ start: "a", end: "b" }).video)).toBe("b");
+    expect(endOf(clip({ end: "b" }).video)).toBeNull();
+    expect(endOf(clip({ start: "a", end: "b", referenced: true }).video)).toBeNull();
+    expect(endOf(clip({ start: "a", end: "b", shots: [shot("x")] }).video)).toBeNull();
+  });
+  it("is where the shot arrives", () => {
+    expect(read(clip({ start: "a", end: "b" }))).toContain("arrives at the scene shown in <Picture 2>.");
+    expect(read(clip({ start: "a" }))).not.toContain("<Picture 2>");
+  });
+  it("was for another clip once Animate picks a new start", () => {
+    expect(animated(clip({ start: "a", end: "b" }), "c").video).toMatchObject({ start: "c", end: null });
+  });
+});

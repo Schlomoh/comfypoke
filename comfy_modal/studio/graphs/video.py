@@ -38,6 +38,13 @@ SHORT, AREA, SIDE = 768, 768 * 1344, 32  # H3's native canvas, as its adapt_canv
 # How a prompt says that its picture is the first frame, word for word as H3 was trained
 # (docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md in MiniMaxAI/MiniMax-H3). The rest of the format is the app's (domain/recipe/script.ts).
 FIRST_FRAME = "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced."
+# The same for a clip that also ends on an image (3.2 there), at the clip's real length; the dash is the guide's.
+BOTH_FRAMES = ("How the reference pictures align with the target video \u2014 Picture 1 (from Shot 1) aligns with the 0.00-second mark of the "
+               "target video; Picture 2 (from Shot 1) aligns with the {end:.2f}-second mark of the target video.")
+
+
+def both_frames(seconds: int) -> str:
+    return BOTH_FRAMES.format(end=LENGTHS[seconds] / FPS)
 
 
 def canvas(width: int, height: int) -> tuple[int, int]:
@@ -48,8 +55,9 @@ def canvas(width: int, height: int) -> tuple[int, int]:
 
 
 def animate(script: str, width: int, height: int, seconds: int, seed: int, loras: list[tuple[str, float]],
-            image_b64: str | None = None, run: Run = Run(), references: list[str] = ()) -> dict:
+            image_b64: str | None = None, run: Run = Run(), references: list[str] = (), last_b64: str | None = None) -> dict:
     """`script` is the prompt after the first-frame line. `width` and `height` are the canvas. The image is cropped to it here: H3 itself would stretch it.
+    `last_b64` is an image the clip ends on, beside the one it starts from.
     `references` are images instead, which the script calls <Picture 1> and on, and `run.unet` a checkpoint for them."""
     g = G()
     model = _loras(g, _unet(g, run.unet), [*loras, REF_TURBO if references else TURBO] if run.turbo else loras)
@@ -60,8 +68,11 @@ def animate(script: str, width: int, height: int, seconds: int, seed: int, loras
         pictures = {f"ref_images.ref_image_{i}": _image(g, b64) for i, b64 in enumerate(references)}
         scene = g.add("MiniMaxH3ReferenceToVideo", pictures, ref_image_size="match", **scene)
     elif image_b64:
-        first = g.add("ImageScale", image=_image(g, image_b64), upscale_method="lanczos", width=width, height=height, crop="center")
-        scene = g.add("MiniMaxH3ImageToVideo", first_frame=first, **{**scene, "prompt": f"{FIRST_FRAME}\n\n{script}"})
+        fit = lambda b64: g.add("ImageScale", image=_image(g, b64), upscale_method="lanczos", width=width, height=height, crop="center")  # noqa: E731
+        frames, line = {"first_frame": fit(image_b64)}, FIRST_FRAME
+        if last_b64:
+            frames, line = {**frames, "last_frame": fit(last_b64)}, both_frames(seconds)
+        scene = g.add("MiniMaxH3ImageToVideo", **{**scene, **frames, "prompt": f"{line}\n\n{script}"})
     else:
         scene = g.add("MiniMaxH3ImageToVideo", **scene)
     sampled = g.add("SamplerCustomAdvanced", noise=g.add("RandomNoise", noise_seed=seed), guider=g.add("BasicGuider", model=model, conditioning=scene),

@@ -38,6 +38,22 @@ def test_from_an_image_the_prompt_ties_it_to_the_first_frame():
     assert "first_frame" not in words and words["prompt"] == "she waves"
 
 
+def test_a_last_frame_is_fitted_like_the_first_and_tied_to_the_clips_real_end():
+    g = graphs.animate("she waves", 768, 960, 5, 1, [], IMG, last_b64=IMG)
+    [scene] = _of(g, "MiniMaxH3ImageToVideo")
+    assert scene["last_frame"] != scene["first_frame"] and len(_of(g, "ImageScale")) == 2
+    assert scene["prompt"].startswith("How the reference pictures align") and "Picture 2 (from Shot 1) aligns with the 5.17-second mark" in scene["prompt"]
+    assert scene["prompt"].endswith("\n\nshe waves")
+
+
+def test_the_route_takes_a_last_frame_only_beside_a_first():
+    a, b = upload(1600, 900), upload(1600, 901)
+    r, s = _post({**GOOD, "image": a, "last": b})
+    assert r.status_code == 200 and len(_of(s["graph"], "StudioImageBase64")) == 2 and s["params"]["video"]["ends"] is True
+    r, s = _post({**GOOD, "last": b})
+    assert r.status_code == 400 and not s
+
+
 def test_your_loras_run_in_order_and_only_turbo_adds_its_own():
     mine = [("walk.safetensors", 0.8), ("mia.safetensors", 1.0)]
     for turbo, more in ((True, [graphs.video.TURBO[0]]), (False, [])):

@@ -23,7 +23,7 @@ def offered(checkpoints: list[str] = (), loras: list[str] = ()) -> dict | None:
         return None
     own = [graphs.H3, *([graphs.REF] if _references() else [])]
     files = [*own, *(f for f in checkpoints if config.is_h3(f) and f not in own)]
-    return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "first_frame": graphs.FIRST_FRAME,
+    return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "first_frame": graphs.FIRST_FRAME, "both_frames": {s: graphs.both_frames(s) for s in graphs.LENGTHS},
             "models": [{"file": f, "verified": f in own, "turbo": "turbo" in f.lower(), **config.h3_modes(f)} for f in files],
             "loras": [f for f in loras if config.is_h3(f)], "samplers": list(graphs.SAMPLERS), "schedulers": list(graphs.SCHEDULERS),
             "references": {"unet": graphs.REF, "max": graphs.MAX_REFERENCES} if _references() else None, "max_steps": graphs.MAX_STEPS, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
@@ -50,7 +50,7 @@ def _run(body: dict, references: bool) -> graphs.Run:
 @router.post("/api/animate")
 async def animate(request: Request):
     """`script` is what H3 reads and `prompt` the same in short, for the library. With `image`, the clip starts on it and has
-    its shape; without, the shape is `width` to `height`, and `references` may be
+    its shape, and may end on `last`; without, the shape is `width` to `height`, and `references` may be
     images the script calls <Picture 1> and on. `seconds` as graphs.LENGTHS, `loras` as a
     render's, and `unet`, `steps`, `turbo`, `sampler` and `scheduler` as graphs.Run. The clip and its first frame come back sealed, as events `video` and `image`."""
     body = await images.body(request)
@@ -66,6 +66,9 @@ async def animate(request: Request):
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in graphs.LENGTHS:
         raise HTTPException(400, f"a clip is one of {list(graphs.LENGTHS)} seconds long")
     b64 = images.image(body) if body.get("image") else None
+    last = body.get("last")
+    if last and not b64:
+        raise HTTPException(400, "a clip ends on an image only when it starts from one")
     try:
         w, h = images.png_size(body) if b64 else (int(body["width"]), int(body["height"]))
     except (KeyError, TypeError, ValueError):
@@ -78,5 +81,5 @@ async def animate(request: Request):
               "width": w, "height": h, "steps": run.steps, "cfg": 1.0, "seed": seed,
               "loras": [{"name": n, "strength": s} for n, s in loras],
               "video": {"seconds": seconds, "turbo": run.turbo, "sampler": run.sampler, "scheduler": run.scheduler,
-                        "script": script, **({"references": len(references)} if references else {})}}  # kept with the clip as it is (Render.video)
-    return start(body, params, graphs.animate(script, w, h, seconds, seed, loras, b64, run, references))
+                        "script": script, **({"references": len(references)} if references else {}), **({"ends": True} if last else {})}}  # kept with the clip as it is (Render.video)
+    return start(body, params, graphs.animate(script, w, h, seconds, seed, loras, b64, run, references, last))

@@ -16,8 +16,17 @@ import {
   type Pick,
 } from "@/domain/recipe/compose";
 import { marked, marking } from "@/domain/recipe/marked";
-import { amongOthers, inUse, startOf, type Phrase, type Recipe } from "@/domain/recipe/recipe";
+import {
+  amongOthers,
+  endOf,
+  inUse,
+  laterShots,
+  startOf,
+  type Phrase,
+  type Recipe,
+} from "@/domain/recipe/recipe";
 import { subjects, type Subjects } from "@/domain/recipe/references";
+import { cutTo } from "@/domain/recipe/shots";
 
 /** What a clip holds on to of its start image, unless told otherwise. */
 export const KEEP = "its people, their faces and clothes";
@@ -113,7 +122,9 @@ function fromReferences(r: Recipe, triggers: Triggers, pick: Pick, [sound, music
     retention_analysis: s.kept.join("\n"),
     detailed_description: [
       ...style.filter(Boolean),
-      ["[Shot 1]", compose(plain, triggers, pick, s.labels), ...spoken(r, pick, s)].filter(Boolean).join(" "),
+      ["[Shot 1]", compose(plain, triggers, pick, s.labels), ...spoken(r, pick, s), ...cutTo(r.video)]
+        .filter(Boolean)
+        .join(" "),
     ].join("\n"),
     overall_soundscape: sound,
     non_diegetic_music: music,
@@ -144,7 +155,8 @@ export function script(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
   const scene = startOf(video)
     ? [`The scene shown in <Picture 1> continues${keep && `, keeping ${keep}`}.`]
     : [];
-  const seen = [...scene, compose(r, triggers, pick), ...spoken(r, pick, null)];
+  const landing = endOf(video) ? ["By the end it arrives at the scene shown in <Picture 2>."] : [];
+  const seen = [...scene, compose(r, triggers, pick), ...spoken(r, pick, null), ...landing, ...cutTo(video)];
   return [
     `integrated_multimodal_description: [Shot 1] ${seen.filter(Boolean).join(" ")}`,
     `overall_soundscape: ${heard[0]}`,
@@ -155,14 +167,18 @@ export function script(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
 /** The same in short, for the library to show and search: what happens and what is said. */
 export function gist(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
   if (inUse(r).rows)
-    return [compose(r, triggers, pick), ...lines(r.video.speech).map((p) => pick(p).trim())]
+    return [
+      compose(r, triggers, pick),
+      ...lines(r.video.speech).map((p) => pick(p).trim()),
+      ...laterShots(r.video).map((s) => `${cap(verbatim(s.text))}.`),
+    ]
       .filter(Boolean)
       .join(" ");
   const field =
     /(?:integrated_multimodal|detailed)_description:\s*(.*?)\s*(?=\n\s*(?:overall_soundscape|non_diegetic_music):|$)/s;
   const written = r.video.written ?? "";
   const own =
-    /The scene shown in <Picture 1> continues(, keeping [^.]*)?\.\s*|<\/?d>|\[Shot \d+\]\s*|<Subject \d+>( \(S\d+\))?,?\s*/g;
+    /The scene shown in <Picture 1> continues(, keeping [^.]*)?\.\s*|By the end it arrives at the scene shown in <Picture 2>\.\s*|<\/?d>|\[Shot \d+\]\s*|<Subject \d+>( \(S\d+\))?,?\s*/g;
   return (field.exec(written)?.[1] ?? written).replace(own, "").trim() || written.trim();
 }
 
