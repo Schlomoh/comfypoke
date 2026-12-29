@@ -22,9 +22,6 @@ export const subcategoryAtom = atom<Partial<Record<PresetRow, string>>>({});
 /** The text a phrase had before it was emptied in its sheet, by id: Undo of its removal brings that back. */
 export const emptiedAtom = atom<ReadonlyMap<string, string>>(new Map());
 
-/** The words of the idea sorted last that found no place in the rows. */
-export const missedAtom = atom<readonly string[]>([]);
-
 /** "Keep what I type as a preset": on until switched off, in every row. */
 export const keepTypedAtom = atom(false);
 

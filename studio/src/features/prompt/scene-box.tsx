@@ -8,18 +8,34 @@ import { useSaved } from "@/data/db/saved";
 import { useSpace } from "@/data/db/space";
 import { lockApp, useGpu } from "@/data/queries";
 import { errorText } from "@/domain/format";
-import { isPlaceholder } from "@/domain/people/cast";
+import { asSaved, isPlaceholder } from "@/domain/people/cast";
 import { inUse } from "@/domain/recipe/recipe";
 import { instructions, placeSorted, readSorted } from "@/domain/recipe/sort";
-import { missedAtom } from "@/features/prompt/state";
 import { setStage, useStage, written } from "@/state/preview";
-import { recipeAtom } from "@/state/studio";
+import { missedAtom, recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { LineArea } from "@/ui/field";
 import { notify } from "@/ui/notify";
 import { Heading, Note } from "@/ui/text";
 
 const LOOK = "write:idea";
+
+/** A person called as a saved character is, and not linked to it: one tap has them be that one, with what is written kept.
+ * Not by itself, as Will and Rose are words too. */
+function SavedNames() {
+  const [recipe, setRecipe] = useAtom(recipeAtom);
+  const saved = useSaved().filter((s) => s.kind === "person");
+  return recipe.cast.flatMap((c) => {
+    const s = c.savedId ? undefined : saved.find((x) => x.name === c.name);
+    return s
+      ? [
+          <Button key={c.id} onClick={() => setRecipe((r) => asSaved(r, c.id, s))} className="self-start">
+            Use your saved {s.name}
+          </Button>,
+        ]
+      : [];
+  });
+}
 
 export function SceneBox() {
   const [recipe, setRecipe] = useAtom(recipeAtom);
@@ -44,7 +60,7 @@ export function SceneBox() {
         ...new Map(named.map((p) => [p.name, { name: p.name, gender: p.gender ?? "person" }])).values(),
       ];
       const ask = { instructions: instructions(names, inUse(recipe).clip), text: idea.trim() };
-      const sorted = readSorted(await written(space, ask, (s) => setStage(LOOK, s)), idea);
+      const sorted = readSorted(await written(space, ask, (s) => setStage(LOOK, s)), idea, names);
       if (!sorted)
         throw new Error(
           "the answer could not be read; nothing was changed. Try again, or say it another way",
@@ -52,9 +68,9 @@ export function SceneBox() {
       const before = store.get(recipeAtom);
       if (before.idea !== idea)
         throw new Error("another recipe was opened meanwhile, so nothing was changed");
-      const after = placeSorted(before, idea, sorted);
+      const { recipe: after, missing } = placeSorted(before, idea, sorted);
       setRecipe(after);
-      setMissed(sorted.missing);
+      setMissed(missing);
       notify("Sorted into the rows below", {
         action: {
           label: "Undo",
@@ -102,6 +118,7 @@ export function SceneBox() {
         </div>
       )}
       {error && <Note tone="warn">{error}</Note>}
+      <SavedNames />
       {missed.length > 0 && <Note tone="warn">Found no place for: {missed.join(", ")}.</Note>}
     </section>
   );

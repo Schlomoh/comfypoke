@@ -3,18 +3,31 @@
 // what found no place is said, and what it is taken with (selfie, phone, from above) is told from the words by code.
 import { isPlaceholder } from "@/domain/people/cast";
 import type { Gender } from "@/domain/presets/gender";
-import { FRAME, lookOf, LOOKS, pickFrame, pickedIn, putLook } from "@/domain/recipe/camera";
+import { FRAME, holds, lookOf, LOOKS, pickFrame, pickedIn, putLook } from "@/domain/recipe/camera";
 import { MAX_PEOPLE, newPerson, phrase, type Person, type Phrase, type Recipe } from "@/domain/recipe/recipe";
 import { PERSON_ROWS } from "@/domain/recipe/rows";
+import {
+  BY_PHONE,
+  COUNTS,
+  CUES,
+  denied,
+  heard,
+  HELD,
+  isPlain,
+  quiet,
+  saysGender,
+  TAKING,
+  telling,
+  tokens,
+} from "@/domain/recipe/sort-words";
 import { says } from "@/domain/recipe/versions";
 
-type Named = { name: string; gender: Gender };
+export type Named = { name: string; gender: Gender };
 type SortedPerson = Named & { who: string[]; look: string[]; wear: string[]; doing: string[] };
 export type Sorted = {
   people: SortedPerson[];
   scene: { others: string[]; where: string[]; shot: string[]; style: string[]; extra: string[] };
   clip: { motion: string[]; speech: string[]; sound: string[] };
-  missing: string[]; // words of the idea that are in none of it
 };
 
 /** What the model is told. `names`: the people it may meet by name. */
@@ -46,55 +59,14 @@ export function instructions(names: readonly Named[], clip: boolean) {
   ].join("\n");
 }
 
-const FILLER = new Set(
-  "the and with for from that this her his their its are was were being has have had who she him they them one some very into onto over under while then there where when what der die das und mit ein eine einen einem einer von aus auf bei ist sind".split(
-    " ",
-  ),
-);
-const tokens = (t: string) => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-const telling = (t: string) => tokens(t).filter((w) => w.length > 2 && !FILLER.has(w));
-/** "laughs" and "laughing", "sells" and "selling": the same as far as this goes. */
-const alike = (a: string, b: string) =>
-  a === b || (a.length > 3 && b.length > 3 && a.slice(0, 4) === b.slice(0, 4));
-const heard = (w: string, among: readonly string[]) => among.some((x) => alike(w, x));
-
 const listOf = (v: unknown): string[] => {
   const all = Array.isArray(v) ? v : [v];
   return all.flatMap((x) => (typeof x === "string" && x.trim() ? [x.trim().replace(/[.;,\s]+$/, "")] : []));
 };
-const GENDERED: readonly [Gender, RegExp][] = [
-  [
-    "woman",
-    /\b(woman|women|girl|lady|she|her|female|mother|sister|daughter|wife|girlfriend|bride|frau|sie)\b/i,
-  ],
-  ["man", /\b(man|men|boy|guy|he|his|him|male|father|brother|son|husband|boyfriend|groom|mann|er)\b/i],
-];
-/** Words about taking the picture: they are what the camera's choices and looks are told from. */
-const TAKING =
-  /^(photo|photograph|photographed|picture|image|shot|taken|filmed|video|clip|camera|phone|iphone|smartphone|selfie|snapshot)$/;
-const HELD = /^(camera|phone|iphone|smartphone)$/;
-const CUES: readonly [string, RegExp][] = [
-  ["Selfie", /\bselfie\b/i],
-  ["Mirror", /\bin (a|the) mirror\b|\bmirror (selfie|photo|picture|shot)\b/i],
-  ["Unnoticed", /\b(candid|unnoticed)\b/i],
-  ["Own eyes", /\b(pov|first[- ]person|point of view)\b/i],
-  ["Detail", /\bextreme close[- ]?up\b/i],
-  ["Face", /(?<!extreme )\bclose[- ]?up\b/i],
-  ["Waist up", /\bwaist[- ]up\b/i],
-  ["Full body", /\bfull[- ]body\b/i],
-  ["Wide", /\bwide shot\b/i],
-  ["From below", /\b(low angle|from below)\b/i],
-  ["From above", /\b(high angle|from above)\b/i],
-  ["Overhead", /\b(overhead|bird'?s[- ]eye)\b/i],
-  ["Behind", /\bfrom behind\b/i],
-  ["Tilted", /\btilted\b/i],
-  ["Soft background", /\b(blurred|blurry|soft) background\b|\bbokeh\b/i],
-];
-const BY_PHONE =
-  /\b(filmed|shot|taken|photo|picture|captured|recorded)\b[^.,;]{0,20}\b(i?phone|smartphone)\b|\b(i?phone|smartphone)[- ](photo|picture|shot|video|clip|capture|snapshot)\b/i;
+const sameName = (a: string, b: string) => quiet(a) === quiet(b);
 
-/** The model's answer read against the idea, or null when it is not one. */
-export function readSorted(answer: string, idea: string): Sorted | null {
+/** The model's answer read against the idea, or null when it is not one. `names`: the people it was told of. */
+export function readSorted(answer: string, idea: string, names: readonly Named[] = []): Sorted | null {
   let raw: unknown;
   try {
     raw = JSON.parse(/\{[\s\S]*\}/.exec(answer)?.[0] ?? "");
@@ -104,25 +76,35 @@ export function readSorted(answer: string, idea: string): Sorted | null {
   if (typeof raw !== "object" || raw === null) return null;
   const of = raw as Record<string, unknown>;
   const said = telling(idea);
+  const all = tokens(idea);
+  /** Made of the idea's words, and not the opposite of what it says. */
   const own = (v: unknown) =>
     listOf(v).filter((t) => {
       const words = telling(t);
-      return words.length > 0 && words.filter((w) => heard(w, said)).length * 2 > words.length;
+      const most = words.filter((w) => heard(w, said)).length * 2 > words.length;
+      return (words.length ? most : ` ${quiet(idea)} `.includes(` ${quiet(t)} `)) && !denied(t, idea);
     });
-  // nobody who takes the picture, and nothing it is taken with: they would be drawn into it
-  const seen = (v: unknown) =>
-    own(v).filter((t) => !tokens(t).some((w) => TAKING.test(w) || w.startsWith("photog")));
   const phone = BY_PHONE.test(idea);
-  /** What people do: one may well hold a phone or a camera, unless it is the one this is taken with. */
+  // nobody who takes the picture, and nothing it is taken with: they would be drawn into it
   const does = (v: unknown) =>
-    own(v).filter((t) => !tokens(t).some((w) => TAKING.test(w) && (phone || !HELD.test(w))));
-  const gendered = GENDERED.filter(([, word]) => word.test(idea)).map(([g]) => g);
+    own(v).filter(
+      (t) =>
+        !BY_PHONE.test(t) &&
+        !tokens(t).some((w) => w.startsWith("photog") || w === "selfie" || (phone && HELD.has(w))),
+    );
+  const seen = (v: unknown) =>
+    does(v).filter(
+      (t) => !tokens(t).some((w) => HELD.has(w)) && telling(t).some((w) => !TAKING.has(w)) && !isCue(t, idea),
+    );
   const people = (Array.isArray(of.people) ? of.people : []).flatMap((x): SortedPerson[] => {
     if (typeof x !== "object" || x === null) return [];
     const p = x as Record<string, unknown>;
-    const name =
-      typeof p.name === "string" && heard(p.name.trim().toLowerCase(), tokens(idea)) ? p.name.trim() : "";
-    const gender = gendered.find((g) => g === p.gender) ?? "person"; // the idea has to say it
+    const told = typeof p.name === "string" ? p.name.trim() : "";
+    const name = tokens(told).length && tokens(told).every((w) => all.includes(w)) ? told : "";
+    const known = names.find((n) => sameName(n.name, name));
+    // the idea has to say it, or who is known by that name
+    const stated = (["woman", "man"] as const).find((g) => g === p.gender && saysGender(idea, g));
+    const gender = known?.gender ?? stated ?? "person";
     // "Mia laughs" of Mia is "laughs": a name goes into no prompt
     const nameless = (ts: string[]) =>
       ts.map((t) =>
@@ -134,35 +116,33 @@ export function readSorted(answer: string, idea: string): Sorted | null {
       wear: nameless(own(p.wearing)),
       doing: nameless(does(p.doing)),
     };
-    return name || Object.values(rows).some((r) => r.length) ? [{ name, gender, ...rows }] : [];
+    const bare = !Object.values(rows).some((r) => r.length);
+    if (bare && !name && !stated) return [];
+    if (bare) rows.who = [gender]; // still in the picture, whatever else was lost
+    return [{ name, gender, ...rows }];
   });
-  const quiet = (t: string) => tokens(t).join(" ");
   const speech = listOf(of.speech).filter((t) => {
     const words = quiet(/^[^:]{1,40}:(.*)$/s.exec(t)?.[1] ?? t);
     return words !== "" && quiet(idea).includes(words); // to the letter, or not at all
   });
   const scene = {
     others: does(of.others),
-    where: own(of.where),
+    where: does(of.where),
     shot: [...seen(of.light), ...seen(of.seen)],
     style: seen(of.style),
     extra: seen(of.extra),
   };
-  const clip = { motion: own(of.motion), speech, sound: own(of.sound) };
-  if (!people.length && ![...Object.values(scene), ...Object.values(clip)].some((r) => r.length)) return null;
-  const cues = new Set(
-    CUES.filter(([, cue]) => cue.test(idea)).flatMap(([, cue]) => tokens(cue.exec(idea)?.[0] ?? "")),
-  );
-  const placed = [
-    ...people.flatMap((p) => [p.name, p.gender, ...p.who, ...p.look, ...p.wear, ...p.doing]),
-    ...Object.values(scene).flat(),
-    ...Object.values(clip).flat(),
-  ].flatMap(tokens);
-  const missing = [...new Set(said)].filter(
-    (w) => !heard(w, placed) && !cues.has(w) && !TAKING.test(w) && !GENDERED.some(([, g]) => g.test(w)),
-  );
-  return { people, scene, clip, missing };
+  const clip = { motion: does(of.motion), speech, sound: own(of.sound) };
+  const some = [...Object.values(scene), ...Object.values(clip)].some((r) => r.length);
+  return people.length || some ? { people, scene, clip } : null;
 }
+
+/** Whether a phrase only says what a choice of the camera says: that is picked, not written. */
+const isCue = (t: string, idea: string) =>
+  CUES.some(([, cue]) => {
+    const words = tokens(cue.exec(idea)?.[0] ?? "");
+    return words.length > 0 && telling(t).every((w) => words.includes(w));
+  });
 
 function adding(ps: Phrase[], texts: readonly string[]) {
   const row = [...ps];
@@ -172,14 +152,19 @@ function adding(ps: Phrase[], texts: readonly string[]) {
 const untouched = (p: Person) =>
   isPlaceholder(p.name) && !p.savedId && !p.face && PERSON_ROWS.every((row) => !p[row.id].length);
 
-/** The recipe with the sorted idea in its rows. Nothing there is changed or taken out; whoever is named goes to the person
- * of that name, the rest to people nobody has written about yet, then to new ones. */
-export function placeSorted(r: Recipe, idea: string, { people, scene, clip }: Sorted): Recipe {
+/** The recipe with the sorted idea in its rows, and the words of the idea that are in none of it. Nothing there is changed
+ * or taken out; whoever is named goes to the person of that name, the rest to people nobody has written about yet, then to
+ * new ones. */
+export function placeSorted(
+  r: Recipe,
+  idea: string,
+  { people, scene, clip }: Sorted,
+): { recipe: Recipe; missing: string[] } {
   const cast = [...r.cast];
   const others = [...scene.others];
   const taken = new Set<string>();
   for (const p of people) {
-    const named = p.name && cast.find((c) => c.name.trim().toLowerCase() === p.name.toLowerCase());
+    const named = p.name && cast.find((c) => sameName(c.name, p.name));
     const free = named || cast.find((c) => untouched(c) && !taken.has(c.id));
     if (!free && cast.length >= MAX_PEOPLE) {
       others.push([p.name || `a ${p.gender}`, ...p.who, ...p.look, ...p.wear, ...p.doing].join(", "));
@@ -199,14 +184,33 @@ export function placeSorted(r: Recipe, idea: string, { people, scene, clip }: So
     else cast.push(next);
   }
   let shot = adding(r.scene.shot, scene.shot);
-  for (const [label, cue] of CUES)
-    for (const g of FRAME)
-      for (const c of g.choices)
-        if (c.label === label && cue.test(idea) && !pickedIn(shot, g)) shot = pickFrame(shot, g, c);
+  const used: string[] = []; // the words that picked something
+  for (const [label, cue] of CUES) {
+    const words = tokens(cue.exec(idea)?.[0] ?? "");
+    const g = FRAME.find((x) => x.choices.some((c) => c.label === label));
+    const c = g?.choices.find((x) => x.label === label);
+    if (!words.length || !g || !c) continue;
+    if (!holds(shot, g)) shot = pickFrame(shot, g, c); // what is there stays, a switched-off one too
+    if (pickedIn(shot, g) === c) used.push(...words);
+  }
   let rows = { shot, style: adding(r.scene.style, scene.style) };
-  const flash = /\bflash\b/i.test(idea);
-  if (BY_PHONE.test(idea) && !lookOf(rows)) rows = putLook(rows, LOOKS[flash ? 1 : 0], true);
-  return {
+  if (BY_PHONE.test(idea)) {
+    const flash = tokens(idea).some((w) => w === "flash" || w === "blitz");
+    if (!lookOf(rows)) rows = putLook(rows, LOOKS[flash ? 1 : 0], true);
+    used.push(...HELD, ...(flash ? ["flash", "blitz"] : []));
+  }
+  const placed = [
+    ...people.flatMap((p) => [p.name, ...p.who, ...p.look, ...p.wear, ...p.doing]),
+    ...Object.values(scene).flat(),
+    ...Object.values(clip).flat(),
+  ].flatMap(tokens);
+  const needless = (w: string) =>
+    used.includes(w) ||
+    TAKING.has(w) ||
+    people.some((p) => isPlain(w, p.gender)) ||
+    (COUNTS[w] ?? Infinity) <= people.length;
+  const missing = [...new Set(telling(idea))].filter((w) => !heard(w, placed) && !needless(w));
+  const recipe = {
     ...r,
     idea: "",
     cast,
@@ -224,4 +228,5 @@ export function placeSorted(r: Recipe, idea: string, { people, scene, clip }: So
       sound: adding(r.video.sound, clip.sound),
     },
   };
+  return { recipe, missing };
 }

@@ -21,7 +21,7 @@ import {
 } from "@/domain/recipe/restore";
 import { upscaleOf } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
-import {
+import { missedAtom,
   cursorAtom,
   focusAtom,
   jobsAtom,
@@ -72,6 +72,7 @@ export function useImageActions() {
       notify("Nothing to reuse: this image has no prompt behind it.");
       return;
     }
+    store.set(missedAtom, []); // of another recipe
     if (r.video) {
       setRecipe((now) => clipReused(now, r));
       store.set(viewerAtom, null);
