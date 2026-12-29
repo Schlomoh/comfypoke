@@ -104,6 +104,7 @@ export type Recipe = {
 export type VideoSettings = {
   start: string | null;
   loras: StackLora[];
+  keep: string | null; // what of that image stays as it is, in words; null is the model's own line (VideoModel.keep)
   seconds: number;
   quality: string;
   aspect: string; // of a clip from words; one from an image has the image's
@@ -156,6 +157,7 @@ export const EMPTY: Recipe = {
   mode: "image",
   video: {
     start: null,
+    keep: null,
     motion: [],
     sound: [],
     loras: [],

@@ -1,5 +1,7 @@
 // A clip before it is made: the size it gets, how long it takes, how many go out at once.
-import { ASPECTS } from "@/domain/recipe/recipe";
+import { runCount } from "@/domain/recipe/batch";
+import { compose } from "@/domain/recipe/compose";
+import { ASPECTS, type Recipe } from "@/domain/recipe/recipe";
 
 type Size = { width: number; height: number };
 
@@ -22,3 +24,14 @@ export function clipShape(aspect: string) {
  * Fast, 133 at 1024×1024 (so time grows with size to the power 1.3), and Best 2.6 times Fast. */
 export const firstGuess = (seconds: number, quality: string, { width, height }: Size) =>
   63 * ((seconds / 5) * ((width * height) / 768 ** 2)) ** 1.3 * (quality === "best" ? 2.6 : 1);
+
+/** Why these clips cannot be sent, in a few words, or null when they can. `start`: how its start image is doing. */
+export function clipBlocked(r: Recipe, start: "none" | "image" | "loading" | "gone") {
+  const runs = runCount(r);
+  if (start === "loading") return "loading…";
+  if (start === "gone") return "its start image was deleted: pick another";
+  if (start === "image" && !r.video.motion.some((p) => p.on && p.t.trim())) return "say what moves";
+  if (!compose(r, { lead: [], of: {} })) return "add a phrase to generate";
+  if (runs > MAX_CLIPS) return `${runs} clips: at most ${MAX_CLIPS} at once, take out versions or seeds`;
+  return null;
+}

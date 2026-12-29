@@ -3,7 +3,7 @@ import { Dexie } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { guard, keysOf, newRaw, rawOf, wipe } from "@/data/crypto";
-import { db, type Workspace } from "@/data/db/schema";
+import { db, renderTables, type Workspace } from "@/data/db/schema";
 import { closeSpace, type Space } from "@/data/db/space";
 
 export async function createWorkspace(name: string, password: string): Promise<Space> {
@@ -42,27 +42,10 @@ export const renameWorkspace = (id: string, name: string) => db.workspaces.updat
 export async function deleteWorkspace(id: string) {
   await db.transaction(
     "rw",
-    [
-      db.workspaces,
-      db.shots,
-      db.thumbs,
-      db.images,
-      db.videos,
-      db.chars,
-      db.drafts,
-      db.pending,
-      db.faces,
-      db.edits,
-      db.albums,
-    ],
+    [db.workspaces, ...renderTables, db.chars, db.drafts, db.pending, db.faces, db.edits, db.albums],
     async () => {
       const shots = await db.shots.where("ws").equals(id).primaryKeys();
-      await Promise.all([
-        db.thumbs.bulkDelete(shots),
-        db.images.bulkDelete(shots),
-        db.videos.bulkDelete(shots),
-        db.shots.bulkDelete(shots),
-      ]);
+      await Promise.all(renderTables.map((t) => t.bulkDelete(shots)));
       await Promise.all([
         db.chars.where("ws").equals(id).delete(),
         db.pending.where("ws").equals(id).delete(),
@@ -91,14 +74,11 @@ export async function purge(inputs: boolean) {
       // storage blocked: nothing of ours is in it then
     }
   } else {
-    const tables = [db.shots, db.thumbs, db.images, db.videos, db.pending, db.renders, db.edits];
+    const tables = [...renderTables, db.pending, db.renders, db.edits];
     await db.transaction("rw", tables, () =>
       Promise.all([
-        db.shots.clear(),
+        ...renderTables.map((t) => t.clear()),
         db.edits.filter((e) => e.id !== e.ws).delete(), // masks and bodies are made from the images; the choices stay
-        db.thumbs.clear(),
-        db.images.clear(),
-        db.videos.clear(),
         db.pending.clear(),
         db.renders.clear(),
       ]),

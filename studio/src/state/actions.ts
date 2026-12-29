@@ -11,6 +11,7 @@ import { placeIn } from "@/domain/library/lineage";
 import { isPicture, withUpscales, type Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
 import { EMPTY, fromSize, legacyUnet, phrase, type Recipe } from "@/domain/recipe/recipe";
+import { animated, clipReused, imageReused, unanimated } from "@/domain/recipe/restore";
 import { upscaleOf } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
 import {
@@ -65,7 +66,7 @@ export function useImageActions() {
       return;
     }
     if (r.video) {
-      reuseClip(r);
+      setRecipe((now) => clipReused(now, r));
       store.set(viewerAtom, null);
       return setTab("prompt");
     }
@@ -78,22 +79,9 @@ export function useImageActions() {
     // the family is pinned only when it differs from what the model list suggests; with no list yet, it stays as rendered
     const family = r.family && (catalog.models.length === 0 || r.family !== suggested) ? r.family : null;
     // the album being worked in and what the next clip is set to stay: the image's own album is where it went then
-    const { album, video } = store.get(recipeAtom);
-    setRecipe({ ...base, mode: "image", video, unet, family, seed: r.seed, count: 1, album });
+    setRecipe((now) => imageReused(now, { ...base, unet, family, seed: r.seed, count: 1 }));
     store.set(viewerAtom, null);
     setTab("prompt");
-  };
-
-  /** The settings a clip was made with, back in the editor. Only the rows it read come back: from an image, the people
-   * and the scene written now stay; the image settings always do. */
-  const reuseClip = (r: Render) => {
-    const { video, cast, scene, together } = parseRecipe(r.recipe);
-    setRecipe((now) => ({
-      ...now,
-      mode: "video",
-      video: { ...video, seed: r.seed, count: 1 },
-      ...(video.start ? {} : { cast, scene, together }),
-    }));
   };
 
   /** Makes a render the image the next clip starts from, in Video mode, at the rows that say what moves. */
@@ -101,7 +89,9 @@ export function useImageActions() {
     if (!catalog.video) return;
     if (!isPicture(r)) return notify("A clip starts from an image, not from another clip.");
     const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
-    setRecipe((x) => ({ ...x, mode: "video", video: { ...x.video, start: r.id } }));
+    if (before.mode === "video" && before.video.start === r.id && tab === "prompt" && !store.get(viewerAtom))
+      return;
+    setRecipe((x) => animated(x, r.id));
     store.set(focusAtom, r.id);
     store.set(viewerAtom, null);
     setTab("prompt");
@@ -109,8 +99,7 @@ export function useImageActions() {
       action: {
         label: "Undo",
         run: () => {
-          const { mode, video } = before;
-          setRecipe((x) => ({ ...x, mode, video: { ...x.video, start: video.start } })); // what was written since stays
+          setRecipe((x) => unanimated(x, before));
           setTab(tab);
         },
       },

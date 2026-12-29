@@ -1,21 +1,22 @@
 // Video mode's first question: the image the clip starts from, or words alone. Set from here, or by Animate on any image.
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useRef, useState } from "react";
 
 import { addPhoto, useThumb } from "@/data/db/renders";
 import { useSaved } from "@/data/db/saved";
 import { useSpace } from "@/data/db/space";
+import { useCatalog } from "@/data/queries";
 import { describe, errorText } from "@/domain/format";
 import { isPicture, type Render } from "@/domain/library/render";
 import { Thumb } from "@/features/library/thumb";
 import { useClipStack } from "@/state/stacks";
 import { recipeAtom, rendersAtom, stageAtom, startAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
-import { Input } from "@/ui/field";
+import { Input, LineArea } from "@/ui/field";
 import { Sheet } from "@/ui/modal";
 import { notify } from "@/ui/notify";
 import { Section } from "@/ui/section";
-import { Note } from "@/ui/text";
+import { Heading, Note } from "@/ui/text";
 
 const PAGE = 60; // each tile is decrypted as it shows
 
@@ -41,6 +42,33 @@ function LibraryPicker({
         <Button onClick={() => setShown(shown + PAGE)}>Show more of {images.length}</Button>
       )}
     </Sheet>
+  );
+}
+
+/** What the clip holds on to of its image. The words go into the prompt as they stand: less kept is more free to move. */
+function Keeps() {
+  const [recipe, setRecipe] = useAtom(recipeAtom);
+  const usual = useCatalog().catalog.video?.keep ?? "";
+  const { keep } = recipe.video;
+  const put = (to: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, keep: to } }));
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex min-h-6 items-center justify-between">
+        <Heading>Keeps</Heading>
+        {keep !== null && keep !== usual && (
+          <Button variant="text" size="inline" onClick={() => put(null)}>
+            reset
+          </Button>
+        )}
+      </div>
+      <LineArea
+        value={keep ?? usual}
+        onText={put}
+        aria-label="What the clip keeps of the image"
+        placeholder="nothing said: the model decides"
+      />
+      <Note>What stays as in the image. Add “the framing” or “the light” to hold it stiller.</Note>
+    </div>
   );
 }
 
@@ -72,6 +100,7 @@ function Chosen({
           ×
         </Button>
       </div>
+      <Keeps />
       {names.length > 0 && <Note>Shows {names.join(" and ")}, whose LoRAs for clips come along.</Note>}
     </>
   );

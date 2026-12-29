@@ -115,7 +115,7 @@ export function useShortcuts(submit: () => void) {
       const id = store.get(cursorAtom);
       const cur =
         store.get(shownAtom).find((r) => r.id === id) ?? viewing.render ?? store.get(stageAtom).render;
-      if (!cur || (e.repeat && ["b", "s", "u", "p", "Delete", "Backspace"].includes(k))) return; // a held key acts once
+      if (!cur || (e.repeat && ["a", "b", "s", "u", "p", "Delete", "Backspace"].includes(k))) return; // a held key acts once
       const open = !!viewing.render;
       if ((k === "f" || k === "Enter") && !open) {
         e.preventDefault();

@@ -180,6 +180,8 @@ db.version(9).stores({ edits: "id, ws" });
 db.version(10).stores({ albums: "id, ws" });
 // Clips (domain/library/render.ts Render.video).
 db.version(11).stores({ videos: "id" });
+/** Where one render lives, each under its id: whatever deletes renders empties all of these. */
+export const renderTables = [db.shots, db.thumbs, db.images, db.videos];
 // Another tab purged everything (deleted the database): this one must not quietly recreate it
 // with its own draft or jobs. Reloading drops all of its state.
 db.on("versionchange", () => {

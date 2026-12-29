@@ -63,13 +63,16 @@ function More({ render }: { render: Render }) {
   const space = useSpace();
   const { reuse, edit, upscaleMany, remove } = useImageActions();
   const { video } = useCatalog().catalog;
-  const { megapixels } = useAtomValue(recipeAtom).upscale;
+  const { megapixels, prompt } = useAtomValue(recipeAtom).upscale;
+  const touch = prompt.trim() ? `, touched up: “${prompt.trim()}”` : "";
+  const upscale = () =>
+    confirm(`Upscale this picture to ${megapixels} MP${touch}?`) && void upscaleMany([render]);
   const { moveTo } = useAlbumActions();
   return (
     <Popover trigger="⋯" aria-label="More: move, reuse, save, delete" className="w-12 shrink-0">
       {video && isPicture(render) && (
-        <MenuItem onClick={() => void upscaleMany([render])} className="sm:hidden">
-          Upscale to {megapixels} MP
+        <MenuItem onClick={upscale} className="sm:hidden">
+          Upscale to {megapixels} MP…
         </MenuItem>
       )}
       <MenuItem onClick={() => moveTo([render])}>Move to folder…</MenuItem>

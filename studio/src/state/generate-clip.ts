@@ -8,8 +8,7 @@ import { lockApp, useCatalog, useGpu } from "@/data/queries";
 import { errorText, median } from "@/domain/format";
 import { runnable, unmarked } from "@/domain/looks/loras";
 import { plan, runCount, summary } from "@/domain/recipe/batch";
-import { canvas, clipShape, firstGuess, MAX_CLIPS } from "@/domain/recipe/clip";
-import { compose } from "@/domain/recipe/compose";
+import { canvas, clipBlocked, clipShape, firstGuess } from "@/domain/recipe/clip";
 import type { Generate } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
 import { useTriggers } from "@/state/recipe";
@@ -58,16 +57,11 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
 
   const runs = runCount(recipe);
   const seconds = each * runs;
-  const moves = recipe.video.motion.some((p) => p.on && p.t.trim());
   const blocked = (() => {
     if (catalogError) return "model list unavailable";
-    if (!catalog.models.length || start.state === "loading") return "loading…";
+    if (!catalog.models.length) return "loading…";
     if (!catalog.video) return "this deploy has no video model";
-    if (start.state === "gone") return "its start image was deleted: pick another";
-    if (start.state === "image" && !moves) return "say what moves";
-    if (!compose(recipe, triggers)) return "add a phrase to generate";
-    if (runs > MAX_CLIPS) return `${runs} clips: at most ${MAX_CLIPS} at once, take out versions or seeds`;
-    return null;
+    return clipBlocked(recipe, start.state);
   })();
 
   const submit = async () => {
@@ -95,7 +89,7 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
             loras: active,
             seed: run.seed,
             stop_after: r.stopAfter,
-            ...(from ? {} : size),
+            ...(from ? { keep: r.video.keep ?? undefined } : size),
           },
           // in its start image's stack, and so its folder
           { recipe: run.recipe, characterName, batch, from, album: from ? from.album : r.album },

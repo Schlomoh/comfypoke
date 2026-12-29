@@ -26,6 +26,7 @@ import { useJobs } from "@/state/jobs";
 import {
   batchAtom,
   compareAtom,
+  pickAtom,
   recipeAtom,
   rendersAtom,
   stageAtom,
@@ -71,7 +72,9 @@ function Canvas({ job, render, loading }: { job?: Job; render?: Render; loading:
   const tab = useAtomValue(tabAtom);
   const editing = tab === "edit" && !!render && isPicture(render);
   const strip = stripTab(tab);
-  const covered = useAtomValue(viewerAtom) !== null; // the viewer plays the clip then
+  const viewing = useAtomValue(viewerAtom) !== null;
+  const picking = useAtomValue(pickAtom) !== null;
+  const wide = useWide();
   // held "before": the image it was made from, with this one's mask over it
   const peekOn = useAtomValue(peekAtom);
   const peek = editing && peekOn === render.id;
@@ -83,8 +86,8 @@ function Canvas({ job, render, loading }: { job?: Job; render?: Render; loading:
     return (
       <RenderView
         render={render}
-        held={covered}
-        bar={strip ? "max-lg:hidden" : ""}
+        held={viewing || picking} // those play clips of their own
+        silent={strip && !wide}
         src={url}
         view={view}
         setView={setView}

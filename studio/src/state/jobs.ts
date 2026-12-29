@@ -19,7 +19,7 @@ import {
   type Transport,
 } from "@/data/images";
 import { errorText } from "@/domain/format";
-import { isUpscale, type Job } from "@/domain/library/job";
+import { incomplete, isUpscale, type Job, type Sealed } from "@/domain/library/job";
 import { recordOf } from "@/domain/library/record";
 import type { Edit, JobMeta, Params, Render, Upscale } from "@/domain/library/render";
 import { retouchOf } from "@/domain/looks/setup";
@@ -30,8 +30,6 @@ import { notify } from "@/ui/notify";
 type Store = ReturnType<typeof useStore>;
 /** A person of the face pass and their face photo, when they have one. */
 export type FaceOf = { person: FacePerson; photo?: Blob };
-/** What came back, as the worker sealed it: the image, or a clip and its first frame. */
-type Sealed = { image: string; video?: string };
 /** Stages that count steps of their own: a step keeps them on screen instead of reading as the render's sampling. */
 const STEPPED = new Set(["swapping", "refining"]);
 
@@ -135,8 +133,8 @@ function createRunner(store: Store, space: Space) {
     on("video", (b64: string) => (got.video = b64));
     on("done", ({ seconds }: { seconds: number }) => {
       es.close(); // before the await: the server ends the stream and EventSource would reconnect
-      if (!got.image || !params) return finish(id, "The render finished but no image came back.");
-      if (params.video && !got.video) return finish(id, "The render finished but no clip came back.");
+      const why = incomplete(params, got);
+      if (why || !params) return finish(id, why ?? undefined);
       void keep(id, params, got, seconds);
     });
     on("failed", ({ message }: { message: string }) =>

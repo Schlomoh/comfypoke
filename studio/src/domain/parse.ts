@@ -121,6 +121,7 @@ function cleanVideo(raw: unknown): VideoSettings {
   const v = record(raw);
   return {
     start: isText(v.start) && v.start ? v.start : null,
+    keep: isText(v.keep) ? v.keep : null,
     motion: cleanPhrases(v.motion),
     sound: cleanPhrases(v.sound),
     loras: isStack(v.loras) ? v.loras : [],

@@ -7,9 +7,10 @@ import { parseRecipe } from "@/domain/parse";
 import { CLIP, phrasesOf, rowLens } from "@/domain/people/cast";
 import { shownIn } from "@/domain/people/people-in";
 import { plan, runCount, runsSaid, summary } from "@/domain/recipe/batch";
-import { canvas, clipShape, firstGuess } from "@/domain/recipe/clip";
+import { canvas, clipBlocked, clipShape, firstGuess } from "@/domain/recipe/clip";
 import { compose, soundOf } from "@/domain/recipe/compose";
 import { EMPTY, phrase, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
+import { animated, clipReused, imageReused, unanimated } from "@/domain/recipe/restore";
 
 const NONE = { lead: [], of: {} };
 const base: Recipe = {
@@ -88,7 +89,15 @@ describe("stored recipes", () => {
     expect(r.video).toEqual(EMPTY.video);
   });
   it("keep a clip's settings, and drop what is not one", () => {
-    const r = video({ start: "img", seconds: 8, quality: "best", aspect: "9:16", seed: 3, count: 4 });
+    const r = video({
+      start: "img",
+      keep: "the pose",
+      seconds: 8,
+      quality: "best",
+      aspect: "9:16",
+      seed: 3,
+      count: 4,
+    });
     expect(parseRecipe(JSON.parse(JSON.stringify(r)))).toEqual(r);
     const odd = parseRecipe({
       mode: "film",
@@ -156,4 +165,60 @@ describe("the library's kinds", () => {
   });
   it("go once there are no clips left", () =>
     expect(inEffect({ ...NO_FILTER, kind: "clip" }, [image], []).kind).toBe(""));
+});
+
+describe("what stops a clip from being sent", () => {
+  it("is a start image that is gone or not there yet, nothing to say, or more than four", () => {
+    const r = video({ start: "img" });
+    expect(clipBlocked(r, "image")).toBeNull();
+    expect(clipBlocked(r, "gone")).toContain("deleted");
+    expect(clipBlocked(r, "loading")).toBe("loading…");
+    expect(clipBlocked(video({ start: "img", motion: [] }), "image")).toBe("say what moves");
+    expect(clipBlocked({ ...video({ motion: [] }), cast: EMPTY.cast, scene: EMPTY.scene }, "none")).toContain(
+      "phrase",
+    );
+    expect(clipBlocked(video({ start: "img", count: 2 }), "image")).toBeNull(); // 2 motions, 2 seeds
+    expect(clipBlocked(video({ start: "img", count: 3 }), "image")).toContain("6 clips");
+  });
+});
+
+const made = (r: Recipe) =>
+  shot("c", { seed: 77, recipe: r, video: { seconds: 5, quality: "fast", sound: "" } });
+
+describe("Reuse", () => {
+  const now: Recipe = { ...base, unet: "mine.safetensors", mode: "image", album: "here" };
+  it("of a clip from an image brings back the clip and nothing it did not read", () => {
+    const r = clipReused(now, made(video({ start: "img", count: 3 })));
+    expect(r).toMatchObject({
+      mode: "video",
+      unet: "mine.safetensors",
+      video: { start: "img", seed: 77, count: 1 },
+    });
+    expect(r.cast).toBe(now.cast);
+  });
+  it("of one from words brings the people and the scene too", () => {
+    const other = { ...video(), scene: { ...EMPTY.scene, where: [phrase("a beach")] } };
+    expect(clipReused(now, made(other)).scene.where[0].t).toBe("a beach");
+  });
+  it("of an image leaves what the next clip is set to", () => {
+    const r = imageReused(video({ start: "img", seconds: 10 }), base);
+    expect(r).toMatchObject({ mode: "image", seed: 5, video: { start: "img", seconds: 10 } });
+  });
+});
+
+describe("Animate undone", () => {
+  it("brings the characters' LoRAs back as they were, and keeps what was added since", () => {
+    const mine = { name: "grain", strength: 1, on: true };
+    const hers = { name: "mia", strength: 0.4, on: false, from: "mia" };
+    const before: Recipe = { ...video({ start: "old", loras: [mine, hers] }), mode: "image" };
+    const now = animated(before, "new");
+    expect(now).toMatchObject({ mode: "video", video: { start: "new" } });
+    const later = { name: "later", strength: 1, on: true };
+    // another image: hers went, someone else's came, one was added and one changed
+    const his = { name: "leo", strength: 1, on: true, from: "leo" };
+    const touched = { ...now, video: { ...now.video, loras: [his, { ...mine, strength: 2 }, later] } };
+    const undone = unanimated(touched, before);
+    expect(undone).toMatchObject({ mode: "image", video: { start: "old" } });
+    expect(undone.video.loras).toEqual([{ ...mine, strength: 2 }, hers, later]);
+  });
 });

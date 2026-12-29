@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { describe as said, extension, fileName } from "@/domain/format";
+import { incomplete } from "@/domain/library/job";
 import { kindOf } from "@/domain/library/lineage";
 import { recordOf } from "@/domain/library/record";
 import { isPicture, withUpscales, type Params, type Render } from "@/domain/library/render";
@@ -29,6 +30,15 @@ const clip = recordOf(
   { id: "clip", params: sent, seconds: 63, size: { width: 768, height: 768 } },
   { from: image },
 );
+
+describe("a finished job", () => {
+  it("is kept only with all of it: a clip needs its video and its first frame", () => {
+    expect(incomplete(params, { image: "png" })).toBeNull();
+    expect(incomplete(sent, { image: "png", video: "mp4" })).toBeNull();
+    expect(incomplete(sent, { image: "png" })).toContain("no clip");
+    expect(incomplete(sent, { image: "", video: "mp4" })).toContain("no image");
+  });
+});
 
 describe("a clip", () => {
   it("is a work of its own, with what it was asked for and a link to its image", () => {

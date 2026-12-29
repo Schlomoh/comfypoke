@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 
 import { sealBlob, sealJson, unsealBlob, unsealJson } from "@/data/crypto";
-import { db } from "@/data/db/schema";
+import { db, renderTables } from "@/data/db/schema";
 import { currentGeneration, images, thumbs, useSpace, useUnsealed, type Space } from "@/data/db/space";
 import { uploadedRender, type Render } from "@/domain/library/render";
 
@@ -18,7 +18,7 @@ export async function putShot(space: Space, r: Render, { image, thumb, video }: 
     sealBlob(space.key, image),
     video && sealBlob(space.key, video),
   ]);
-  await db.transaction("rw", [db.workspaces, db.shots, db.thumbs, db.images, db.videos], async () => {
+  await db.transaction("rw", [db.workspaces, ...renderTables], async () => {
     if (!(await db.workspaces.get(space.id))) return; // deleted while this render was finishing
     await db.shots.put({ id: r.id, ws: space.id, createdAt: r.createdAt, sealed });
     await db.thumbs.put({ id: r.id, sealed: t });
@@ -80,7 +80,7 @@ export const toggleBest = (space: Space, r: Render) =>
   updateRender(space, r.id, (s) => ({ ...s, best: !s.best }));
 
 export async function removeRender(id: string) {
-  const tables = [db.shots, db.thumbs, db.images, db.videos, db.edits];
+  const tables = [...renderTables, db.edits];
   await db.transaction("rw", tables, () => Promise.all(tables.map((t) => t.delete(id))));
 }
 

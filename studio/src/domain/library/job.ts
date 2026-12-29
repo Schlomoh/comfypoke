@@ -15,6 +15,14 @@ export type Job = {
   source?: string; // the image an edit or upscale is made from
 };
 
+/** What came back, as the worker sealed it: the image, or a clip and its first frame. */
+export type Sealed = { image: string; video?: string };
+/** Why a finished job cannot be kept, or null: a clip needs its video as well as its first frame. */
+export function incomplete(params: Params | undefined, got: Sealed) {
+  if (!got.image || !params) return "The render finished but no image came back.";
+  return params.video && !got.video ? "The render finished but no clip came back." : null;
+}
+
 export const running = (j: Job) => !j.error;
 export const isUpscale = (j: Job) => j.params?.family === "seedvr2";
 

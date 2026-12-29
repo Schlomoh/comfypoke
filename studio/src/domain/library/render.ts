@@ -22,7 +22,8 @@ export type Params = {
   video?: Clip; // a clip: its MP4 is stored beside its first frame, which is the render's image
 };
 /** What a clip was asked for besides its prompt. */
-export type Clip = { seconds: number; quality: string; sound: string };
+/** `keep`: what of its start image was to stay as it is; none for a clip from words. */
+export type Clip = { seconds: number; quality: string; sound: string; keep?: string };
 
 export type Upscale = { megapixels: number; prompt: string; denoise: number }; // prompt "" means no retouch
 /** How a dressing holds the body still: its fitted mesh tight, loose, or not at all. */
