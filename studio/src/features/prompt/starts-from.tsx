@@ -45,7 +45,8 @@ function LibraryPicker({
   );
 }
 
-/** What the clip holds on to of its image. The words go into the prompt as they stand: less kept is more free to move. */
+/** What the clip holds on to of its image. The words go into the prompt as they stand. "The framing
+ * and the light" was tried with and without, on one image and seed: the clips came out all but the same. */
 function Keeps() {
   const [recipe, setRecipe] = useAtom(recipeAtom);
   const usual = useCatalog().catalog.video?.keep ?? "";
@@ -67,7 +68,7 @@ function Keeps() {
         aria-label="What the clip keeps of the image"
         placeholder="nothing said: the model decides"
       />
-      <Note>What stays as in the image. Add “the framing” or “the light” to hold it stiller.</Note>
+      <Note>What stays as it is in the image, in your words. They go into the prompt.</Note>
     </div>
   );
 }
