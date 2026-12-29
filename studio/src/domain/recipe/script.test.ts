@@ -8,7 +8,7 @@ import { H3 } from "@/domain/recipe/h3.fixture";
 import { marking, markedParts } from "@/domain/recipe/marked";
 import { EMPTY, phrase, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
 import { animated, clipReused, unanimated } from "@/domain/recipe/restore";
-import { gist, script, untold } from "@/domain/recipe/script";
+import { gist, script, spokenNames, untold } from "@/domain/recipe/script";
 
 const NONE = { lead: [], of: {} };
 const clip = (v: Partial<VideoSettings>): Recipe => ({
@@ -78,21 +78,28 @@ describe("speech", () => {
     expect(said(['"Wait: stop!"'])).toBe(own("Wait: stop!"));
     expect(said(["the woman:Hi there"])).toBe("The woman (S1) says: <d>[English] Hi there</d>");
   });
-  it("knows the people of the cast by name", () => {
-    const r = clip({ start: "img", keep: "", speech: [phrase("Mia, softly: Hi.")] });
-    const mia = { ...r, cast: [{ ...EMPTY.cast[0], name: "Mia" }] };
-    expect(script(mia, NONE)).toContain("Mia (S1), softly, says: <d>[English] Hi.</d>");
-  });
-  it("shows a line's versions as they are sent", () => {
+  it("tells of a name that would be spoken, and reads the same whoever is in the cast", () => {
     const r = clip({
       start: "img",
-      speech: [phrase('the woman: "Hi."', ['the woman: "Hey."']), phrase("the woman: Bye.")],
+      speech: [phrase("Mia, softly: Hi."), phrase("she: Yes."), phrase('"Listen: no."')],
     });
+    expect(spokenNames(r)).toEqual(["Mia, softly"]);
+    const mia = { ...r, cast: [{ ...EMPTY.cast[0], name: "Mia" }] };
+    expect(script(mia, NONE)).toBe(script(r, NONE));
+  });
+  it("shows a line's versions as they are sent, whoever says them", () => {
+    const speech = [phrase('the woman: "Hi."', ["the man: Hey."]), phrase("the woman: Bye.")];
+    const r = clip({ start: "img", speech });
     const shown = markedParts(script(r, NONE, marking))
       .map((p) => p.text)
       .join("");
-    for (const { script: sent } of plan(r, NONE))
-      for (const l of sent?.match(/The woman \(S\d\).*?<\/d>/g) ?? []) expect(shown).toContain(l);
+    expect(shown).toContain(
+      "The woman (S1) says: <d>[English] Hi.</d> / The man (S1) says: <d>[English] Hey.</d>",
+    );
+    expect(shown).toContain("The woman (S1) says: <d>[English] Bye.</d>");
+    const [first, second] = plan(r, NONE);
+    for (const l of first.script?.match(/The \w+ \(S\d\).*?<\/d>/g) ?? []) expect(shown).toContain(l);
+    expect(second.script).toContain("The man (S1) says: <d>[English] Hey.</d> The woman (S2)");
   });
   it("is enough for a clip, and in the library's words", () => {
     const r = clip({ start: "img", speech: [phrase("the man: Hello.")] });

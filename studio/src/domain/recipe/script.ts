@@ -10,34 +10,44 @@ import { inUse, type Phrase, type Recipe } from "@/domain/recipe/recipe";
 export const KEEP = "its people, their faces and clothes";
 const QUIET = "Natural ambient sound that fits the scene.";
 
+const BEFORE_COLON = /^([^:"“]{1,60}):(?!\d)\s*(.+)$/s;
+const SOMEBODY = /^(an?|the|he|she|they|both|everyone|someone)\b/i;
+
 /** A line of speech: "the woman, softly: I'm home". Who comes before the first colon and how after a comma. It has to read
- * as somebody (the woman, she, a name in the cast), or "Listen: I'm leaving" would lose its first word; what names nobody is
- * the person's, all of it. */
-function line(text: string, names: string[]) {
-  const [, said, words] = /^([^:"“]{1,60}):(?!\d)\s*(.+)$/s.exec(text.trim()) ?? [];
-  const somebody =
-    said &&
-    (/^(an?|the|he|she|they|both|everyone|someone)\b/i.test(said) ||
-      names.some((n) => said.split(",")[0].trim().toLowerCase() === n.trim().toLowerCase()));
+ * as somebody the clip shows, or "Listen: I'm leaving" would lose its first word; H3 knows nobody by name either. What names
+ * nobody is the person's, all of it. */
+function line(text: string) {
+  const [, said = "", words = ""] = BEFORE_COLON.exec(text.trim()) ?? [];
+  const somebody = SOMEBODY.test(said);
   const [who, ...how] = somebody ? said.split(",").map((x) => x.trim()) : ["the person"];
   const rest = somebody ? words : text.trim();
   return { who, how: how.filter(Boolean).join(", "), words: rest.replace(/^["“](.*)["”]$/s, "$1") };
 }
 
+/** What stands before a colon and is spoken all the same, as it names nobody the clip shows: "Mia", "Listen". */
+export const spokenNames = (r: Recipe) =>
+  lines(r.video.speech).flatMap((p) => {
+    const said = BEFORE_COLON.exec(p.t.trim())?.[1];
+    return said && !SOMEBODY.test(said) ? [said] : [];
+  });
+
 /** Each line as H3 has it: the words untouched in their tag, and one number a speaker keeps. */
-function spoken({ cast, video }: Recipe, pick: Pick) {
-  const names = cast.map((c) => c.name);
-  const ids: string[] = [];
+function spoken({ video }: Recipe, pick: Pick) {
+  let known: string[] = []; // who has spoken, in order: their numbers
   const say = (text: string) => {
-    const { who, how, words } = line(text, names);
+    const { who, how, words } = line(text);
     const key = who.toLowerCase();
-    if (!ids.includes(key)) ids.push(key);
-    return `${cap(who)} (S${ids.indexOf(key) + 1})${how && `, ${how},`} says: <d>[${video.language}] ${words}</d>`;
+    const ids = known.includes(key) ? known : [...known, key];
+    const said = `${cap(who)} (S${ids.indexOf(key) + 1})${how && `, ${how},`} says: <d>[${video.language}] ${words}</d>`;
+    return { said, ids };
   };
-  return lines(video.speech).map((p) =>
-    // the view of every version at once: each is a line of its own, put in the format before they are joined
-    pick === marking && p.versions.length ? marked([p.t, ...p.versions].map(say)) : say(pick(p)),
-  );
+  return lines(video.speech).map((p) => {
+    // the view of every version at once: each as it is sent, and the lines after it as they follow the first
+    const every = pick === marking && p.versions.length ? [p.t, ...p.versions].map(say) : null;
+    const { said, ids } = every?.[0] ?? say(pick(p));
+    known = ids;
+    return every ? marked(every.map((v) => v.said)) : said;
+  });
 }
 
 const lines = (ps: Phrase[]) => ps.filter((p) => p.on && p.t.trim());
