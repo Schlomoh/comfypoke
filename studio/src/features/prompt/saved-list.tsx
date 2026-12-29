@@ -4,7 +4,7 @@ import { useAtom } from "jotai";
 import { dropFace } from "@/data/db/faces";
 import { deleteSaved, putSaved } from "@/data/db/saved";
 import { useSpace } from "@/data/db/space";
-import { adoptSaved, kindOf, ownerOf, replaceOwner, type Key } from "@/domain/people/cast";
+import { adoptSaved, kindOf, ownerOf, putBack, replaceOwner, type Key } from "@/domain/people/cast";
 import type { Saved } from "@/domain/recipe/saved";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -37,13 +37,12 @@ export function SavedList({
   const label = kind === "person" ? o.name : "This scene";
 
   const use = (x: Saved) => {
-    const { refs } = recipe.video; // whose they are goes with the person who was here
     setRecipe((r) => replaceOwner(r, tab, adoptSaved(o, kind, x)));
     onUsed();
     notify(kind === "person" ? `${o.name} is now ${x.name}` : `Using the scene “${x.name}”`, {
       action: {
         label: "Undo",
-        run: () => setRecipe((r) => ({ ...replaceOwner(r, tab, o), video: { ...r.video, refs } })),
+        run: () => setRecipe((r) => putBack(r, tab, o, recipe)),
       },
     });
   };

@@ -60,6 +60,14 @@ export function replaceOwner(r: Recipe, key: Key, o: Owner): Recipe {
   return { ...next, video: { ...r.video, refs: rehomed(r.video.refs, r.cast, next.cast) } };
 }
 
+/** That undone: the person back in the tab, and theirs again each reference that was, as it is by now. */
+export function putBack(r: Recipe, key: Key, o: Owner, before: Recipe): Recipe {
+  const next = replaceOwner(r, key, o);
+  const theirs = new Set(before.video.refs.filter((x) => x.who === key).map((x) => x.id));
+  const refs = next.video.refs.map((x) => (x.who === null && theirs.has(x.id) ? { ...x, who: key } : x));
+  return { ...next, video: { ...next.video, refs } };
+}
+
 /** Renames a person or the scene; the name never goes into the prompt. */
 export function renameOwner(r: Recipe, key: Key, name: string, savedId?: string | null): Recipe {
   const link = savedId === undefined ? {} : { savedId };

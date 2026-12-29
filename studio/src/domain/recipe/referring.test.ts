@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import { replaceOwner } from "@/domain/people/cast";
+import { putBack, replaceOwner } from "@/domain/people/cast";
 import { checkpointOf, checkpointsFor, clipBlocked, sampling, withCheckpoint } from "@/domain/recipe/clip";
 import { H3 } from "@/domain/recipe/h3.fixture";
 import { EMPTY, inUse, withReferences, type Recipe } from "@/domain/recipe/recipe";
@@ -20,6 +20,10 @@ import {
 const words = EMPTY.video;
 const files = (referenced: boolean) => checkpointsFor({ ...words, referenced }, H3).map((m) => m.file);
 const whoIn = (r: Recipe) => r.video.refs.map((x) => x.who);
+const describedAs = (r: Recipe, id: string, is: string) => ({
+  ...r,
+  video: { ...r.video, refs: r.video.refs.map((x) => (x.id === id ? { ...x, is } : x)) },
+});
 describe("its checkpoint", () => {
   it("is another than a clip from words has, each kept apart", () => {
     const v = withReferences(withCheckpoint(words, H3, "remix_h3_turbo.safetensors"), true);
@@ -51,7 +55,7 @@ describe("its checkpoint", () => {
       referring(on, "a"),
       animated(inRefs, "a"),
       unanimated(on, inRefs),
-      unreferred(inRefs, on),
+      unreferred(inRefs, on, "a"),
     ])
       expect(sampling(r.video, H3).turbo).toBe(false);
     expect(animated(on, "a").video.turbo).toBe(true); // the checkpoint stays, and so does what was set for it
@@ -82,6 +86,19 @@ describe("putting it in and taking it back", () => {
     const bob = { ...ann, name: "Bob", savedId: "bob" };
     expect(whoIn(replaceOwner(now, "p1", bob))).toEqual(["mia", null]);
     expect(whoIn(replaceOwner(now, "p1", { ...ann, name: "Ann B." }))).toEqual(["mia", "p1"]);
+  });
+  it("takes back with Undo only what it did, and leaves what was changed since", () => {
+    const before = clip([ref("person")], { cast: [mia] });
+    const other = { ...EMPTY, cast: [{ ...mia, name: "Bob" }] };
+    const added = imageReused(referring(before, "b.png"), other);
+    expect(unreferred(added, before, "b.png").video.refs).toMatchObject([{ id: "person", who: null }]);
+    const again = referring(before, "person.png"); // was there already
+    expect(unreferred(again, before, "person.png").video.refs).toHaveLength(1);
+    const bob = { ...mia, name: "Bob", savedId: "bob" };
+    const now = describedAs(replaceOwner(before, "mia", bob), "person", "with freckles");
+    expect(putBack(now, "mia", mia, before).video.refs).toMatchObject([{ who: "mia", is: "with freckles" }]);
+    const scene = describedAs(before, "person", "new");
+    expect(putBack(scene, "scene", before.scene, before).video.refs).toEqual(scene.video.refs);
   });
   it("is somebody's as soon as it is put to such a use", () => {
     const one = referring({ ...EMPTY, cast: [mia, jen] }, "a.png");

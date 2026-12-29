@@ -33,11 +33,14 @@ export const referring = (now: Recipe, image: string): Recipe => ({
   },
 });
 
-/** That undone; what else was set since stays. */
-export const unreferred = (now: Recipe, { mode, video }: Recipe): Recipe => ({
+/** That undone: only what it added goes, the other references stay as they are by now. */
+export const unreferred = (now: Recipe, { mode, video }: Recipe, image: string): Recipe => ({
   ...now,
   mode,
-  video: { ...withReferences(now.video, video.referenced), refs: video.refs },
+  video: {
+    ...withReferences(now.video, video.referenced),
+    refs: now.video.refs.filter((x) => x.image !== image || video.refs.some((y) => y.id === x.id)),
+  },
 });
 
 /** The first person no image shows yet. */

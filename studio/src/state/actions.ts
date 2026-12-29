@@ -128,7 +128,7 @@ export function useImageActions() {
       action: {
         label: "Undo",
         run: () => {
-          setRecipe((x) => unreferred(x, before));
+          setRecipe((x) => unreferred(x, before, r.id));
           setTab(tab);
         },
       },
