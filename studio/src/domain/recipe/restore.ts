@@ -88,7 +88,7 @@ export const turned = (now: Recipe): Recipe => ({
 /** An end undone: the one before comes back, with the cuts and the prompt by hand it took out. A start picked since stays, and
  * with it that the clip is made from an image. */
 export function unended(now: Recipe, before: Recipe): Recipe {
-  const { start, shots, written } = now.video;
+  const { start, shots, written, loras } = now.video;
   const since = !!start && start !== before.video.start;
   return {
     ...now,
@@ -96,6 +96,7 @@ export function unended(now: Recipe, before: Recipe): Recipe {
     video: {
       ...withReferences(now.video, !since && before.video.referenced),
       start: start ?? before.video.start,
+      loras: !since && before.video.referenced ? castLoras(now, before) : loras,
       end: before.video.end,
       shots: shots.length ? shots : before.video.shots,
       written: written ?? before.video.written,
@@ -109,9 +110,9 @@ export const unturned = (now: Recipe, before: Recipe) =>
     ? unanimated(now, before)
     : now;
 
-/** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
- * start image, come back with the place, strength and switch they had. */
-export function unanimated(now: Recipe, before: Recipe): Recipe {
+/** The LoRAs as they are now, with the characters' of before in the place, strength and switch they had: those follow the images
+ * a clip is made from. */
+function castLoras(now: Recipe, before: Recipe) {
   const loras = now.video.loras.filter((l) => !l.from);
   let at = 0; // after the last one before it that is still there
   for (const l of before.video.loras) {
@@ -119,6 +120,12 @@ export function unanimated(now: Recipe, before: Recipe): Recipe {
     if (l.from) loras.splice(at++, 0, l);
     else if (here !== -1) at = here + 1;
   }
+  return loras;
+}
+
+/** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
+ * start image, come back with the place, strength and switch they had. */
+export function unanimated(now: Recipe, before: Recipe): Recipe {
   return {
     ...now,
     mode: before.mode,
@@ -127,7 +134,7 @@ export function unanimated(now: Recipe, before: Recipe): Recipe {
       start: before.video.start,
       end: before.video.end,
       written: now.video.written ?? before.video.written,
-      loras,
+      loras: castLoras(now, before),
     },
   };
 }

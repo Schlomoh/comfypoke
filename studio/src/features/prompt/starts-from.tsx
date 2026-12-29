@@ -153,7 +153,8 @@ export function StartsFrom() {
   const words = () =>
     setRecipe((r) => ({ ...r, video: { ...withReferences(r.video, false), start: null, end: null } }));
   const referenced = (on: boolean) => setRecipe((r) => ({ ...r, video: withReferences(r.video, on) }));
-  const from = video.start || video.end ? "image" : "words";
+  const waits = offered?.both_frames && endWaiting(video);
+  const from = video.start || waits ? "image" : "words";
   const choose = (to: (typeof FROM)[number]["value"]) => {
     if (to === "references") return referenced(true);
     referenced(false);
@@ -188,13 +189,11 @@ export function StartsFrom() {
       )}
       {!video.referenced && (start.state === "none" || start.state === "gone") && (
         <>
-          {start.state === "none" && !endWaiting(video) && (
-            <Note tone="muted">Words alone. Or pick an image:</Note>
-          )}
+          {start.state === "none" && !waits && <Note tone="muted">Words alone. Or pick an image:</Note>}
           <ImageSource title="Start from" onPick={put} />
         </>
       )}
-      {offered?.both_frames && (start.state === "image" || endWaiting(video)) && (
+      {(waits || (offered?.both_frames && start.state === "image")) && (
         <EndsOn start={start.state === "image" ? start.render : undefined} />
       )}
       <LibraryPicker

@@ -103,6 +103,14 @@ describe("the image it ends on", () => {
     expect(endOf(after.video)).toBe("b");
     expect(unended(after, before).video).toEqual(before.video);
   });
+  it("undone brings a character's LoRA back as it was set by hand", () => {
+    const set = { name: "mia_h3.safetensors", strength: 0.4, on: false, from: "mia" };
+    const own = { name: "walk_h3.safetensors", strength: 0.7, on: true };
+    const before = clip({ start: "a", referenced: true, loras: [set, own] });
+    const after = ending(before, "b");
+    const synced = { ...after, video: { ...after.video, loras: [{ ...own, strength: 0.9 }] } };
+    expect(unended(synced, before).video.loras).toEqual([set, { ...own, strength: 0.9 }]);
+  });
   it("undone leaves a start that was picked since", () => {
     const before = clip({ referenced: true, end: "old" });
     const since = animated(ending(before, "b"), "a");
