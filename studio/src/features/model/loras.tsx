@@ -1,19 +1,17 @@
 // The LoRA stack, in the order it runs: drag a row by its handle to change it. Each row says whose it is (the
 // look's, or a saved character's in the cast) and a tap on that gives it to another (lora-row.tsx). A LoRA made for
 // another model family stays listed, greyed and skipped when sent.
-import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
 import { useLoraNotes } from "@/data/db/lora-notes";
 import { useSaved } from "@/data/db/saved";
 import { useCatalog } from "@/data/queries";
 import { shortName } from "@/domain/format";
-import { resolve } from "@/domain/looks/catalog";
+import { loraFamilies } from "@/domain/looks/catalog";
 import { fits, moved } from "@/domain/looks/loras";
 import type { StackLora } from "@/domain/recipe/recipe";
 import { LoraRow, type Owner } from "@/features/model/lora-row";
-import { useGiveLora } from "@/state/recipe";
-import { recipeAtom } from "@/state/studio";
+import { useGiveLora, useStack } from "@/state/stacks";
 import { Select } from "@/ui/field";
 import { useReorder } from "@/ui/reorder";
 import { Section } from "@/ui/section";
@@ -22,27 +20,24 @@ import { Note } from "@/ui/text";
 const keyOf = (l: StackLora) => `${l.from ?? ""}:${l.name}`;
 
 export function Loras() {
-  const recipe = useAtomValue(recipeAtom);
-  const loras = recipe.loras;
-  const setRecipe = useSetAtom(recipeAtom);
+  const stack = useStack();
+  const { loras, change, people } = stack;
   const { catalog } = useCatalog();
-  const family = resolve(recipe, catalog).family?.id;
+  const family = stack.family?.id;
   const notes = useLoraNotes();
   const saved = useSaved();
-  const give = useGiveLora();
+  const give = useGiveLora(stack);
   const [open, setOpen] = useState<string | null>(null);
   const nameOf = (id: string) => saved.find((s) => s.id === id)?.name ?? "a character";
   const owners: Owner[] = [
     { id: undefined, name: "Look" },
     // saved characters in the cast: one deleted meanwhile can't take a LoRA
-    ...saved
-      .filter((s) => recipe.cast.some((p) => p.savedId === s.id))
-      .map((s) => ({ id: s.id, name: s.name })),
+    ...saved.filter((s) => people.some((p) => p.savedId === s.id)).map((s) => ({ id: s.id, name: s.name })),
   ];
   const unused = catalog.loras.filter((n) => !loras.some((l) => l.name === n && !l.from));
   const put = (i: number, patch: Partial<StackLora>) =>
-    setRecipe((r) => ({ ...r, loras: r.loras.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
-  const move = (from: number, to: number) => setRecipe((r) => ({ ...r, loras: moved(r.loras, from, to) }));
+    change((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const move = (from: number, to: number) => change((ls) => moved(ls, from, to));
   const { list, handle, row } = useReorder(move);
 
   return (
@@ -63,13 +58,13 @@ export function Loras() {
             note={notes.find((n) => n.name === l.name)}
             off={!fits(l.name, notes, family)}
             expanded={open === keyOf(l)}
-            families={catalog.families}
+            families={loraFamilies(catalog)}
             handle={handle}
             dragged={row(i)}
             onToggle={() => setOpen(open === keyOf(l) ? null : keyOf(l))}
             put={(patch) => put(i, patch)}
             move={(to) => move(i, to)}
-            remove={() => setRecipe((r) => ({ ...r, loras: r.loras.filter((_, j) => j !== i) }))}
+            remove={() => change((ls) => ls.filter((_, j) => j !== i))}
           />
         ))}
       </div>
@@ -84,7 +79,7 @@ export function Loras() {
           value=""
           onChange={(e) => {
             const name = e.target.value;
-            setRecipe((r) => ({ ...r, loras: [...r.loras, { name, strength: 1, on: true }] }));
+            change((ls) => [...ls, { name, strength: 1, on: true }]);
           }}
           className="text-muted"
         >

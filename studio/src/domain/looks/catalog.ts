@@ -3,7 +3,19 @@ import type { Recipe } from "@/domain/recipe/recipe";
 
 export type Model = { file: string; family: string; verified: boolean; steps: number; cfg: number };
 export type Family = { id: string; label: string; steps: number; cfg: number };
-export type Catalog = { models: Model[]; families: Family[]; loras: string[] };
+/** The video model of the deploy: no image model, but a LoRA family of its own. */
+export type VideoModel = {
+  id: string;
+  label: string;
+  unet: string;
+  seconds: number[];
+  qualities: { id: string; label: string; steps: number }[];
+};
+export type Catalog = { models: Model[]; families: Family[]; loras: string[]; video?: VideoModel | null };
+
+/** What a LoRA can be made for: every image family, and the video model. */
+export const loraFamilies = ({ families, video }: Catalog): { id: string; label: string }[] =>
+  video ? [...families, video] : families;
 
 /** What will actually be sent: the family the person picked or the one suggested, and its defaults. */
 export function resolve(recipe: Recipe, catalog: Catalog) {
