@@ -8,7 +8,7 @@ import { CLIP, phrasesOf, rowLens, type RowRef } from "@/domain/people/cast";
 import { summary } from "@/domain/recipe/batch";
 import {
   compareFrame,
-  comparesFrame,
+  comparingFrame,
   FRAME,
   frameAsBefore,
   framesIn,
@@ -21,7 +21,7 @@ import {
 } from "@/domain/recipe/camera";
 import {
   compareMove,
-  comparesMove,
+  comparingMove,
   MOVES,
   movesIn,
   oneMove,
@@ -68,7 +68,7 @@ function Group({ g, phrases, edit }: Props & { g: CameraGroup }) {
   const [asked, setAsked] = useState(false);
   const picked = framesIn(phrases, g);
   // two phrases of a group that are both on are taken in and out like versions too
-  const several = picked.length > 1 || comparesFrame(phrases, g);
+  const several = comparingFrame(phrases, g);
   const comparing = several || (asked && picked.length > 0);
   const stop = () => {
     setAsked(false);
@@ -144,7 +144,7 @@ function Moves({ phrases, edit }: Props) {
   const [asked, setAsked] = useState(false);
   const picked = movesIn(phrases);
   const sized = picked.find((m) => !MOVES.find((x) => x.verb === m.verb)?.still);
-  const several = picked.length > 1 || comparesMove(phrases);
+  const several = comparingMove(phrases);
   const comparing = several || (asked && picked.length > 0);
   const stop = () => {
     setAsked(false);

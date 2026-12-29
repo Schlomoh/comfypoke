@@ -42,6 +42,10 @@ export const textsOf = (ps: Phrase[], is: Is) => {
   const all = ps.filter((p) => p.on && is(p.t)).flatMap(valuesOf);
   return all.filter((t, i) => all.findIndex((x) => sameText(x, t)) === i);
 };
+/** Whether the group is compared as it goes into the prompt: more than one text is switched on, or with none on, a phrase
+ * that is off has versions, which come back with it. */
+export const comparing = (ps: Phrase[], is: Is) =>
+  ps.some((p) => p.on && is(p.t)) ? textsOf(ps, is).length > 1 : compares(ps, is);
 /** Whether a phrase of the group has versions, switched off or not. */
 export const compares = (ps: Phrase[], is: Is) => ps.some((p) => is(p.t) && valuesOf(p).length > 1);
 

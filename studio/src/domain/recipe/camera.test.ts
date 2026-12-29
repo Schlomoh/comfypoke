@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SHOT } from "@/domain/presets/scene";
 import {
   compareFrame,
-  comparesFrame,
+  comparingFrame,
   frameAsBefore,
   framesIn,
   oneFrame,
@@ -17,7 +17,7 @@ import {
 } from "@/domain/recipe/camera";
 import {
   compareMove,
-  comparesMove,
+  comparingMove,
   movesIn,
   oneMove,
   MOVES,
@@ -73,10 +73,10 @@ describe("comparing in a group", () => {
   it("adds a choice as a version of its phrase, and takes it out again", () => {
     expect(row[1]).toMatchObject({ t: close.text, versions: [waist.text] });
     expect(framesIn(row, distance)).toEqual([face, waist]);
-    expect(comparesFrame(row, distance)).toBe(true);
+    expect(comparingFrame(row, distance)).toBe(true);
     const back = compareFrame(row, distance, waist);
     expect(back[1]).toMatchObject({ t: close.text, versions: [] });
-    expect(comparesFrame(back, distance)).toBe(false);
+    expect(comparingFrame(back, distance)).toBe(false);
   });
   it("puts the next one first when the first is taken out, and the last takes the phrase along", () => {
     const one = compareFrame(row, distance, close);
@@ -123,6 +123,12 @@ describe("comparing in a group", () => {
     expect(frameAsBefore([two[1]], two, distance)).toEqual([two[1], two[0], two[2]]);
     const other = [phrase("extreme close-up"), two[1], phrase(waist.text)]; // others of the group, picked anew
     expect(frameAsBefore(other, two, distance)).toEqual(back);
+  });
+  it("goes by what is switched on, and by a phrase that is off only when nothing is", () => {
+    const off = { ...phrase(waist.text, [full.text]), on: false };
+    expect(comparingFrame([off], distance)).toBe(true);
+    expect(comparingFrame([off, phrase(close.text)], distance)).toBe(false);
+    expect(comparingFrame([phrase(close.text), phrase(full.text)], distance)).toBe(true);
   });
   it("is left alone by a look also in a second phrase, or switched off", () => {
     const [phone] = LOOKS;
@@ -219,7 +225,7 @@ describe("how it moves", () => {
       "the camera pans left at fast speed",
       "the camera holds still",
     ]);
-    expect(comparesMove(row)).toBe(true);
+    expect(comparingMove(row)).toBe(true);
     expect(oneMove(row)[0].versions).toEqual([]);
     const same = [phrase("the camera pushes in at slow speed", ["the camera pushes in at fast speed"])];
     expect(setMove(same, { speed: "normal" })[0]).toMatchObject({ t: "the camera pushes in", versions: [] });
