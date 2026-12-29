@@ -45,7 +45,14 @@ export function LibraryPicker({ open, title, onClose, onPick }: PickerProps) {
   );
 }
 
-export function ImageSource({ title, onPick }: { title: string; onPick: (id: string) => void }) {
+type SourceProps = {
+  title: string;
+  onPick: (id: string) => void;
+  /** Takes a photo from the device as it is; without it, the photo joins the library and is picked from there. */
+  onPhoto?: (photo: File) => void;
+};
+
+export function ImageSource({ title, onPick, onPhoto }: SourceProps) {
   const stage = useAtomValue(stageAtom).render;
   const space = useSpace();
   const [picking, setPicking] = useState(false);
@@ -68,7 +75,8 @@ export function ImageSource({ title, onPick }: { title: string; onPick: (id: str
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
-          if (f) void upload(f);
+          if (f && onPhoto) onPhoto(f);
+          else if (f) void upload(f);
         }}
       />
       <LibraryPicker

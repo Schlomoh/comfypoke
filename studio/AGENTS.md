@@ -68,6 +68,9 @@ the app lives and why it works the way it does.
   arrives in the prompt as base64 through `comfy_nodes/studio_image`, as every image a graph takes does.
 - A person's face photo (`data/db/faces.ts`, sealed) rides along as `reference`, and a head swap runs after the render
   or repaint (`graphs._headswap`: the BFS LoRA through comfyui-krea2edit); one face per render, Krea 2 only.
+- A face photo is cut out of any picture, of the library or the device (`features/frame/face-crop.tsx`), and only the cut
+  is kept. The square leaves room around the face: the swap takes the head, and the face finder misses a face that fills
+  its picture. `FrameView` and `domain/library/frame.ts` are the frame itself, a layer without the viewer's swipes.
 
 ## Looks and LoRAs
 

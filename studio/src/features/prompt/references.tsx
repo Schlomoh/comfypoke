@@ -1,13 +1,17 @@
 // The images a clip takes something from, under "Starts from": what each is for, whose, and words of one's own. The face
 // photos of the cast count by themselves and are listed with them (domain/recipe/references.ts).
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useState } from "react";
 
-import { useFace } from "@/data/db/faces";
+import { addFace, useFace } from "@/data/db/faces";
 import { useObjectUrl, useThumb } from "@/data/db/renders";
+import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
+import { withPerson } from "@/domain/people/cast";
 import { USES, type Person, type Reference } from "@/domain/recipe/recipe";
 import { ofSomebody, whose } from "@/domain/recipe/references";
 import { reference, reused } from "@/domain/recipe/restore";
+import { FaceCrop } from "@/features/frame/face-crop";
 import { ImageSource } from "@/features/prompt/image-source";
 import { recipeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -37,6 +41,32 @@ function Face({ person }: { person: Person }) {
         {person.name}: the face photo, a reference by itself. It is changed at the person, under Face.
       </Note>
     </div>
+  );
+}
+
+/** A reference of a person with no face photo yet becomes one: their face alone, which counts by itself. */
+function FaceOnly({ of, owner }: { of: Reference; owner: Person }) {
+  const space = useSpace();
+  const setRecipe = useSetAtom(recipeAtom);
+  const [open, setOpen] = useState(false);
+  const [from] = useState({ render: of.image });
+  return (
+    <>
+      <Button onClick={() => setOpen(true)} title={`Cut the face out, as ${owner.name}'s face photo`}>
+        Only the face
+      </Button>
+      <FaceCrop
+        from={open ? from : null}
+        onClose={() => setOpen(false)}
+        onCut={async (cut) => {
+          const face = await addFace(space, cut);
+          setRecipe((r) => {
+            const next = withPerson(r, owner.id, (p) => ({ ...p, face }));
+            return { ...next, video: { ...next.video, refs: next.video.refs.filter((x) => x.id !== of.id) } };
+          });
+        }}
+      />
+    </>
   );
 }
 
@@ -89,6 +119,7 @@ function Card({ of, put, remove }: CardProps) {
           aria-label="What it shows, in your words"
           onChange={(e) => put({ is: e.target.value })}
         />
+        {of.use === "person" && owner && !owner.face && !gone && <FaceOnly of={of} owner={owner} />}
       </div>
       <Button variant="icon" size="square" onClick={remove} aria-label="Take this reference out">
         ×
