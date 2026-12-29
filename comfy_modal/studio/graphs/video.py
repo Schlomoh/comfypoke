@@ -1,0 +1,54 @@
+"""A clip with sound, on MiniMax H3: from an image as its first frame, or from words alone. ComfyUI's own H3 graph
+(workflow 11), with the clip sent back over the websocket and its first frame beside it as the picture the library shows."""
+from ..graph import G
+from .parts import _image, _loras, _save
+
+H3 = "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
+FAMILY = "h3"  # a LoRA family of its own; no image model, so not in FAMILIES
+TURBO = ("minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", 1.0)
+QUALITY = {"fast": {"label": "Fast", "steps": 8, "turbo": True}, "best": {"label": "Best", "steps": 20, "turbo": False}}
+FPS = 24
+LENGTHS = {5: 124, 8: 192, 10: 243}  # seconds to frames: H3 makes 17k + 5 of them, and was trained on 124 to 362
+SHORT, AREA, SIDE = 768, 768 * 1344, 32  # H3's native canvas, as its adapt_canvas in ComfyUI (nodes_minimax_h3.py)
+
+# The format H3 was trained on (docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md in MiniMaxAI/MiniMax-H3): from an image, this
+# first line as it stands; then three fields, none left out.
+FIRST_FRAME = "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\n"
+FROM_IMAGE = "The scene shown in <Picture 1> continues, keeping its people, their faces and clothes, the framing and the light. "
+
+
+def canvas(width: int, height: int) -> tuple[int, int]:
+    """The size H3 draws this shape at: 768 on the short side, no more pixels than 1344x768, sides in 32s."""
+    s = SHORT / min(width, height)
+    s = min(s, (AREA / (width * height)) ** 0.5)
+    return tuple(max(SIDE, round(v * s / SIDE) * SIDE) for v in (width, height))
+
+
+def script(text: str, sound: str, from_image: bool) -> str:
+    return (f"{FIRST_FRAME if from_image else ''}integrated_multimodal_description: [Shot 1] {FROM_IMAGE if from_image else ''}{text}\n\n"
+            f"overall_soundscape: {sound or 'Natural ambient sound that fits the scene.'}\n\nnon_diegetic_music: N/A")
+
+
+def animate(text: str, sound: str, width: int, height: int, seconds: int, seed: int, quality: str,
+            loras: list[tuple[str, float]], image_b64: str | None = None) -> dict:
+    """`width` and `height` are the canvas. The image is cropped to it here: H3 itself would stretch it."""
+    g = G()
+    q = QUALITY[quality]
+    model = g.add("UNETLoader", unet_name=H3, weight_dtype="default", stage="loading")
+    model = _loras(g, model, [*loras, TURBO] if q["turbo"] else loras)
+    clip = g.add("CLIPLoader", clip_name="qwen3vl_32b_minimax_h3_int8_convrot.safetensors", type="minimax", device="default", stage="loading")
+    vae = g.add("VAELoader", vae_name="minimax_h3_video_vae_int8_convrot.safetensors", stage="loading")
+    first = {}
+    if image_b64:
+        first["first_frame"] = g.add("ImageScale", image=_image(g, image_b64), upscale_method="lanczos", width=width, height=height, crop="center")
+    scene = g.add("MiniMaxH3ImageToVideo", clip=clip, vae=vae, prompt=script(text, sound, bool(image_b64)), width=width, height=height,
+                  length=LENGTHS[seconds], **first, stage="encoding")
+    sampled = g.add("SamplerCustomAdvanced", noise=g.add("RandomNoise", noise_seed=seed), guider=g.add("BasicGuider", model=model, conditioning=scene),
+                    sampler=g.add("KSamplerSelect", sampler_name="res_multistep"),
+                    sigmas=g.add("BasicScheduler", model=model, scheduler="simple", steps=q["steps"], denoise=1.0),
+                    latent_image=scene.out(1), stage="sampling", role="sampler")
+    frames = g.add("VAEDecode", samples=sampled, vae=vae, stage="decoding")
+    sound_vae = g.add("VAELoader", vae_name="minimax_h3_audio_vae_fp32.safetensors")
+    _save(g, g.add("ImageFromBatch", image=frames, batch_index=0, length=1))
+    g.add("StudioVideoOutput", images=frames, audio=g.add("VAEDecodeAudio", samples=sampled, vae=sound_vae), fps=float(FPS), stage="saving", role="clip")
+    return g.prompt()

@@ -25,20 +25,21 @@ from . import config
 IV = 12
 IMAGE_NODE = "StudioImageBase64"  # comfy_nodes/studio_image: the only node that carries an image in the prompt
 OUTPUT_NODE = "SaveImageWebsocket"  # the only image output a sealed run may have: its frames are sealed on the way out
+CLIP_NODE = "StudioVideoOutput"  # comfy_nodes/studio_video: the only video output, a frame of the same kind
 SCORE_NODE = "StudioFaceScore"  # comfy_nodes/studio_face: outputs one number, as a message rebuilt by score_message
 SCORE_MESSAGE = "studio_face"
 # Every node class comfy_modal/studio/graphs/ can emit, and no other: whoever sends a keyed prompt chooses the graph, and any
 # node it runs sees the opened images. A new node in a studio graph is added here on purpose (tests/test_seal.py).
 SEALED_CLASSES = frozenset({
-    "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyLatentImage",
-    "EmptySD3LatentImage", "GrowMask", "ImageCompositeMasked", "ImageScaleToTotalPixels", "ImageToMask",
-    "InpaintCropImproved", "InpaintStitchImproved", "KSampler", "Krea2EditGroundedEncode", "Krea2EditModelPatch",
-    "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect",
-    "SAM3DBody_Loader", "SAM3DBody_Predict", "SAM3DBody_Render", "SAM3_Detect", "SeedVR2Conditioning",
+    "BasicGuider", "BasicScheduler", "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyLatentImage",
+    "EmptySD3LatentImage", "GrowMask", "ImageCompositeMasked", "ImageFromBatch", "ImageScale", "ImageScaleToTotalPixels", "ImageToMask",
+    "InpaintCropImproved", "InpaintStitchImproved", "KSampler", "KSamplerSelect", "Krea2EditGroundedEncode", "Krea2EditModelPatch",
+    "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "MiniMaxH3ImageToVideo", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect", "RandomNoise",
+    "SAM3DBody_Loader", "SAM3DBody_Predict", "SAM3DBody_Render", "SAM3_Detect", "SamplerCustomAdvanced", "SeedVR2Conditioning",
     "SeedVR2PostProcessing", "SeedVR2Preprocess", "SetLatentNoiseMask", "StudioFaceLabels", "StudioFaceMask",
-    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "UNETLoader", "UnetLoaderGGUF", "VAEDecode",
+    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
     "VAEDecodeTiled", "VAEEncode", "VAEEncodeTiled", "VAELoader", "ZImageFunControlnet",
-    IMAGE_NODE, OUTPUT_NODE, SCORE_NODE,
+    IMAGE_NODE, OUTPUT_NODE, CLIP_NODE, SCORE_NODE,
 })
 
 

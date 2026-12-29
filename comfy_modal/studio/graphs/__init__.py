@@ -10,13 +10,16 @@ CFG is above 1; at 1 a distilled model ignores it anyway. Node ids come from gra
 is marked with a stage or a role there, never by a number.
 
 The modules: models (families and files), parts (what every graph is built from), renders (a render, upscale,
-repaint, mask and face score) and people (dressing and the People graphs).
+repaint, mask and face score), people (dressing and the People graphs) and video (a clip, whose MP4 leaves the same way
+through StudioVideoOutput).
 """
 from .models import FAMILIES, LOADERS, MODEL_EXTENSIONS, UPSCALE_MEGAPIXELS, VERIFIED, catalog_files, describe, guess
 from .parts import FACE_PASS, FACE_PEOPLE, FINISH, HEADSWAP_FAMILIES, HEADSWAP_LORA
 from .people import DRESS_HOLD, areas, body, faces, people
 from .renders import face, graph, inpaint, mask, upscale
+from .video import FAMILY as VIDEO_FAMILY
+from .video import H3, LENGTHS, QUALITY, animate, canvas
 
-__all__ = ["DRESS_HOLD", "FACE_PASS", "FACE_PEOPLE", "FAMILIES", "FINISH", "HEADSWAP_FAMILIES", "HEADSWAP_LORA", "LOADERS",
-           "MODEL_EXTENSIONS", "UPSCALE_MEGAPIXELS", "VERIFIED", "areas", "body", "catalog_files", "describe", "face", "faces",
+__all__ = ["DRESS_HOLD", "FACE_PASS", "FACE_PEOPLE", "FAMILIES", "FINISH", "H3", "HEADSWAP_FAMILIES", "HEADSWAP_LORA", "LENGTHS",
+           "LOADERS", "MODEL_EXTENSIONS", "QUALITY", "UPSCALE_MEGAPIXELS", "VERIFIED", "VIDEO_FAMILY", "animate", "areas", "body", "canvas", "catalog_files", "describe", "face", "faces",
            "graph", "guess", "inpaint", "mask", "people", "upscale"]

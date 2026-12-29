@@ -28,7 +28,7 @@ MAX_BODY = config.STUDIO_MAX_BODY_MB * 2**20
 # Script from this origin only, nothing sent anywhere else, never framed. fetch() of a data: URL turns a mask's base64
 # into a Blob (features/edit/mask.ts); style-src keeps 'unsafe-inline' for the style attributes React writes.
 HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
                                "connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; "
                                "form-action 'self'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",

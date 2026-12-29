@@ -16,7 +16,8 @@ from .. import graph
 from . import awake, gpu, job
 
 STREAM_SECONDS = 100  # Modal ends any HTTP response at 150 s; ending it first lets EventSource resume cleanly
-PREVIEW, PNG = 1, 2  # ComfyUI's binary frame: event type PREVIEW_IMAGE, then 1 for a JPEG preview or 2 for the PNG
+PREVIEW = 1  # ComfyUI's binary frame: event type PREVIEW_IMAGE, then the format
+FORMATS = {1: "preview", 2: "image", 3: "video"}  # a JPEG preview, the PNG, or a clip's MP4 (comfy_nodes/studio_video)
 RETRY_SECONDS = 3  # before the one retry on a fresh container
 _dispatch = asyncio.Lock()  # Worker.run calls start in submission order, as in gpu_relay
 
@@ -65,8 +66,8 @@ def _handle(j: job.Job, msg) -> bool:
     kind, data = msg
     if kind == "bytes":
         event, fmt = struct.unpack(">II", data[:8])
-        if event == PREVIEW:
-            j.emit("image" if fmt == PNG else "preview", base64.b64encode(data[8:]).decode())
+        if event == PREVIEW and fmt in FORMATS:
+            j.emit(FORMATS[fmt], base64.b64encode(data[8:]).decode())
     elif kind == "json":
         d = data.get("data") or {}
         if data["type"] == "executing":

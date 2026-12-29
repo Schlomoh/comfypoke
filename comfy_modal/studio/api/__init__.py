@@ -15,15 +15,15 @@ The modules, lowest first: job (the jobs in memory and the worker handle), gate 
 images (sealed images sent once, the request body with them in place), inputs (checks of what a request asks for),
 static (the built app), gpu (the worker's state, stop-after and the GPU controls), awake (this container
 kept up while jobs run), runner (a job's run on the worker
-and its event stream), then renders and looks (the routes that start jobs).
+and its event stream), then renders, video and looks (the routes that start jobs).
 """
 from fastapi import FastAPI
 
-from . import gate, gpu, images, looks, renders, runner, static
+from . import gate, gpu, images, looks, renders, runner, static, video
 
 api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 api.middleware("http")(gate.gate)
 api.exception_handler(Exception)(gate.crashed)
-for module in (gate, images, renders, looks, runner, gpu):
+for module in (gate, images, renders, video, looks, runner, gpu):
     api.include_router(module.router)
 static.mount(api)  # last: it answers every path no route took

@@ -72,4 +72,6 @@ def samples() -> dict[str, dict]:
         "body": graphs.body(IMG, "1,1,4,4"),
         "body no face": graphs.body(IMG),
         "face": graphs.face(IMG, IMG),
+        "animate image": graphs.animate("she waves", "rain", 1024, 768, 5, 1, "fast", LORAS, IMG),
+        "animate words best": graphs.animate("a cat jumps", "", 768, 1024, 10, 1, "best", []),
     }

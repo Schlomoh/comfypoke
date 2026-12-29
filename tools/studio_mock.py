@@ -3,7 +3,8 @@ worker's heartbeat, the models volume and the billing API replaced by stand-ins.
 nothing billed. Renders are flat colors with a few seconds of fake progress; upscales are the image
 scaled up; a repaint or a dressing is the image with each mask sent tinted violet, each redrawn face pink; SAM's find
 is a white ellipse in one of five bands, picked by the text; a person's fitted body is a stick figure below their face;
-the face finder answers two faces, and an area is the column below a face. Starts the API and Vite (hot reload) together; Ctrl+C stops both.
+the face finder answers two faces, and an area is the column below a face. A clip is tools/mock_clip.mp4, a test
+pattern with a tone, whatever was asked for. Starts the API and Vite (hot reload) together; Ctrl+C stops both.
 
     npm --prefix studio run dev:mock       the usual way in
     uv run --with fastapi --with uvicorn --with pillow tools/studio_mock.py [--port 8788] [--api-only]
@@ -68,7 +69,7 @@ async def fake(g, pid):
     msg = lambda kind, **d: ("json", {"type": kind, "data": {"prompt_id": pid, **d}})  # noqa: E731
     roles, stages = graph.roles(g), graph.stages(g)
     await asyncio.sleep(float(os.environ.get("MOCK_BOOT", "0")))
-    texts = [n["inputs"].get("text") or n["inputs"].get("prompt") or "" for n in _nodes(g, "CLIPTextEncode")]
+    texts = [n["inputs"].get("text") or n["inputs"].get("prompt") or "" for n in [*_nodes(g, "CLIPTextEncode"), *_nodes(g, "MiniMaxH3ImageToVideo")]]
     if any("fail" in t.lower() for t in texts):
         yield msg("execution_error", exception_message="the mock was asked to fail")
         return
@@ -128,6 +129,10 @@ async def fake(g, pid):
             for a, b in [((x, h // 4), (x, h * 3 // 5)), ((x - w // 8, h // 3), (x + w // 8, h // 3)),
                          ((x, h * 3 // 5), (x - w // 12, h * 9 // 10)), ((x, h * 3 // 5), (x + w // 12, h * 9 // 10))]:
                 d.line((a, b), **line)
+    elif "clip" in roles:  # a clip: its first frame, the image it starts from or a flat color
+        scene = _nodes(g, "MiniMaxH3ImageToVideo")[0]["inputs"]
+        canvas = (scene["width"], scene["height"])
+        out = images[0].convert("RGB").resize(canvas) if images else Image.new("RGB", canvas, (60, 90, 160))
     elif "upscaler" in roles:  # an upscale: the image comes with the prompt
         src = images[0]
         s = (_nodes(g, "ImageScaleToTotalPixels")[-1]["inputs"]["megapixels"] * 1024 * 1024 / (src.width * src.height)) ** 0.5
@@ -145,7 +150,7 @@ async def fake(g, pid):
         if role not in roles:
             continue
         nid = roles[role]
-        steps = g[nid]["inputs"]["steps"]
+        steps = g[nid]["inputs"]["steps"] if "steps" in g[nid]["inputs"] else _nodes(g, "BasicScheduler")[0]["inputs"]["steps"]
         yield msg("executing", node=nid)
         for i in range(1, steps + 1):
             yield msg("progress", node=nid, value=i, max=steps)
@@ -156,6 +161,9 @@ async def fake(g, pid):
         await asyncio.sleep(STEP_SECONDS * 4)
     yield msg("executing", node=roles["output"])
     yield ("bytes", frame(2, None, size, out))
+    if "clip" in roles:
+        yield msg("executing", node=roles["clip"])
+        yield ("bytes", (1).to_bytes(4, "big") + (3).to_bytes(4, "big") + (ROOT / "tools" / "mock_clip.mp4").read_bytes())
     yield msg("execution_success")
 
 
