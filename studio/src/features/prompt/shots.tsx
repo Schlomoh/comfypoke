@@ -1,7 +1,7 @@
 // The shots a clip cuts to after its first, which is the rows': what happens, how close, how long.
 import { useAtom } from "jotai";
 
-import { endOf, LATER_SHOTS, SHOT_SECONDS, type LaterShot } from "@/domain/recipe/recipe";
+import { endOf, endWaiting, LATER_SHOTS, SHOT_SECONDS, type LaterShot } from "@/domain/recipe/recipe";
 import { VIEWS } from "@/domain/recipe/shots";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -18,7 +18,7 @@ export function Shots() {
     edit((shots) => shots.map((s) => (s.id === id ? { ...s, ...change } : s)));
   const add = () =>
     edit((shots) => [...shots, { id: crypto.randomUUID(), text: "", view: null, seconds: 3 }]);
-  if (endOf(video)) return null; // one path to its last frame
+  if (endOf(video) || endWaiting(video)) return null; // one path to its last frame
   return (
     <section className="flex flex-col gap-3 border-b border-line px-4 py-3">
       {video.shots.map((s, i) => (

@@ -17,13 +17,24 @@ import {
   type Render,
 } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import { EMPTY, fromSize, legacyUnet, phrase, startOf, type Recipe } from "@/domain/recipe/recipe";
+import {
+  EMPTY,
+  endWaiting,
+  fromSize,
+  laterShots,
+  legacyUnet,
+  phrase,
+  startOf,
+  type Recipe,
+} from "@/domain/recipe/recipe";
 import {
   animated,
+  ending,
   clipReused,
   imageReused,
   referring,
   unanimated,
+  unended,
   unreferred,
 } from "@/domain/recipe/restore";
 import { upscaleOf } from "@/state/generate";
@@ -116,11 +127,35 @@ export function useImageActions() {
     store.set(focusAtom, r.id);
     store.set(viewerAtom, null);
     setTab("prompt");
-    notify("The next clip starts from this image: say what moves", {
+    const both = endWaiting(before.video) ? " and ends on the one you picked" : "";
+    notify(`The next clip starts from this image${both}: say what moves`, {
       action: {
         label: "Undo",
         run: () => {
           setRecipe((x) => unanimated(x, before));
+          setTab(tab);
+        },
+      },
+    });
+  };
+
+  /** Makes a render the image the next clip ends on, before or after the one it starts from is picked. */
+  const endOn = (r: Render) => {
+    const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
+    // a start that was deleted is none: this end then waits for another
+    const renders = store.get(rendersAtom);
+    const gone = !!renders && !renders.some((x) => x.id === before.video.start);
+    setRecipe((x) => ending(gone ? { ...x, video: { ...x.video, start: null } } : x, r.id));
+    store.set(viewerAtom, null);
+    setTab("prompt");
+    const starts = startOf(store.get(recipeAtom).video);
+    const cuts = laterShots(before.video).length ? " Its cuts are out: it takes one path there." : "";
+    const said = starts ? "say how it gets there." : "now pick what it starts from.";
+    notify(`The next clip ends on this image: ${said}${cuts}`, {
+      action: {
+        label: "Undo",
+        run: () => {
+          setRecipe((x) => unended(x, before));
           setTab(tab);
         },
       },
@@ -245,5 +280,5 @@ export function useImageActions() {
     store.set(viewerAtom, id);
   };
 
-  return { reuse, edit, animate, refer, upscaleMany, enhance, removeMany, remove, step, open };
+  return { reuse, edit, animate, endOn, refer, upscaleMany, enhance, removeMany, remove, step, open };
 }
