@@ -197,6 +197,7 @@ export function parseRecipe(raw: unknown): Recipe {
   const together = cleanTogether(r.together, cast);
   return {
     ...EMPTY,
+    ...(isText(r.idea) && r.idea.trim() ? { idea: r.idea } : {}),
     wording: r.wording === 2 || unwritten({ cast, scene: sceneIs, together, video }) ? 2 : 1,
     cast,
     scene: sceneIs,

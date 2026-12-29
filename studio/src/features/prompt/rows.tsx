@@ -2,7 +2,7 @@
 // scene's tab also holds what the people do together. A chip or "+ add" opens the row's sheet; the chip's card is
 // brought into view there.
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { sayTogether, type Key } from "@/domain/people/cast";
 import { frameOf, moveLabel, moveOf } from "@/domain/recipe/camera";
@@ -66,18 +66,53 @@ export function Row({
   );
 }
 
-/** What of a row the camera's sheet is for, by its short names; the rest of the row stays in the row's own. */
-function CameraRow({ of, phrases }: { of: "frame" | "move"; phrases: Phrase[] }) {
-  const setOpen = useSetAtom(openAtom);
+type Line = {
+  id: string;
+  phrases: Phrase[];
+  label: string;
+  hint: string;
+  say?: (p: Phrase) => string;
+  onOpen: (shown?: string) => void;
+  under?: ReactNode;
+};
+const filled = (l: Line) => l.phrases.some((p) => p.t.trim());
+
+/** Rows with something in them as they are; the empty ones as one line of what else can be said. */
+function Lines({ lines }: { lines: Line[] }) {
+  const empty = lines.filter((l) => !filled(l));
   return (
-    <Row
-      phrases={phrases}
-      say={of === "move" ? (p) => moveLabel(p.t) : (p) => frameOf(p.t)?.label ?? p.t}
-      label={of === "move" ? "Camera move" : "Camera"}
-      hint={of === "move" ? "still, handheld, push in" : "selfie, distance, angle"}
-      onOpen={() => setOpen({ kind: "camera", of })}
-    />
+    <>
+      {lines.filter(filled).map(({ id, under, ...row }) => (
+        <Fragment key={id}>
+          <Row {...row} />
+          {under}
+        </Fragment>
+      ))}
+      {empty.length > 0 && (
+        <ChipRow>
+          {empty.map((l) => (
+            <Chip key={l.id} tone="quiet" text="body" title={l.hint} onClick={() => l.onOpen()}>
+              + {l.label}
+            </Chip>
+          ))}
+        </ChipRow>
+      )}
+    </>
   );
+}
+
+/** What of a row the camera's sheet is for, by its short names; the rest of the row stays in the row's own. */
+function useCameraLine(of: "frame" | "move", phrases: Phrase[]): Line {
+  const setOpen = useSetAtom(openAtom);
+  const move = of === "move";
+  return {
+    id: "camera",
+    phrases,
+    say: (p) => (move ? moveLabel(p.t) : (frameOf(p.t)?.label ?? p.t)),
+    label: move ? "Camera move" : "Camera",
+    hint: move ? "still, handheld, push in" : "selfie, distance, angle, a look",
+    onOpen: () => setOpen({ kind: "camera", of }),
+  };
 }
 const isFrame = (p: Phrase) => !!frameOf(p.t);
 const isMove = (p: Phrase) => !!moveOf(p.t);
@@ -116,20 +151,16 @@ function Spoken() {
 /** What a clip adds to the picture: what moves, what is said and in which language, and what is heard. */
 export function ClipRows({ onOpen }: { onOpen: (row: RowId, shown?: string) => void }) {
   const { video } = useAtomValue(recipeAtom);
+  const camera = useCameraLine("move", video.motion.filter(isMove));
+  const lines = CLIP_ROWS.map((row) => ({
+    ...row,
+    phrases: row.id === "motion" ? video.motion.filter((p) => !isMove(p)) : video[row.id],
+    onOpen: (shown?: string) => onOpen(row.id, shown),
+    under: row.id === "speech" && <Spoken />,
+  }));
   return (
     <section className="flex flex-col gap-3 border-b border-line px-4 py-3">
-      {CLIP_ROWS.map((row) => (
-        <Fragment key={row.id}>
-          {row.id === "motion" && <CameraRow of="move" phrases={video.motion.filter(isMove)} />}
-          <Row
-            phrases={row.id === "motion" ? video.motion.filter((p) => !isMove(p)) : video[row.id]}
-            label={row.label}
-            hint={row.hint}
-            onOpen={(shown) => onOpen(row.id, shown)}
-          />
-          {row.id === "speech" && video.speech.length > 0 && <Spoken />}
-        </Fragment>
-      ))}
+      <Lines lines={[camera, ...lines]} />
     </section>
   );
 }
@@ -146,41 +177,30 @@ export function Rows({ tab, onOpen, onTogether }: RowsProps) {
   const ids = new Set(recipe.cast.map((c) => c.id));
   const together = recipe.together.filter((i) => ids.has(i.from) && ids.has(i.to));
   const said = new Map(together.map((i) => [i.id, sayTogether(recipe, i)]));
+  const { scene } = recipe;
+  const camera = useCameraLine("frame", scene.shot.filter(isFrame));
+  const line = (row: { id: RowId; label: string; hint: string }, phrases: Phrase[]): Line => ({
+    ...row,
+    phrases,
+    onOpen: (shown) => onOpen(row.id, shown),
+  });
+  const ofScene = SCENE_ROWS.flatMap((row) =>
+    row.id === "shot"
+      ? [
+          camera,
+          line(
+            row,
+            scene.shot.filter((p) => !isFrame(p)),
+          ),
+        ]
+      : [line(row, scene[row.id])],
+  );
+  if (recipe.cast.length > 1)
+    ofScene.push({ ...TOGETHER, phrases: together, say: (p) => said.get(p.id) ?? p.t, onOpen: onTogether });
   return (
     <section className="flex flex-col gap-3 border-b border-line px-4 py-3">
       {person && <PersonSetup person={person} />}
-      {person
-        ? PERSON_ROWS.map((row) => (
-            <Row
-              key={row.id}
-              phrases={person[row.id]}
-              label={row.label}
-              hint={row.hint}
-              onOpen={(shown) => onOpen(row.id, shown)}
-            />
-          ))
-        : SCENE_ROWS.map((row) => (
-            <Fragment key={row.id}>
-              {row.id === "shot" && <CameraRow of="frame" phrases={recipe.scene.shot.filter(isFrame)} />}
-              <Row
-                phrases={
-                  row.id === "shot" ? recipe.scene.shot.filter((p) => !isFrame(p)) : recipe.scene[row.id]
-                }
-                label={row.label}
-                hint={row.hint}
-                onOpen={(shown) => onOpen(row.id, shown)}
-              />
-            </Fragment>
-          ))}
-      {!person && recipe.cast.length > 1 && (
-        <Row
-          phrases={together}
-          say={(p) => said.get(p.id) ?? p.t}
-          label={TOGETHER.label}
-          hint={TOGETHER.hint}
-          onOpen={onTogether}
-        />
-      )}
+      <Lines lines={person ? PERSON_ROWS.map((row) => line(row, person[row.id])) : ofScene} />
     </section>
   );
 }

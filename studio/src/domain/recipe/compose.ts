@@ -192,8 +192,9 @@ function pictureOf(r: Recipe, triggers: Triggers, pick: Pick, labels: Labels) {
     .map((s) => cap(s) + ".");
   const extra = on(r.scene.extra).map((s) => cap(s) + ".");
   const lead = triggers.lead.map((t) => verbatim(t) + ".");
-  const count = many && !others.length ? headcount(described) : ""; // with others there it would miscount
-  const shown = [count, ...people, ...together, ...others];
+  const count = many && !others.length && !r.idea?.trim() ? headcount(described) : ""; // with others there it would miscount
+  const idea = r.idea?.trim() ? [cap(verbatim(r.idea)) + "."] : [];
+  const shown = [...idea, count, ...people, ...together, ...others];
   return (
     now ? [...lead, ...view, ...shown, ...scene, ...extra] : [...lead, ...shown, ...scene, ...view, ...extra]
   )

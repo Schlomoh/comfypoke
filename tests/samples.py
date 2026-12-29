@@ -75,6 +75,7 @@ def samples() -> dict[str, dict]:
         "mask text and taps": graphs.mask(IMG, "shoe", {"positive": [{"x": 10, "y": 20}]}),
         "body": graphs.body(IMG, "1,1,4,4"),
         "body no face": graphs.body(IMG),
+        "write": graphs.write("Sort it.", "a woman on a bus"),
         "face": graphs.face(IMG, IMG),
         "animate image": graphs.animate("she waves", 1024, 768, 5, 1, LORAS, IMG),
         "animate references": graphs.animate("<Subject 1> waves", 1024, 768, 5, 1, LORAS, run=graphs.Run(graphs.REF), references=[IMG, IMG]),

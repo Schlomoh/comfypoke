@@ -17,7 +17,7 @@ from . import awake, gpu, job
 
 STREAM_SECONDS = 100  # Modal ends any HTTP response at 150 s; ending it first lets EventSource resume cleanly
 PREVIEW = 1  # ComfyUI's binary frame: event type PREVIEW_IMAGE, then the format
-FORMATS = {1: "preview", 2: "image", 3: "video"}  # a JPEG preview, the PNG, or a clip's MP4 (comfy_nodes/studio_video)
+FORMATS = {1: "preview", 2: "image", 3: "video", 4: "text"}  # a JPEG preview, the PNG, a clip's MP4 or a text (comfy_nodes/studio_*)
 RETRY_SECONDS = 3  # before the one retry on a fresh container
 _dispatch = asyncio.Lock()  # Worker.run calls start in submission order, as in gpu_relay
 

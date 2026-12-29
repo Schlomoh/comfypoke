@@ -143,8 +143,9 @@ export const lookOf = ({ style }: Rows) =>
 
 const without = (ps: Phrase[], t?: string) => (t ? ps.filter((p) => !sameText(p.t, t)) : ps);
 
-/** The rows with a look put on, in place of the one there; the same again takes it off. What else is written stays. */
-export function putLook(rows: Rows, look: Look): Rows {
+/** The rows with a look put on, in place of the one there; the same again takes it off. What else is written stays; with `beside`,
+ * so does what is picked already. */
+export function putLook(rows: Rows, look: Look, beside = false): Rows {
   const was = lookOf(rows);
   let { shot, style } = rows;
   if (was) {
@@ -154,7 +155,8 @@ export function putLook(rows: Rows, look: Look): Rows {
   if (was === look) return { shot, style };
   for (const g of FRAME)
     for (const c of g.choices)
-      if (look.frame.includes(c.label) && pickedIn(shot, g) !== c) shot = pickFrame(shot, g, c);
+      if (look.frame.includes(c.label) && pickedIn(shot, g) !== c && !(beside && pickedIn(shot, g)))
+        shot = pickFrame(shot, g, c);
   const light = look.light ? [...without(shot, look.light), phrase(look.light)] : shot;
   return { shot: light, style: [...without(style, look.style), phrase(look.style)] };
 }

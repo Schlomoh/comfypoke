@@ -166,6 +166,8 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   and a field to type your own, which can be kept as a preset in the subcategory that is open.
   Any preset, built in or yours, can be removed from its subcategory. The prompt sent is shown underneath, in sentences, since Krea 2's text encoder
   reads sentences better than tags; names never go into it.
+- The Scene box takes an idea in your own words. Sort it out has a small model on the GPU put it into the rows (about two
+  seconds on a warm GPU); left in the box it is sent as it is. It only uses your words, and says which found no place.
 - Camera, in the scene: one tap each for how it is taken (selfie, snapshot, unnoticed), distance, angle, place in the
   frame and sharpness, or a look (phone, old phone, film, studio) that sets several of them with the light and
   the style. A clip has Camera move too, with how far and how fast.

@@ -103,6 +103,9 @@ export async function openVideo(space: Space, sealed: string) {
   return new Blob([await open(space, sealed, "mp4")], { type: "video/mp4" });
 }
 
+export const openText = async (space: Space, sealed: string) =>
+  new TextDecoder().decode(await open(space, sealed, "text"));
+
 /** An image, as base64: what data URLs and the mask code take. */
 export const openBase64 = async (space: Space, sealed: string) => toBase64(await open(space, sealed, "png"));
 
