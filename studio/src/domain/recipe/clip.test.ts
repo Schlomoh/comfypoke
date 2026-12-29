@@ -236,4 +236,9 @@ describe("Animate undone", () => {
     expect(names(was, [])).toEqual(["hers1", "hers2"]);
     expect(names(was, ["a", "b", "new"])).toEqual(["a", "hers1", "b", "hers2", "new"]);
   });
+  it("tells a character's LoRA from your own of the same file", () => {
+    const before = video({ loras: [lora("x", "mia"), lora("x"), lora("y", "mia")] });
+    const now = { ...before, video: { ...before.video, loras: [lora("x")] } };
+    expect(unanimated(now, before).video.loras).toEqual(before.video.loras);
+  });
 });
