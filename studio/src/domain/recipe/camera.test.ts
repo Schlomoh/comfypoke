@@ -62,7 +62,9 @@ describe("a look", () => {
   it("puts its frame, light and style on beside what is written, and takes only them off", () => {
     const on = putLook(own, phone);
     expect(lookOf(on)).toBe(phone);
-    expect(texts(on.shot)).toEqual(expect.arrayContaining(["rim light", "back view", "flat available light"]));
+    expect(texts(on.shot)).toEqual(
+      expect.arrayContaining(["rim light", "back view", "flat available light"]),
+    );
     expect(on.shot.filter((p) => frameOf(p.t)).length).toBe(4);
     const off = putLook(on, phone);
     expect([texts(off.shot), texts(off.style)]).toEqual([texts(own.shot), texts(own.style)]);

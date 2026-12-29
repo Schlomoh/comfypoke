@@ -141,11 +141,12 @@ type Rows = { shot: Phrase[]; style: Phrase[] };
 export const lookOf = ({ style }: Rows) =>
   LOOKS.find((l) => style.some((p) => p.on && sameText(p.t, l.style)));
 
+const without = (ps: Phrase[], t?: string) => (t ? ps.filter((p) => !sameText(p.t, t)) : ps);
+
 /** The rows with a look put on, in place of the one there; the same again takes it off. What else is written stays. */
 export function putLook(rows: Rows, look: Look): Rows {
   const was = lookOf(rows);
   let { shot, style } = rows;
-  const without = (ps: Phrase[], t?: string) => (t ? ps.filter((p) => !sameText(p.t, t)) : ps);
   if (was) {
     style = without(style, was.style);
     shot = without(shot, was.light).filter((p) => !was.frame.includes(frameOf(p.t)?.label ?? ""));
