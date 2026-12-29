@@ -1,10 +1,8 @@
-"""tools/fetch.py: a download token goes only to its own hosts, and Modal gets the signed CDN link, never the token
+"""comfy_modal/links.py: a download token goes only to its own hosts, and Modal gets the signed CDN link, never the token
 (security review S8). comfy_modal/fetch.py: only safetensors and gguf unless asked (S22)."""
-import email.message
+import http.client
 import re
-import io
 import sys
-import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -13,48 +11,86 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
 import fetch as tool  # noqa: E402
 
-from comfy_modal import config  # noqa: E402
+from comfy_modal import config, links  # noqa: E402
 
-HF = tool.allowed_hosts("HF_TOKEN", {})
+HF = links.hosts("HF_TOKEN")
+CIVITAI = links.hosts("CIVITAI_TOKEN")
+FILE = "https://huggingface.co/a/b/resolve/main/m.safetensors"
 
 
 def test_tokens_go_only_to_their_hosts_over_https():
-    assert tool.trusted("https://huggingface.co/a/b", HF) and tool.trusted("https://cdn.huggingface.co/x", HF)
+    assert links.trusted("https://huggingface.co/a/b", HF) and links.trusted("https://cdn.huggingface.co/x", HF)
     for url in ("http://huggingface.co/a", "https://huggingface.co.evil.example/a", "https://evilhuggingface.co/a",
-                "https://example.com/a"):
-        assert not tool.trusted(url, HF), url
-    civitai = tool.allowed_hosts("CIVITAI_TOKEN", {"CIVITAI_HOSTS": "civitai.red, mirror.example"})
-    assert civitai == {"civitai.com", "civitai.red", "mirror.example"}
-    assert tool.allowed_hosts("HF_TOKEN", {"CIVITAI_HOSTS": "x.example"}) == {"huggingface.co"}
+                "https://me:pw@huggingface.co/a", "https://example.com/a"):
+        assert not links.trusted(url, HF), url
+    assert links.hosts("CIVITAI_TOKEN", "civitai.red, mirror.example") == {"civitai.com", "civitai.red", "mirror.example"}
 
 
-def _redirects(*hops):
-    """An opener whose answers are 3xx to each of `hops` in turn, recording the requests it was given."""
+def _web(pages: dict):
+    """Answers as `pages` says, by URL and whether the token came along, recording both."""
     seen = []
 
-    def open_(request, timeout):
-        seen.append((request.full_url, request.get_header("Authorization")))
-        headers = email.message.Message()
-        headers["Location"] = hops[len(seen) - 1]
-        raise urllib.error.HTTPError(request.full_url, 302, "Found", headers, io.BytesIO())
-    return mock.Mock(open=open_), seen
+    def ask(url, token):
+        seen.append((url, token))
+        return pages[url, bool(token)]
+    return mock.patch.object(links, "_ask", ask), seen
+
+
+def _to(url):
+    return 302, "text/plain", url
+
+
+SERVED = (200, "application/octet-stream", "")
+REFUSED = (401, "text/plain", "")
 
 
 def test_modal_gets_the_first_link_off_the_tokens_hosts():
-    opener, seen = _redirects("/api/resolve-cache/x", "https://us.aws.cdn.hf.co/signed?x=1")
-    with mock.patch.object(tool.urllib.request, "build_opener", return_value=opener):
-        url = tool.signed_url("https://huggingface.co/a/b/resolve/main/m.safetensors", "secret", HF)
-    assert url == "https://us.aws.cdn.hf.co/signed?x=1" and "secret" not in url
-    assert seen == [("https://huggingface.co/a/b/resolve/main/m.safetensors", "Bearer secret"),
-                    ("https://huggingface.co/api/resolve-cache/x", "Bearer secret")]  # the CDN never sees it
+    cached, cdn = "https://huggingface.co/api/resolve-cache/x", "https://us.aws.cdn.hf.co/signed?x=1"
+    web, seen = _web({(FILE, True): _to("/api/resolve-cache/x"), (cached, False): REFUSED, (cached, True): _to(cdn)})
+    with web:
+        assert links.signed_url(FILE, "secret", HF) == cdn
+    assert seen == [(FILE, "secret"), (cached, None), (cached, "secret")]  # the CDN never sees it
 
 
-def test_a_file_served_on_the_tokens_host_is_not_sent_to_modal():
-    served = mock.MagicMock()
-    served.__enter__.return_value.status = 200
-    with mock.patch.object(tool.urllib.request, "build_opener", return_value=mock.Mock(open=lambda r, timeout: served)), \
-            pytest.raises(SystemExit):
-        tool.signed_url("https://huggingface.co/a/b/resolve/main/m.safetensors", "secret", HF)
+def test_a_signed_link_on_the_tokens_own_host_needs_no_token():
+    page, signed = "https://civitai.com/api/download/models/1", "https://b2.civitai.com/file/m.safetensors?Authorization=x"
+    web, seen = _web({(page, True): _to(signed), (signed, False): SERVED})
+    with web:
+        assert links.signed_url(page, "secret", CIVITAI) == signed
+    assert (signed, "secret") not in seen
+
+
+@pytest.mark.parametrize("answer", [(503, "text/plain", ""), _to("https://civitai.com/elsewhere")])
+def test_past_the_first_question_the_token_goes_only_where_it_is_asked_for(answer):
+    page, signed = "https://civitai.com/api/download/models/1", "https://b2.civitai.com/file/m.safetensors"
+    web, seen = _web({(page, True): _to(signed), (signed, False): answer, ("https://civitai.com/elsewhere", False): (404, "text/plain", "")})
+    with web, pytest.raises(links.LinkError):
+        links.signed_url(page, "secret", CIVITAI)
+    assert [u for u, token in seen if token] == [page]
+
+
+@pytest.mark.parametrize("broken", [http.client.RemoteDisconnected("x"), http.client.InvalidURL("bad /m?sig=secret"), OSError("/m?sig=secret"), TimeoutError()])
+def test_a_broken_answer_is_an_error_without_the_link(broken):
+    with mock.patch.object(links.urllib.request, "build_opener", return_value=mock.Mock(open=mock.Mock(side_effect=broken))), \
+            pytest.raises(links.LinkError, match="could not reach huggingface.co") as e:
+        links._ask(FILE, "secret")
+    assert "secret" not in str(e.value)
+
+
+def test_a_public_file_needs_no_token():
+    cdn = "https://us.aws.cdn.hf.co/signed"
+    web, _ = _web({(FILE, False): _to(cdn)})
+    with web:
+        assert links.signed_url(FILE, None, HF) == cdn
+
+
+@pytest.mark.parametrize("answer, says", [(SERVED, "--local"), ((200, "text/html", ""), "token"), (REFUSED, "token"),
+                                          ((404, "text/plain", ""), "404"), (_to("http://huggingface.co/a"), "not https")])
+def test_what_is_no_link_for_modal_is_an_error_without_the_token(answer, says):
+    web, _ = _web({(FILE, True): answer})
+    with web, pytest.raises(links.LinkError, match=says) as e:
+        links.signed_url(FILE, "secret", HF)
+    assert "secret" not in str(e.value)
 
 
 def test_the_modal_function_takes_no_token_and_refuses_pickles_unless_asked():
@@ -96,30 +132,25 @@ class _Server:
         self.httpd.shutdown()
 
 
-def test_the_redirect_handler_hands_back_the_location():
+def test_an_answer_is_read_without_following_it():
     with _Server(302, {"Location": "https://cdn.example/signed"}) as s:
-        with pytest.raises(urllib.error.HTTPError) as e:
-            tool.urllib.request.build_opener(tool._Stop).open(s.url, timeout=5)
-        assert e.value.code == 302 and e.value.headers["Location"] == "https://cdn.example/signed"
-        assert len(s.seen) == 1  # not followed
+        assert links._ask(s.url, "secret") == (302, "text/plain", "https://cdn.example/signed")
+        assert len(s.seen) == 1 and s.seen[0]["Authorization"] == "Bearer secret"
+        links._ask(s.url, None)
+        assert "Authorization" not in s.seen[1]
 
 
 @pytest.mark.parametrize("location", ["//evil.example/x", "https://huggingface.co@evil.example/x",
-                                      "https://evil.example\\\\@huggingface.co/x"])
+                                      "https://evil.example\\@huggingface.co/x"])
 def test_a_hostile_redirect_never_gets_the_token(location):
-    opener, seen = _redirects(location, "https://never.example/")
-    with mock.patch.object(tool.urllib.request, "build_opener", return_value=opener):
-        try:
-            url = tool.signed_url("https://huggingface.co/a/b/resolve/main/m.safetensors", "secret", HF)
-        except SystemExit:
-            url = None
-    assert len(seen) == 1 and (url is None or not tool.trusted(url, HF))
+    seen = []
 
-
-def test_a_redirect_to_plain_http_is_refused():
-    opener, _ = _redirects("http://huggingface.co/a/b/m.safetensors")
-    with mock.patch.object(tool.urllib.request, "build_opener", return_value=opener), pytest.raises(SystemExit):
-        tool.signed_url("https://huggingface.co/a/b/resolve/main/m.safetensors", "secret", HF)
+    def ask(url, token):
+        seen.append((url, token))
+        return _to(location) if len(seen) == 1 else SERVED
+    with mock.patch.object(links, "_ask", ask):
+        url = links.signed_url(FILE, "secret", HF)
+    assert [u for u, t in seen if t] == [FILE] and not links.trusted(url, HF)
 
 
 def test_sync_sh_hands_curl_the_token_as_a_header_it_can_read():
