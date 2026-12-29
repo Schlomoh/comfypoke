@@ -7,7 +7,9 @@ import { api, quietly } from "@/data/api";
 import { useGpu } from "@/data/queries";
 import { duration } from "@/domain/format";
 import { plan, randomSeed } from "@/domain/recipe/batch";
+import { seedsOf, withSeeds } from "@/domain/recipe/recipe";
 import { useRenderTime } from "@/state/generate";
+import { useClipTime } from "@/state/generate-clip";
 import { useTriggers } from "@/state/recipe";
 import { layerAtom, recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -36,7 +38,9 @@ const SEED_MODES = [
 ] as const;
 
 function SeedMode() {
-  const [{ seed, count }, setRecipe] = useAtom(recipeAtom);
+  const [recipe, setRecipe] = useAtom(recipeAtom);
+  const { seed, count } = seedsOf(recipe);
+  const put = (next: number | null) => setRecipe((r) => withSeeds(r, { seed: next }));
   return (
     <>
       <div className="flex gap-2">
@@ -44,7 +48,7 @@ function SeedMode() {
           className="w-56 shrink-0"
           value={seed == null ? "random" : "fixed"}
           options={SEED_MODES}
-          onChange={(v) => setRecipe((r) => ({ ...r, seed: v === "random" ? null : randomSeed() }))}
+          onChange={(v) => put(v === "random" ? null : randomSeed())}
         />
         {seed != null && (
           <>
@@ -54,12 +58,11 @@ function SeedMode() {
               aria-label="Seed"
               value={seed}
               onChange={(e) => {
-                const typed = Number(e.target.value.replace(/\D/g, "")) || 0;
-                setRecipe((r) => ({ ...r, seed: typed }));
+                put(Number(e.target.value.replace(/\D/g, "")) || 0);
               }}
               className="min-w-0 flex-1"
             />
-            <Button onClick={() => setRecipe((r) => ({ ...r, seed: randomSeed() }))} title="New seed">
+            <Button onClick={() => put(randomSeed())} title="New seed">
               New
             </Button>
           </>
@@ -75,9 +78,9 @@ export function SeedsSection({ className }: { className?: string }) {
   return (
     <Section title="Seeds per version" className={className}>
       <Segmented
-        value={recipe.count}
+        value={seedsOf(recipe).count}
         options={[1, 2, 3, 4].map((n) => ({ value: n, label: `×${n}` }))}
-        onChange={(count) => setRecipe((r) => ({ ...r, count }))}
+        onChange={(count) => setRecipe((r) => withSeeds(r, { count }))}
       />
       <SeedMode />
       <Checkbox
@@ -88,7 +91,7 @@ export function SeedsSection({ className }: { className?: string }) {
             title="Same seeds for every version"
             detail={
               recipe.sameSeed
-                ? "Images differ only by the phrases that vary."
+                ? "They differ only by the phrases that vary."
                 : "Every render gets its own seed."
             }
           />
@@ -126,7 +129,8 @@ export function SeedsSheet() {
   const [layer, setLayer] = useAtom(layerAtom);
   const recipe = useAtomValue(recipeAtom);
   const triggers = useTriggers();
-  const each = useRenderTime();
+  const [image, clip] = [useRenderTime(), useClipTime()];
+  const each = recipe.mode === "video" ? clip : image;
   const { gpu } = useGpu();
   const open = layer === "renders";
   const runs = open ? plan(recipe, triggers, 0) : [];
@@ -168,6 +172,7 @@ export function SeedsSheet() {
                 full prompt
               </summary>
               {run.prompt}
+              {run.sound && ` Sound: ${run.sound}`}
             </details>
           </div>
         ))}

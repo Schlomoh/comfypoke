@@ -1,8 +1,9 @@
-// The library's filter as one line of chips that scrolls sideways: ★, then characters, what is picked first, and × to
-// clear them. Both must hold at once, within the folder shown (album-bar.tsx). With any on, a line under it says how
+// The library's filter as one line of chips that scrolls sideways: ★, images or clips once there are both, then characters, what is picked first, and × to
+// clear them. All must hold at once, within the folder shown (album-bar.tsx). With any on, a line under it says how
 // many of the workspace's images show.
 import { useAtomValue, useSetAtom } from "jotai";
 
+import { isPicture } from "@/domain/library/render";
 import {
   bestCountAtom,
   characterNamesAtom,
@@ -24,10 +25,23 @@ export function FilterBar() {
   const bestCount = useAtomValue(bestCountAtom);
   const shown = useAtomValue(shownAtom).length;
   const total = useAtomValue(rendersAtom)?.length ?? 0;
-  const any = f.best || !!f.character;
+  const clips = (useAtomValue(rendersAtom) ?? []).some((r) => !isPicture(r));
+  const any = f.best || !!f.character || !!f.kind;
+  const kinds = [
+    ["image", "Images"],
+    ["clip", "Clips"],
+  ] as const;
 
   const items: Item[] = [
     { key: "best", label: `★ ${bestCount}`, on: f.best, toggle: () => setFilter({ ...f, best: !f.best }) },
+    ...(clips
+      ? kinds.map(([kind, label]) => ({
+          key: `k:${kind}`,
+          label,
+          on: f.kind === kind,
+          toggle: () => setFilter({ ...f, kind: f.kind === kind ? "" : kind }),
+        }))
+      : []),
     ...pickedFirst(
       names.map((n) => ({
         key: `c:${n}`,
@@ -44,7 +58,7 @@ export function FilterBar() {
         {any && (
           <Chip
             tone="add"
-            onClick={() => setFilter({ ...f, best: false, character: "" })}
+            onClick={() => setFilter({ ...f, best: false, character: "", kind: "" })}
             className="shrink-0"
             aria-label="Clear the filter"
           >

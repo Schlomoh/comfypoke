@@ -8,16 +8,18 @@ import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
 import { resolve } from "@/domain/looks/catalog";
 import { handedOver, reassign, syncCastLoras, withLora, type Handoff } from "@/domain/looks/loras";
+import { shownIn } from "@/domain/people/people-in";
 import type { Person, StackLora } from "@/domain/recipe/recipe";
-import { recipeAtom } from "@/state/studio";
+import { recipeAtom, startAtom } from "@/state/studio";
 
-type StackId = "image";
+type StackId = "image" | "video";
 export type Stack = {
   id: StackId;
   loras: StackLora[];
   change: (f: (loras: StackLora[]) => StackLora[]) => void;
   family: { id: string; label: string } | undefined; // undefined while the model list loads
   people: Pick<Person, "savedId">[]; // whose characters' LoRAs belong in it
+  asks: boolean; // a LoRA that does not say what it was made for waits for an answer (domain/looks/loras.ts unmarked)
 };
 
 function useImageStack(): Stack {
@@ -38,11 +40,46 @@ function useImageStack(): Stack {
     change,
     family: resolve(recipe, catalog).family,
     people: recipe.cast,
+    asks: false,
+  };
+}
+
+/** Whose characters a clip shows: those in the image it starts from, or without one those written. */
+const clipPeopleAtom = atom((get) => {
+  const start = get(startAtom);
+  if (start.state === "none") return get(recipeAtom).cast;
+  return start.state === "image" ? shownIn(start.render).map((savedId) => ({ savedId })) : [];
+});
+
+export function useClipStack(): Stack {
+  const { loras } = useAtomValue(recipeAtom).video;
+  const setRecipe = useSetAtom(recipeAtom);
+  const { video } = useCatalog().catalog;
+  const loading = useAtomValue(startAtom).state === "loading"; // who is in it is not known yet
+  const change = useCallback(
+    (f: (loras: StackLora[]) => StackLora[]) =>
+      setRecipe((r) => {
+        const next = f(r.video.loras);
+        return next === r.video.loras ? r : { ...r, video: { ...r.video, loras: next } };
+      }),
+    [setRecipe],
+  );
+  return {
+    id: "video",
+    loras,
+    change,
+    family: video && !loading ? video : undefined,
+    people: useAtomValue(clipPeopleAtom),
+    asks: true,
   };
 }
 
 /** The stack the next Generate runs with. */
-export const useStack = useImageStack;
+export function useStack(): Stack {
+  const image = useImageStack();
+  const clip = useClipStack();
+  return useAtomValue(recipeAtom).mode === "video" ? clip : image;
+}
 
 /** A LoRA changing owner, by stack: the stack and the saved characters are two stores, so the stack follows once the
  * characters show the change (useSync), keeping the LoRA's place, strength and switch. */
@@ -62,7 +99,7 @@ function useSync({ id, change, people, family: { id: family } = { id: "", label:
       (handoff.family !== family || // the model changed meanwhile: the write went to the other family's list
         !known(handoff.from) ||
         !known(handoff.to) || // deleted meanwhile
-        (!!handoff.to && !people.some((c) => c.savedId === handoff.to))); // left the cast: the look keeps it
+        (!!handoff.to && !people.some((c) => c.savedId === handoff.to))); // left the picture: the look keeps it
     if (handoff && !stale && !handedOver(handoff, saved, family)) return; // being written: wait for it
     change((loras) =>
       syncCastLoras(handoff && !stale ? reassign(loras, handoff) : loras, people, saved, family),
@@ -74,6 +111,7 @@ function useSync({ id, change, people, family: { id: family } = { id: "", label:
 /** Mounted once, by the studio. */
 export function useCastLoras() {
   useSync(useImageStack());
+  useSync(useClipStack());
 }
 
 /** Gives a LoRA of the stack to a saved character, or back to the look (`to` undefined). */

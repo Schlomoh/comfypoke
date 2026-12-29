@@ -3,6 +3,8 @@
 import { GENDERS, type Gender } from "@/domain/presets/gender";
 import {
   ASPECTS,
+  CLIP_QUALITIES,
+  CLIP_SECONDS,
   EMPTY,
   FACE_PASS,
   legacyUnet,
@@ -15,8 +17,9 @@ import {
   type Phrase,
   type Recipe,
   type StackLora,
+  type VideoSettings,
 } from "@/domain/recipe/recipe";
-import { PERSON_ROWS, ROWS, SCENE_ROWS, type RowId } from "@/domain/recipe/rows";
+import { PERSON_ROWS, ROWS, SCENE_ROWS, type PictureRow } from "@/domain/recipe/rows";
 
 type Raw = Record<string, unknown>;
 export const isText = (v: unknown): v is string => typeof v === "string";
@@ -42,14 +45,17 @@ function cleanPhrases(v: unknown): Phrase[] {
     }));
 }
 
-export function cleanRows<K extends RowId>(raw: unknown, rows: readonly { id: K }[]): Record<K, Phrase[]> {
+export function cleanRows<K extends PictureRow>(
+  raw: unknown,
+  rows: readonly { id: K }[],
+): Record<K, Phrase[]> {
   const r = record(raw);
   return Object.fromEntries(rows.map((row) => [row.id, cleanPhrases(r[row.id])])) as Record<K, Phrase[]>;
 }
 
 // Before people and versions the prompt was eight blocks of free text. Each comma-separated part
 // becomes a phrase in the row it belongs to now.
-export const LEGACY_ROW: Readonly<Record<string, RowId>> = {
+export const LEGACY_ROW: Readonly<Record<string, PictureRow>> = {
   subject: "who",
   face: "look",
   outfit: "wear",
@@ -61,7 +67,7 @@ export const LEGACY_ROW: Readonly<Record<string, RowId>> = {
 };
 
 export function fromBlocks(blocks: unknown) {
-  const out = Object.fromEntries(ROWS.map((r) => [r.id, [] as Phrase[]])) as Record<RowId, Phrase[]>;
+  const out = Object.fromEntries(ROWS.map((r) => [r.id, [] as Phrase[]])) as Record<PictureRow, Phrase[]>;
   for (const [id, raw] of Object.entries(record(blocks))) {
     const row = LEGACY_ROW[id];
     const b = record(raw);
@@ -108,6 +114,25 @@ function cleanTogether(v: unknown, cast: Person[]): Interaction[] {
     });
 }
 
+const aspectOf = (v: unknown, other: string) => (ASPECTS.some((a) => a.label === v) && isText(v) ? v : other);
+const countOf = (v: unknown) => (finite(v) ? Math.min(4, Math.max(1, Math.round(v))) : 1);
+
+function cleanVideo(raw: unknown): VideoSettings {
+  const v = record(raw);
+  return {
+    start: isText(v.start) && v.start ? v.start : null,
+    keep: isText(v.keep) ? v.keep : null,
+    motion: cleanPhrases(v.motion),
+    sound: cleanPhrases(v.sound),
+    loras: isStack(v.loras) ? v.loras : [],
+    seconds: CLIP_SECONDS.find((s) => s === v.seconds) ?? EMPTY.video.seconds,
+    quality: CLIP_QUALITIES.find((q) => q === v.quality) ?? EMPTY.video.quality,
+    aspect: aspectOf(v.aspect, EMPTY.video.aspect),
+    seed: finite(v.seed) ? v.seed : null,
+    count: countOf(v.count),
+  };
+}
+
 /** A stored or imported recipe made whole: old fields renamed, the old blocks turned into a person and a scene. */
 export function parseRecipe(raw: unknown): Recipe {
   const r = record(raw);
@@ -132,17 +157,19 @@ export function parseRecipe(raw: unknown): Recipe {
     unet,
     family: isText(r.family) ? r.family : null,
     negative: isText(r.negative) ? r.negative : EMPTY.negative,
-    aspect: ASPECTS.some((a) => a.label === r.aspect) && isText(r.aspect) ? r.aspect : EMPTY.aspect,
+    aspect: aspectOf(r.aspect, EMPTY.aspect),
     mp: MEGAPIXELS.find((m) => m === r.mp) ?? EMPTY.mp,
     seed: finite(r.seed) ? r.seed : null,
     steps: positiveOrNull(r.steps),
     cfg: positiveOrNull(r.cfg),
     loras: isStack(r.loras) ? r.loras : [],
-    count: finite(r.count) ? Math.min(4, Math.max(1, Math.round(r.count))) : EMPTY.count,
+    count: countOf(r.count),
     sameSeed: r.sameSeed !== false,
     stopAfter: r.stopAfter === true,
     draft: r.draft === true,
     album: isText(r.album) && r.album ? r.album : undefined,
+    mode: r.mode === "video" ? "video" : "image",
+    video: cleanVideo(r.video),
     upscale: {
       auto: up.auto === true,
       megapixels: [2, 4, 8].find((m) => m === up.megapixels) ?? EMPTY.upscale.megapixels,

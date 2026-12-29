@@ -1,13 +1,12 @@
 // The recipe being edited: written back to the workspace's draft once typing pauses, and on leaving.
-import { useAtomValue, useStore } from "jotai";
+import { useStore } from "jotai";
 import { useEffect } from "react";
 
 import { saveDraft } from "@/data/db/drafts";
 import { useLoraNotes } from "@/data/db/lora-notes";
 import { useSpace } from "@/data/db/space";
-import { useCatalog } from "@/data/queries";
-import { resolve } from "@/domain/looks/catalog";
-import { triggersOf } from "@/domain/looks/loras";
+import { triggersOf, unmarked } from "@/domain/looks/loras";
+import { useStack } from "@/state/stacks";
 import { recipeAtom } from "@/state/studio";
 
 /** Mounted once, by the studio. */
@@ -36,14 +35,10 @@ export function useDraftAutosave() {
   }, [store, space]);
 }
 
-/** The model family the recipe runs with, once the model list has loaded. */
-function useFamily() {
-  const recipe = useAtomValue(recipeAtom);
-  return resolve(recipe, useCatalog().catalog).family?.id;
-}
-
-/** The trigger words of the active LoRAs, in stack order: the stack's own lead the prompt, a character's go into
- * that person's words. */
+/** The trigger words of the LoRAs the next Generate runs with, in stack order: the stack's own lead the prompt, a
+ * character's go into that person's words. */
 export function useTriggers() {
-  return triggersOf(useAtomValue(recipeAtom).loras, useLoraNotes(), useFamily());
+  const { loras, family, asks } = useStack();
+  const notes = useLoraNotes();
+  return triggersOf(asks ? loras.filter((l) => !unmarked(l, notes)) : loras, notes, family?.id);
 }

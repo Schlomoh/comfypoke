@@ -10,6 +10,7 @@ export const KEYS = [
   ["M", "move to a folder, with what was made from it"],
   ["U", "upscale"],
   ["P", "play or pause a clip"],
+  ["A", "animate: the next clip starts from it"],
   ["S", "save"],
   ["R", "reuse its settings"],
   ["E", "edit it: find, paint, dress or repaint"],

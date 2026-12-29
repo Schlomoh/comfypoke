@@ -1,7 +1,7 @@
 // What is being built: the people in the picture and its scene as rows of phrases, the model settings
 // and the LoRAs. A phrase is one idea; its versions are alternatives, each rendered separately.
 import type { Gender } from "@/domain/presets/gender";
-import type { PersonRow, SceneRow } from "@/domain/recipe/rows";
+import type { ClipRow, PersonRow, SceneRow } from "@/domain/recipe/rows";
 
 export type Phrase = { id: string; t: string; on: boolean; versions: string[] };
 export type Side = "left" | "center" | "right";
@@ -97,7 +97,35 @@ export type Recipe = {
   facePass: number | null; // the face redrawn at 1024 at this strength after each render, unless a face photo is on
   draft: boolean; // render small and quick (DRAFT_MP), to find a direction; a draft is made big from the library
   album?: string; // the library folder new renders go into (domain/library/albums.ts); none is the top level
+  mode: "image" | "video"; // what Generate makes; each keeps its own settings, the people and the scene are shared
+  video: VideoSettings;
 };
+/** What a clip is made with. `start`: the image it starts from, by its render's id; null makes it from words alone. */
+export type VideoSettings = {
+  start: string | null;
+  loras: StackLora[];
+  keep: string | null; // what of that image stays as it is, in words; null is the model's own line (VideoModel.keep)
+  seconds: number;
+  quality: string;
+  aspect: string; // of a clip from words; one from an image has the image's
+  seed: number | null;
+  count: number;
+} & Record<ClipRow, Phrase[]>;
+/** As graphs.LENGTHS and graphs.QUALITY on the server. */
+export const CLIP_SECONDS = [5, 8, 10] as const;
+export const CLIP_QUALITIES = ["fast", "best"] as const;
+/** Which rows the next Generate reads: a clip from an image leaves the picture's out, as the image already shows them. */
+export function inUse(r: Recipe) {
+  const clip = r.mode === "video"; // a recipe from before clips has neither field
+  return { clip, picture: !clip || !r.video.start };
+}
+/** The seeds of the mode it is in, and the recipe with them changed. */
+export const seedsOf = (r: Recipe) => {
+  const { seed, count } = inUse(r).clip ? r.video : r;
+  return { seed, count };
+};
+export const withSeeds = (r: Recipe, change: Partial<ReturnType<typeof seedsOf>>): Recipe =>
+  inUse(r).clip ? { ...r, video: { ...r.video, ...change } } : { ...r, ...change };
 export const DRAFT_MP = 0.5;
 /** setup: a saved setup's id (domain/looks/setup.ts); strength: how much of the render it may repaint. */
 export type FinishSettings = { setup: string; strength: number };
@@ -126,6 +154,19 @@ export const EMPTY: Recipe = {
   finish: null,
   facePass: null,
   draft: false,
+  mode: "image",
+  video: {
+    start: null,
+    keep: null,
+    motion: [],
+    sound: [],
+    loras: [],
+    seconds: 5,
+    quality: "fast",
+    aspect: "4:5",
+    seed: null,
+    count: 1,
+  },
 };
 
 /** Renders and recipes from before the model list knew only "turbo" and "raw". */

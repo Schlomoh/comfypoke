@@ -110,6 +110,7 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
       ["Quality", clip.quality],
       ["Sound", clip.sound || "not described"],
     );
+  if (clip?.keep !== undefined) rows.push(["Keeps", clip.keep || "left to the model"]);
   if (render.reference) rows.push(["Face", "swapped in from a face photo"]);
   else if (render.face_pass) rows.push(["Face", `redrawn at ${render.face_pass}`]);
   const e = render.edit;

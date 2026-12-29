@@ -1,4 +1,5 @@
 // Every row's built-in presets, as written in code, and how a phrase from one reads for another gender.
+import { MOTION, SOUND } from "@/domain/presets/clip";
 import { DOING } from "@/domain/presets/doing";
 import { fill, isGendered, type Gender, type Group } from "@/domain/presets/gender";
 import { REVISIONS } from "@/domain/presets/revisions";
@@ -18,6 +19,8 @@ export const PRESETS: Record<PresetRow, readonly Group[]> = {
   shot: SHOT,
   style: STYLE,
   extra: [],
+  motion: MOTION,
+  sound: SOUND,
   together: TOGETHER,
 };
 

@@ -7,8 +7,9 @@ import { rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Heading } from "@/ui/text";
 
-/** What a render made from another one is: a new outfit, an edit or an upscale. */
+/** What a render made from another one is: a clip, a new outfit, an edit or an upscale. */
 function made(r: Render) {
+  if (r.video) return "clip";
   if (r.edit?.dress) return "outfit";
   return r.edit ? "edit" : "upscale";
 }

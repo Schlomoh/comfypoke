@@ -2,14 +2,15 @@
 // shared seeds the versions of one seed differ only by the phrases that vary.
 
 import type { Triggers } from "@/domain/looks/loras";
-import { compose } from "@/domain/recipe/compose";
-import type { Recipe } from "@/domain/recipe/recipe";
+import { compose, soundOf } from "@/domain/recipe/compose";
+import { inUse, seedsOf, withSeeds, type Recipe } from "@/domain/recipe/recipe";
 import { axes, collapse, combos } from "@/domain/recipe/versions";
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
 export type Planned = {
   prompt: string;
+  sound: string; // a clip's, sent apart from its prompt
   seed: number | null;
   recipe: Recipe;
   changes: string[];
@@ -17,22 +18,25 @@ export type Planned = {
 };
 
 function seedLabel(r: Recipe, s: number, seed: number | null) {
-  if (r.sameSeed) return r.count > 1 ? `seed ${s + 1} of ${r.count}` : "one seed";
+  const { count } = seedsOf(r);
+  if (r.sameSeed) return count > 1 ? `seed ${s + 1} of ${count}` : "one seed";
   return seed == null ? "random seed" : `seed ${seed}`;
 }
 
 /** Seeds outermost, so the versions of one seed sit next to each other in the library. */
-export function plan(r: Recipe, triggers: Triggers, base = r.seed ?? randomSeed()): Planned[] {
+export function plan(r: Recipe, triggers: Triggers, base = seedsOf(r).seed ?? randomSeed()): Planned[] {
+  const { seed: fixed, count } = seedsOf(r);
   const ax = axes(r);
   const out: Planned[] = [];
-  for (let s = 0; s < r.count; s++)
+  for (let s = 0; s < count; s++)
     for (const choice of combos(r)) {
-      let seed: number | null = r.seed == null ? null : r.seed + out.length;
+      let seed: number | null = fixed == null ? null : fixed + out.length;
       if (r.sameSeed) seed = base + s;
       out.push({
         prompt: compose(r, triggers, (p) => choice.get(p.id) ?? p.t),
+        sound: soundOf(r, (p) => choice.get(p.id) ?? p.t),
         seed,
-        recipe: { ...collapse(r, choice), seed, count: 1 }, // what Reuse brings back: this render exactly
+        recipe: withSeeds(collapse(r, choice), { seed, count: 1 }), // what Reuse brings back: this render exactly
         changes: ax.map((a) => `${a.owner} · ${a.row}: ${choice.get(a.phrase.id)}`),
         seedLabel: seedLabel(r, s, seed),
       });
@@ -41,23 +45,27 @@ export function plan(r: Recipe, triggers: Triggers, base = r.seed ?? randomSeed(
 }
 
 /** How many renders Generate sends. */
-export const runCount = (r: Recipe) => axes(r).reduce((m, a) => m * a.values.length, 1) * r.count;
+export const runCount = (r: Recipe) => axes(r).reduce((m, a) => m * a.values.length, 1) * seedsOf(r).count;
+
+const word = (r: Recipe) => (inUse(r).clip ? "clip" : "render");
 
 /** How the run count comes about, in words: "5 versions × 2 seeds", "3 seeds", "1 render". */
 export function runsSaid(r: Recipe) {
-  const versions = runCount(r) / r.count;
-  if (versions > 1 && r.count > 1) return `${versions} versions × ${r.count} seeds`;
+  const { count } = seedsOf(r);
+  const versions = runCount(r) / count;
+  if (versions > 1 && count > 1) return `${versions} versions × ${count} seeds`;
   if (versions > 1) return `${versions} versions`;
-  return r.count > 1 ? `${r.count} seeds` : "1 render";
+  return count > 1 ? `${count} seeds` : `1 ${word(r)}`;
 }
 
 /** "6 renders: 3 wearing × 2 shot", or null for a single render. */
 export function summary(r: Recipe) {
   const n = runCount(r);
+  const { count } = seedsOf(r);
   if (n === 1) return null;
   const parts = [
     ...axes(r).map((a) => `${a.values.length} ${a.row.toLowerCase()}`),
-    ...(r.count > 1 ? [`${r.count} seeds`] : []),
+    ...(count > 1 ? [`${count} seeds`] : []),
   ];
-  return `${n} renders: ${parts.join(" × ")}`;
+  return `${n} ${word(r)}s: ${parts.join(" × ")}`;
 }

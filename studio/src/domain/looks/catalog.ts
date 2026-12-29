@@ -9,6 +9,7 @@ export type VideoModel = {
   label: string;
   unet: string;
   seconds: number[];
+  keep: string; // what a clip holds on to of its image unless told otherwise (graphs.KEEP)
   qualities: { id: string; label: string; steps: number }[];
 };
 export type Catalog = { models: Model[]; families: Family[]; loras: string[]; video?: VideoModel | null };

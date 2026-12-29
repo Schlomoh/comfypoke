@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 
 import { sealBlob, sealJson, unsealBlob, unsealJson } from "@/data/crypto";
-import { db } from "@/data/db/schema";
+import { db, renderTables } from "@/data/db/schema";
 import { currentGeneration, images, thumbs, useSpace, useUnsealed, type Space } from "@/data/db/space";
 import { uploadedRender, type Render } from "@/domain/library/render";
 
@@ -18,7 +18,7 @@ export async function putShot(space: Space, r: Render, { image, thumb, video }: 
     sealBlob(space.key, image),
     video && sealBlob(space.key, video),
   ]);
-  await db.transaction("rw", [db.workspaces, db.shots, db.thumbs, db.images, db.videos], async () => {
+  await db.transaction("rw", [db.workspaces, ...renderTables], async () => {
     if (!(await db.workspaces.get(space.id))) return; // deleted while this render was finishing
     await db.shots.put({ id: r.id, ws: space.id, createdAt: r.createdAt, sealed });
     await db.thumbs.put({ id: r.id, sealed: t });
@@ -80,7 +80,7 @@ export const toggleBest = (space: Space, r: Render) =>
   updateRender(space, r.id, (s) => ({ ...s, best: !s.best }));
 
 export async function removeRender(id: string) {
-  const tables = [db.shots, db.thumbs, db.images, db.videos, db.edits];
+  const tables = [...renderTables, db.edits];
   await db.transaction("rw", tables, () => Promise.all(tables.map((t) => t.delete(id))));
 }
 
@@ -122,23 +122,27 @@ export async function loadVideo(space: Space, id: string) {
   return unsealBlob(space.key, row.sealed, "video/mp4");
 }
 
-/** The video of a render that is a clip; undefined for an image and while it is decrypted, never another clip's. */
-export function useVideo(render: Render) {
+/** An address for a clip's video; undefined for an image and while it is decrypted, never another clip's: a player
+ * that mounts with an address already let go of shows nothing. */
+export function useClipUrl(render: Render) {
   const space = useSpace();
-  const [got, setGot] = useState<{ id: string; video: Blob }>();
+  const [got, setGot] = useState<{ id: string; url: string }>();
   const id = render.video ? render.id : undefined;
   useEffect(() => {
     if (!id) return;
     let live = true;
-    loadVideo(space, id).then(
-      (video) => live && setGot({ id, video }),
-      () => {}, // deleted while it loaded: its first frame stays
-    );
+    let url: string | undefined;
+    const show = (video: Blob) => {
+      if (live) setGot({ id, url: (url = URL.createObjectURL(video)) });
+    };
+    loadVideo(space, id).then(show, () => {}); // deleted while it loaded: its first frame stays
     return () => {
       live = false;
+      if (url) URL.revokeObjectURL(url);
+      setGot(undefined);
     };
   }, [space, id]);
-  return id && got?.id === id ? got.video : undefined;
+  return id && got?.id === id ? got.url : undefined;
 }
 
 /** A render's full image, keeping the previous one on screen while the next is decrypted. */
