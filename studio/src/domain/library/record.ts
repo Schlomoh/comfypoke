@@ -1,11 +1,14 @@
-// What a finished job becomes in the library: a render of its own, or a new image linked back to its source.
 import type { JobMeta, Params, Render } from "@/domain/library/render";
+// What a finished job becomes in the library: a render of its own, or a new image linked back to its source.
+import { shownIn } from "@/domain/people/people-in";
 
 /** Framed anew: another picture to match a face on, in the words it was drawn with when it was. A photo only cut or sharpened is
  * still the photo; drawn on, it is what the job made of it. */
 function framedAnew(from: Render, { prompt, unet, steps, cfg, seed }: Params): Partial<Render> {
-  if (!prompt) return { uploaded: from.uploaded, faceMatch: undefined };
-  return { prompt, faceMatch: undefined, ...(from.uploaded ? { unet, steps, cfg, seed } : {}) };
+  const people = shownIn(from); // who an edit put in would go with the edit
+  const own = { faceMatch: undefined, ...(people.length ? { shown: people } : {}) };
+  if (!prompt) return { ...own, uploaded: from.uploaded };
+  return { ...own, prompt, ...(from.uploaded ? { unet, steps, cfg, seed } : {}) };
 }
 
 /** An upscale, an edit or a picture framed anew is a new image with its source's record, its own size, and a link back. */

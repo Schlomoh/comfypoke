@@ -85,6 +85,7 @@ export type Render = Params & {
   enhance?: Enhance; // a clip made from the clip in `source`
   edit?: Edit;
   reframe?: Reframe; // framed anew out of `source`: its own work, which stays when that goes
+  shown?: string[]; // the saved characters in the picture it was framed out of (domain/people/people-in.ts)
   draft?: boolean; // small and quick, made to be made big (state/generate.ts rerender, or an upscale)
   batch?: string; // the renders one Generate sent: compared and picked among (features/pick)
   passed?: boolean; // passed over when picking: dimmed in the library

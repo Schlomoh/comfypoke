@@ -79,7 +79,8 @@ type Worn = { name: string; who?: string; outfit: string[] };
 /** What an edit put on people: each by name and saved character. */
 const wornIn = ({ edit: e }: Render): Worn[] => [
   ...(e?.people ?? []).flatMap(({ name, who, outfit }) => (outfit?.length ? [{ name, who, outfit }] : [])),
-  ...(e?.dress ? [{ name: "", who: e.dress.who, outfit: e.dress.pieces ?? [e.prompt] }] : []),
+  // with one person dressed a People edit says it both ways
+  ...(e?.dress && !e.people ? [{ name: "", who: e.dress.who, outfit: e.dress.pieces ?? [e.prompt] }] : []),
 ];
 const isOf = (w: Worn) => (c: Person) => (w.who ? c.savedId === w.who : c.name === w.name);
 /** What a repaint put in; a People edit's prompt is only its label. */

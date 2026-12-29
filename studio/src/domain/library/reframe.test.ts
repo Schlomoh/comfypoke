@@ -13,6 +13,7 @@ import {
   workOn,
 } from "@/domain/library/reframe";
 import { withUpscales, type Params, type Render } from "@/domain/library/render";
+import { shownIn } from "@/domain/people/people-in";
 import { EMPTY, newPerson, phrase } from "@/domain/recipe/recipe";
 
 const size = { width: 1000, height: 800 };
@@ -143,6 +144,17 @@ describe("its words", () => {
     expect(said).toContain("red dress");
     expect(said).toContain("gray coat");
     expect(said).not.toMatch(/blue shirt|Dress Mia/);
+    const one = dressed([{ name: "Ann", outfit: ["a red dress"] }]);
+    const both: Render = {
+      ...one,
+      edit: {
+        target: "",
+        prompt: "Dress Ann",
+        people: one.edit?.people,
+        dress: { hold: "off", finish: null, pieces: ["a red dress"] },
+      },
+    };
+    expect(pictureSaid([first, both]).match(/red dress/g)).toHaveLength(1); // the app records one dressed person so
     const other = pictureSaid([first, dressed([{ name: "Zoe", outfit: ["a hat", "boots"] }])]);
     expect(other).toContain("Wearing a hat, boots.");
     expect(other).toContain("blue shirt");
@@ -208,6 +220,13 @@ describe("a picture framed anew", () => {
     const render = { ...image, id: "12345678-9" };
     const own = recordOf(done, { reframeOf: render, reframe: { box: at(0, 0, 9, 9) } });
     expect(fileName({ ...own, id: "abcdefgh-1" })).not.toBe(fileName(render));
+  });
+  it("shows whoever its source showed, also through an edit of it", () => {
+    const put = { name: "Mia", who: "m", outfit: ["a hat"], face: false };
+    const dressed: Render = { ...source, edit: { target: "", prompt: "Dress Mia", people: [put] } };
+    const own = recordOf(done, { reframeOf: dressed, reframe: { box: at(0, 0, 9, 9) } });
+    expect(shownIn(own)).toEqual(["m"]);
+    expect(shownIn(recordOf(done, { editOf: own, edit: { target: "", prompt: "a hat" } }))).toEqual(["m"]);
   });
   it("stays when its source is deleted", () => {
     expect([...withUpscales(["a"], [source, record])]).toEqual(["a"]);
