@@ -56,7 +56,7 @@ const safe = (name: string) => name.replace(/[^\w-]+/g, "_").slice(0, 60);
 export const fileName = (r: Render) =>
   r.uploaded
     ? `photo-${safe(r.uploaded.replace(/\.[^.]+$/, ""))}-${r.id.slice(0, 8)}${r.upscale ? "-up" : ""}`
-    : `studio-${r.characterName ? `${safe(r.characterName)}-` : ""}${r.seed}${r.upscale ? "-up" : ""}`;
+    : `studio-${r.characterName ? `${safe(r.characterName)}-` : ""}${r.seed}${r.upscale || r.enhance ? "-up" : ""}`;
 
 /** The file type a render leaves the device as. */
 export const extension = (r: Render) => (r.video ? "mp4" : "png");

@@ -25,6 +25,7 @@ from . import config
 IV = 12
 IMAGE_NODE = "StudioImageBase64"  # comfy_nodes/studio_image: the only node that carries an image in the prompt
 OUTPUT_NODE = "SaveImageWebsocket"  # the only image output a sealed run may have: its frames are sealed on the way out
+VIDEO_NODE = "StudioVideoBase64"  # comfy_nodes/studio_video: a clip in the prompt, opened as an image is
 CLIP_NODE = "StudioVideoOutput"  # comfy_nodes/studio_video: the only video output, a frame of the same kind
 TEXT_NODE = "StudioTextOutput"  # comfy_nodes/studio_text: the only text output, a frame of the same kind
 WRITE_NODE = "TextGenerate"  # ComfyUI's own: runs a text encoder as the language model it is
@@ -34,14 +35,14 @@ SCORE_MESSAGE = "studio_face"
 # node it runs sees the opened images. A new node in a studio graph is added here on purpose (tests/test_seal.py).
 SEALED_CLASSES = frozenset({
     "BasicGuider", "BasicScheduler", "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyLatentImage",
-    "EmptySD3LatentImage", "GrowMask", "ImageCompositeMasked", "ImageFromBatch", "ImageScale", "ImageScaleToTotalPixels", "ImageToMask",
+    "EmptySD3LatentImage", "FrameInterpolate", "FrameInterpolationModelLoader", "GrowMask", "ImageCompositeMasked", "ImageFromBatch", "ImageScale", "ImageScaleToTotalPixels", "ImageToMask",
     "InpaintCropImproved", "InpaintStitchImproved", "KSampler", "KSamplerSelect", "Krea2EditGroundedEncode", "Krea2EditModelPatch",
     "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect", "RandomNoise",
     "SAM3DBody_Loader", "SAM3DBody_Predict", "SAM3DBody_Render", "SAM3_Detect", "SamplerCustomAdvanced", "SeedVR2Conditioning",
     "SeedVR2PostProcessing", "SeedVR2Preprocess", "SetLatentNoiseMask", "StudioFaceLabels", "StudioFaceMask",
-    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
+    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "StudioVideoSharpen", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
     "VAEDecodeTiled", "VAEEncode", "VAEEncodeTiled", "VAELoader", "ZImageFunControlnet",
-    IMAGE_NODE, OUTPUT_NODE, CLIP_NODE, TEXT_NODE, WRITE_NODE, SCORE_NODE,
+    IMAGE_NODE, VIDEO_NODE, OUTPUT_NODE, CLIP_NODE, TEXT_NODE, WRITE_NODE, SCORE_NODE,
 })
 
 
@@ -124,7 +125,7 @@ def _open_b64(key: bytes, data) -> str:
 def open_prompt(key: bytes, prompt: dict) -> dict:
     """The prompt with every image node's data opened, for ComfyUI on localhost; the original is left as it came."""
     return {nid: {**n, "inputs": {**n["inputs"], "data": _open_b64(key, n["inputs"].get("data"))}}
-            if n.get("class_type") == IMAGE_NODE else n for nid, n in prompt.items()}
+            if n.get("class_type") in (IMAGE_NODE, VIDEO_NODE) else n for nid, n in prompt.items()}
 
 
 def unlisted(prompt: dict) -> list[str]:

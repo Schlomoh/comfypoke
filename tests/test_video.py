@@ -210,3 +210,51 @@ def test_the_browser_may_play_what_the_page_opened():
 def test_the_phone_counts_the_clips_steps():
     g = graphs.animate("x", 768, 768, 5, 1, [])
     assert {g[n]["class_type"] for n in graph.counted(g)} == {"SamplerCustomAdvanced"}
+
+
+def _links(g: dict, cls: str) -> list[str]:
+    return [g[v[0]]["class_type"] for n in g.values() if n["class_type"] == cls for v in n["inputs"].values() if isinstance(v, list)]
+
+
+def test_a_clip_is_doubled_before_it_is_sharpened_and_keeps_its_sound():
+    both = graphs.enhance(IMG, 1080, 1352, True, True)
+    assert _links(both, "StudioVideoSharpen") == ["FrameInterpolate"]  # the other way round takes twice the memory
+    [out] = _of(both, "StudioVideoOutput")
+    assert out["fps"] == 48 and both[out["audio"][0]]["class_type"] == "StudioVideoBase64" and out["audio"][1] == 1
+    sharper = graphs.enhance(IMG, 1080, 1352, True, False)
+    assert _of(sharper, "StudioVideoOutput")[0]["fps"] == 24 and not _of(sharper, "FrameInterpolate")
+    assert not _of(graphs.enhance(IMG, 768, 960, False, True), "StudioVideoSharpen")
+    assert graphs.enhanced(1344, 768) == (1888, 1080) and graphs.enhanced(1200, 1600) == (1200, 1600)
+    assert max(graphs.enhanced(2016, 512)) <= 4096 and max(graphs.enhanced(*graphs.canvas(300, 900))) <= 4096
+
+
+def test_the_route_enhances_a_clip_by_what_is_asked():
+    def post(body):
+        started = {}
+        with mock.patch("comfy_modal.studio.api.video.start", lambda b, p, g: started.update(params=p, graph=g) or {"id": "1"}):
+            r = client().post("/api/enhance", content=json.dumps({"key": {"key": "k", "kid": images.TRANSPORT_KID}, **body}),
+                              headers={"Origin": SELF, "Content-Type": "application/json"})
+        return r, started
+    good = {"clip": upload(1344, 768), "sharper": True, "smoother": False, "seconds": 5}
+    r, s = post(good)
+    assert r.status_code == 200 and (s["params"]["width"], s["params"]["height"]) == (1888, 1080), r.text
+    assert (_of(s["graph"], "StudioVideoSharpen")[0]["width"], s["params"]["video"]) == (1888, {"seconds": 5})
+    for bad in ({"sharper": False}, {"sharper": "yes"}, {"clip": None}, {"clip": upload(5000, 768)}):
+        r, s = post({**good, **bad})
+        assert r.status_code == 400 and not s, bad
+
+
+def test_a_sealed_clip_in_the_prompt_is_opened_like_a_picture():
+    key = bytes(32)
+    import base64
+    sent = base64.b64encode(seal.seal(key, b"mp4")).decode()
+    g = seal.open_prompt(key, graphs.enhance(sent, 1080, 1352, True, False))
+    assert base64.b64decode(_of(g, "StudioVideoBase64")[0]["data"]) == b"mp4"
+
+
+def test_a_black_clip_is_said_in_words():
+    async def main():
+        j = jobs.Job({})
+        runner._handle(j, ("json", {"type": "execution_error", "data": {"exception_message": "StudioVideoSharpen failed: BlackPicture"}}))
+        assert "black clip" in j.events[-1][1]["message"]
+    asyncio.run(main())

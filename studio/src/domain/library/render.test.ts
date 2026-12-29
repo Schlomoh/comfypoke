@@ -4,7 +4,14 @@ import { describe as said, extension, fileName } from "@/domain/format";
 import { incomplete } from "@/domain/library/job";
 import { kindOf } from "@/domain/library/lineage";
 import { recordOf } from "@/domain/library/record";
-import { isPicture, withUpscales, type Params, type Render } from "@/domain/library/render";
+import {
+  enhancedSaid,
+  isPicture,
+  pictureBehind,
+  withUpscales,
+  type Params,
+  type Render,
+} from "@/domain/library/render";
 
 const params: Params = {
   unet: "krea2_turbo_bf16.safetensors",
@@ -66,6 +73,26 @@ describe("a clip", () => {
       upscale: { megapixels: 4, prompt: "", denoise: 0 },
     };
     expect([...withUpscales(["image"], [image, clip, up])]).toEqual(["image", "up"]);
+  });
+  it("enhanced is a clip of its own that goes with the one it was made from, and leads back to its image", () => {
+    const asked = { ...sent, family: "enhance", video: { seconds: 5 }, prompt: "" };
+    const made = recordOf(
+      { id: "sharp", params: asked, seconds: 14, size: { width: 1080, height: 1080 } },
+      { upscaleOf: clip, enhance: { sharper: true, smoother: true } },
+    );
+    expect(made).toMatchObject({
+      prompt: clip.prompt,
+      video: clip.video,
+      source: "clip",
+      width: 1080,
+      seconds: 14,
+    });
+    expect(kindOf(made)).toBe("enhanced");
+    expect(enhancedSaid({ sharper: true, smoother: true })).toBe("1080p · 48 fps");
+    const all = [image, clip, made];
+    expect([...withUpscales(["clip"], all)]).toEqual(["clip", "sharp"]);
+    expect(pictureBehind(made, all)).toBe(image);
+    expect(pictureBehind(made, [made])).toBeUndefined();
   });
   it("leaves the device as an MP4 and reads by its model's name and length", () => {
     expect(`${fileName(clip)}.${extension(clip)}`).toBe("studio-7.mp4");

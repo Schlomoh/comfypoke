@@ -270,6 +270,54 @@
    "LATENT"
   ]
  },
+ "FrameInterpolate": {
+  "input": {
+   "required": {
+    "images": [
+     "IMAGE",
+     {}
+    ],
+    "interp_model": [
+     "INTERP_MODEL",
+     {}
+    ],
+    "multiplier": [
+     "INT",
+     {
+      "default": 2,
+      "max": 16,
+      "min": 2
+     }
+    ]
+   }
+  },
+  "output": [
+   "IMAGE"
+  ],
+  "output_name": [
+   "IMAGE"
+  ]
+ },
+ "FrameInterpolationModelLoader": {
+  "input": {
+   "required": {
+    "model_name": [
+     "COMBO",
+     {
+      "multiselect": false,
+      "options": [],
+      "tooltip": "Select a frame interpolation model to load. Models must be placed in the 'frame_interpolation' folder."
+     }
+    ]
+   }
+  },
+  "output": [
+   "INTERP_MODEL"
+  ],
+  "output_name": [
+   "INTERP_MODEL"
+  ]
+ },
  "GrowMask": {
   "input": {
    "required": {
@@ -2565,11 +2613,39 @@
   "output": [],
   "output_name": []
  },
+ "StudioVideoBase64": {
+  "input": {
+   "required": {
+    "data": [
+     "STRING",
+     {
+      "multiline": false
+     }
+    ]
+   }
+  },
+  "output": [
+   "IMAGE",
+   "AUDIO"
+  ],
+  "output_name": [
+   "IMAGE",
+   "AUDIO"
+  ]
+ },
  "StudioVideoOutput": {
   "input": {
    "optional": {
     "audio": [
      "AUDIO"
+    ],
+    "crf": [
+     "INT",
+     {
+      "default": -1,
+      "max": 51,
+      "min": -1
+     }
     ]
    },
    "required": {
@@ -2589,6 +2665,39 @@
   },
   "output": [],
   "output_name": []
+ },
+ "StudioVideoSharpen": {
+  "input": {
+   "required": {
+    "height": [
+     "INT",
+     {
+      "default": 1080,
+      "max": 4096,
+      "min": 64,
+      "step": 2
+     }
+    ],
+    "images": [
+     "IMAGE"
+    ],
+    "width": [
+     "INT",
+     {
+      "default": 1080,
+      "max": 4096,
+      "min": 64,
+      "step": 2
+     }
+    ]
+   }
+  },
+  "output": [
+   "IMAGE"
+  ],
+  "output_name": [
+   "IMAGE"
+  ]
  },
  "TextGenerate": {
   "input": {

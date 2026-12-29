@@ -18,6 +18,9 @@ from . import awake, gpu, job
 STREAM_SECONDS = 100  # Modal ends any HTTP response at 150 s; ending it first lets EventSource resume cleanly
 PREVIEW = 1  # ComfyUI's binary frame: event type PREVIEW_IMAGE, then the format
 FORMATS = {1: "preview", 2: "image", 3: "video", 4: "text"}  # a JPEG preview, the PNG, a clip's MP4 or a text (comfy_nodes/studio_*)
+# What a node's own errors say to the person: of a sealed run the worker passes on their names alone (Worker.run)
+KNOWN = {"BlackPicture": "sharpening gave a black clip on this GPU, so it was not kept: try again, or only smoother",
+         "OutOfMemoryError": "the GPU ran out of memory: try again, or something smaller"}
 RETRY_SECONDS = 3  # before the one retry on a fresh container
 _dispatch = asyncio.Lock()  # Worker.run calls start in submission order, as in gpu_relay
 
@@ -83,7 +86,8 @@ def _handle(j: job.Job, msg) -> bool:
         elif data["type"] == "execution_interrupted":
             j.end("failed", {"message": "cancelled"})
         elif data["type"] == "execution_error":
-            j.end("failed", {"message": d.get("exception_message") or "the render failed"})
+            why = d.get("exception_message") or "the render failed"
+            j.end("failed", {"message": next((said for name, said in KNOWN.items() if name in why), why)})
     return not j.ended
 
 

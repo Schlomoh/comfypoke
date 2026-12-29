@@ -109,6 +109,8 @@ MODELS = [
     Model("Comfy-Org/MiniMax-H3", "loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "loras"),  # 8 steps instead of 20
     Model("Comfy-Org/MiniMax-H3", "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", "diffusion_models"),
     Model("lightx2v/Minimax-h3-Turbo", "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors", "loras"),
+    # --- Doubles a clip's frames, for Enhance (MIT, 23 MB) ---
+    Model("Comfy-Org/Frame-Interpolation", "frame_interpolation/rife_v4.26.safetensors", "frame_interpolation"),
 ]
 
 # Custom node packs by registry id (https://registry.comfy.org), installed straight from the
@@ -148,6 +150,7 @@ NODE_PACKS = {
 # would download every file again into a new cache folder.
 REVISIONS = {
     "Alissonerdx/BFS-Best-Face-Swap": "2209ae537ac5e883d6ec7db5b7bd6dccf1a0eba7",
+    "Comfy-Org/Frame-Interpolation": "aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc",
     "Comfy-Org/Krea-2": "588feaf955b08b9ac4723eeb751752ab045dba71",
     "Comfy-Org/MiniMax-H3": "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e",  # main on 2026-12-29
     "Comfy-Org/RT-DETR": "8d913979f84c84f155b70ee77d96571a4728430b",

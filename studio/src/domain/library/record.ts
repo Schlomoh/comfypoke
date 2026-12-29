@@ -17,6 +17,7 @@ export function recordOf({ id, params, seconds, size }: Finished, meta: JobMeta)
       source: from.id,
       uploaded: meta.upscaleOf ? from.uploaded : undefined, // an upscale of a photo is still the photo; an edit is a render
       upscale: meta.upscale,
+      enhance: meta.enhance,
       edit: meta.edit,
       // an edit's own: what it ran with, which need not be its source's model
       ...(meta.editOf

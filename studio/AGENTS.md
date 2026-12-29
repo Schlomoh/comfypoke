@@ -53,6 +53,8 @@ the app lives and why it works the way it does.
 - The camera (`domain/recipe/camera.ts`, `features/prompt/camera-sheet.tsx`) is phrases of Shot and Motion told by their
   text: one a group, in no field of its own. Its texts say what is seen; a phone, a camera or a photographer that is
   named is drawn into the picture. A clip's moves are in the words of MiniMax's guide.
+- Enhance (`/api/enhance`, `graphs/enhance.py`) sends the MP4 sealed, as an image is. It doubles, then sharpens. An enhanced
+  clip is recorded through `upscaleOf` with `Render.enhance`, and goes when the clip it came from is deleted.
 - A clip's later shots (`video.shots`, `domain/recipe/shots.ts`) become H3's timed cuts; the first shot is the rows', speech
   included. `endOf` says whether it ends on an image, whose line with the clip's real length the server writes
   (`graphs.both_frames`).

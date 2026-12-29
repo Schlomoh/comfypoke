@@ -5,33 +5,20 @@
 import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect } from "react";
 
-import { api, quietly, type AnimateRequest, type ImageRef, type Request, type Started } from "@/data/api";
-import { addPending, dropPending, pendingIds, pendingMeta } from "@/data/db/pending";
-import { loadImage, saveRender } from "@/data/db/renders";
+import { api, quietly } from "@/data/api";
+import { dropPending, pendingIds, pendingMeta } from "@/data/db/pending";
+import { saveRender } from "@/data/db/renders";
 import { useSpace, type Space } from "@/data/db/space";
-import {
-  imageRef,
-  openImage,
-  openPreview,
-  openVideo,
-  pngSize,
-  withImages,
-  type Transport,
-} from "@/data/images";
+import { openImage, openPreview, openVideo, pngSize } from "@/data/images";
 import { errorText } from "@/domain/format";
-import { incomplete, isUpscale, type Job, type Sealed } from "@/domain/library/job";
+import { incomplete, isEnhance, isUpscale, type Job, type Sealed } from "@/domain/library/job";
 import { recordOf } from "@/domain/library/record";
-import type { Edit, JobMeta, Params, Render, Upscale } from "@/domain/library/render";
-import { retouchOf } from "@/domain/looks/setup";
-import type { FacePerson } from "@/domain/people/face";
+import type { Params } from "@/domain/library/render";
+import { createSenders } from "@/state/senders";
 import { jobsAtom, viewerAtom } from "@/state/studio";
 import { notify } from "@/ui/notify";
 
 type Store = ReturnType<typeof useStore>;
-/** A person of the face pass and their face photo, when they have one. */
-export type FaceOf = { person: FacePerson; photo?: Blob };
-/** The images a clip is sent beside its start. */
-type ClipImages = { references?: Blob[]; end?: Blob };
 /** Stages that count steps of their own: a step keeps them on screen instead of reading as the render's sampling. */
 const STEPPED = new Set(["swapping", "refining"]);
 
@@ -64,7 +51,10 @@ function createRunner(store: Store, space: Space) {
     const id = lastFrom.get(source);
     lastFrom.delete(source);
     if (!id) return;
-    notify(`${isUpscale(job) ? "Upscaled" : "Edited"}: in the lineage of the image it was made from`, {
+    const [did, what] = isEnhance(job)
+      ? ["Enhanced", "clip"]
+      : [isUpscale(job) ? "Upscaled" : "Edited", "image"];
+    notify(`${did}: in the lineage of the ${what} it was made from`, {
       action: { label: "View", run: () => store.set(viewerAtom, id) },
     });
   };
@@ -91,7 +81,7 @@ function createRunner(store: Store, space: Space) {
       if (meta.then) {
         const u = meta.then;
         await dropPending(id); // now, not in finish: a reload in between would resave it and upscale it twice
-        then = () => upscale(record, u);
+        then = () => send.upscale(record, u);
       }
     } catch (e) {
       // Not finish(): that would delete the server's copy. The job stays listed, so a reload retries the save.
@@ -164,78 +154,10 @@ function createRunner(store: Store, space: Space) {
     }
   };
 
-  /** A render; `face`, the photo its head swap puts on the person, goes as an image reference, as do the face photos
-   * the face pass tells `people` apart by. */
-  const generate = async (p: Request, meta: JobMeta, face?: Blob, people?: FaceOf[]) => {
-    const r = await withImages(space, async (t) =>
-      api.generate(t.wire, {
-        ...p,
-        ...(face ? { reference: await imageRef(t, face) } : {}),
-        ...(people
-          ? {
-              face_people: await Promise.all(
-                people.map(async ({ person: { text, loras, side }, photo }) => ({
-                  text,
-                  loras,
-                  side,
-                  ...(photo ? { face: await imageRef(t, photo) } : {}),
-                })),
-              ),
-            }
-          : {}),
-      }),
-    );
-    await addPending(space, r.id, meta);
-    attach(r.id);
-    return r;
-  };
-
-  /** A clip, a new work like a render: from words, from the image it starts on (`meta.from`), which it is linked to, or from `references`, in the order the script counts them. */
-  const animate = async (a: AnimateRequest, meta: JobMeta, { references = [], end }: ClipImages = {}) => {
-    const png = meta.from && (await loadImage(space, meta.from.id));
-    const r = await withImages(space, async (t) => {
-      const [image, last] = [png && (await imageRef(t, png)), end && (await imageRef(t, end))];
-      const refs = await Promise.all(references.map((b) => imageRef(t, b)));
-      return api.animate(t.wire, { ...a, image, last, references: refs.length ? refs : undefined });
-    });
-    await addPending(space, r.id, meta);
-    attach(r.id);
-    return r;
-  };
-
-  /** The image goes to the studio, which runs graphs.upscale: SeedVR2, after a retouch when there is a prompt. */
-  const upscale = async (r: Render, u: Upscale, stopAfter?: boolean): Promise<Started> => {
-    const retouch = retouchOf(r, u);
-    const png = await loadImage(space, r.id);
-    const res = await withImages(space, async (t) =>
-      api.upscale(t.wire, {
-        image: await imageRef(t, png),
-        megapixels: u.megapixels,
-        seed: r.seed,
-        retouch,
-        stop_after: stopAfter,
-      }),
-    );
-    await addPending(space, res.id, { upscaleOf: r, upscale: u });
-    attach(res.id, true, r.id);
-    return res;
-  };
-
-  /** An edit of a render (a repaint, People): `send` starts it with the render's image as sent; the result links back
-   * to it in its lineage. */
-  const edit = async (r: Render, e: Edit, send: (t: Transport, image: ImageRef) => Promise<Started>) => {
-    const png = await loadImage(space, r.id);
-    const res = await withImages(space, async (t) => send(t, await imageRef(t, png)));
-    await addPending(space, res.id, { editOf: r, edit: e });
-    attach(res.id, true, r.id);
-    return res;
-  };
+  const send = createSenders(space, attach);
 
   return {
-    generate,
-    animate,
-    upscale,
-    edit,
+    ...send,
     cancel: (id: string) => api.cancel(id).catch(() => finish(id)),
     dismiss: (id: string) => setJobs((js) => js.filter((j) => j.id !== id)),
     resume,
@@ -287,6 +209,7 @@ export function useJobs() {
     generate: runner?.generate ?? notRunning,
     animate: runner?.animate ?? notRunning,
     upscale: runner?.upscale ?? notRunning,
+    enhance: runner?.enhance ?? notRunning,
     edit: runner?.edit ?? notRunning,
     cancel: (id: string) => void runner?.cancel(id),
     dismiss: (id: string) => runner?.dismiss(id),

@@ -1,6 +1,6 @@
 // The studio endpoint (comfy_modal/studio/api). Same origin, so the key cookie rides along.
 
-import type { Clip, Hold, Lora, Params } from "@/domain/library/render";
+import type { Clip, Enhance, Hold, Lora, Params } from "@/domain/library/render";
 import type { Catalog } from "@/domain/looks/catalog";
 import type { Download, Found, Kind, Site } from "@/domain/looks/download";
 import type { Pass } from "@/domain/looks/setup";
@@ -52,6 +52,8 @@ export const UPSCALE_MEGAPIXELS = [2, 4, 8] as const; // as graphs.UPSCALE_MEGAP
 export const FACE_FAMILIES: readonly string[] = ["krea2"]; // as graphs.HEADSWAP_FAMILIES: the head swap is a Krea 2 LoRA
 /** A pass that goes lightly over what another drew, at `denoise`; `negative` only for its own model's. */
 export type FinishPass = Pass & { negative?: string; denoise: number };
+/** A finished clip made sharper, smoother or both (graphs.enhance). */
+export type EnhanceRequest = Enhance & { clip: ImageRef; seconds: number; stop_after?: boolean };
 /** Repaint the masked part of an image (graphs.inpaint): Z-Image's inpainting draws `prompt` there, then optionally
  * another setup finishes it; a face photo's head swap runs on the finish's Krea 2. */
 export type InpaintRequest = {
@@ -168,6 +170,7 @@ export const api = {
   generate: (key: WrappedKey, p: Request) => post<Started>("/api/generate", { ...p, key }),
   upscale: (key: WrappedKey, u: UpscaleRequest) => post<Started>("/api/upscale", { ...u, key }),
   animate: (key: WrappedKey, a: AnimateRequest) => post<Started>("/api/animate", { ...a, key }),
+  enhance: (key: WrappedKey, e: EnhanceRequest) => post<Started>("/api/enhance", { ...e, key }),
   inpaint: (key: WrappedKey, i: InpaintRequest) => post<Started>("/api/inpaint", { ...i, key }),
   /** One person's fitted body as depth, by their face's box (none: whoever is likeliest): what dressing holds to. */
   body: (key: WrappedKey, image: ImageRef, box: [number, number, number, number] | null) =>

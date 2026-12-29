@@ -66,15 +66,19 @@ export async function pngSize(blob: Blob) {
 
 const isPng = async (blob: Blob) => new Uint8Array(await blob.slice(0, 1).arrayBuffer())[0] === 0x89;
 
-/** A PNG (or a JPEG face photo) as the studio's reference to its sealed copy. */
-export async function imageRef(t: Transport, image: Blob): Promise<ImageRef> {
+/** A PNG (or a JPEG face photo, or a clip with its `size`) as the studio's reference to its sealed copy. */
+export async function imageRef(
+  t: Transport,
+  image: Blob,
+  size?: { width: number; height: number },
+): Promise<ImageRef> {
   const hash = await sha256(image);
   let ref = t.sent.get(hash);
   if (!ref) {
     const sealed = new Blob([await sealWire(t.key, await image.arrayBuffer())], {
       type: "application/octet-stream",
     });
-    ({ ref } = await api.putImage(sealed, (await isPng(image)) ? await pngSize(image) : undefined));
+    ({ ref } = await api.putImage(sealed, (await isPng(image)) ? await pngSize(image) : size));
     t.sent.set(hash, ref);
   }
   return { ref };

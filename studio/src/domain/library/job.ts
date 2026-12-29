@@ -26,6 +26,8 @@ export function incomplete(params: Params | undefined, got: Sealed) {
 export const running = (j: Job) => !j.error;
 export const isUpscale = (j: Job) => j.params?.family === "seedvr2";
 
+export const isEnhance = (j: Job) => j.params?.family === "enhance";
+
 export function status(job: Job, booted?: boolean) {
   switch (job.stage) {
     case "loading":
@@ -50,6 +52,10 @@ export function status(job: Job, booted?: boolean) {
       return "Comparing the faces";
     case "decoding":
       return "Decoding";
+    case "smoothing":
+      return "Smoothing";
+    case "sharpening":
+      return "Sharpening";
     case "saving":
       return "Writing the clip";
     default:
