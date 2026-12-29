@@ -3,7 +3,7 @@
 # A file of its own so Dependabot's pip ecosystem watches it: uv.lock covers only the laptop's tools.
 comfy-cli==1.30.0
 huggingface_hub[hf-xet]==2.7.0
-insightface==2.1
+insightface==2.2
 onnxruntime==1.32.0
 cryptography==51.0.1
 # Security fixes over what ComfyUI's requirements resolved to: aiohttp is its web server, which faces the internet.
