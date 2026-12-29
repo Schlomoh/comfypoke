@@ -42,7 +42,17 @@ export const renameWorkspace = (id: string, name: string) => db.workspaces.updat
 export async function deleteWorkspace(id: string) {
   await db.transaction(
     "rw",
-    [db.workspaces, ...renderTables, db.chars, db.drafts, db.pending, db.faces, db.edits, db.albums],
+    [
+      db.workspaces,
+      ...renderTables,
+      db.chars,
+      db.drafts,
+      db.pending,
+      db.faces,
+      db.edits,
+      db.albums,
+      db.tokens,
+    ],
     async () => {
       const shots = await db.shots.where("ws").equals(id).primaryKeys();
       await Promise.all(renderTables.map((t) => t.bulkDelete(shots)));
@@ -52,6 +62,7 @@ export async function deleteWorkspace(id: string) {
         db.faces.where("ws").equals(id).delete(),
         db.edits.where("ws").equals(id).delete(),
         db.albums.where("ws").equals(id).delete(),
+        db.tokens.where("ws").equals(id).delete(),
       ]);
       await Promise.all([db.drafts.delete(id), db.workspaces.delete(id)]);
     },

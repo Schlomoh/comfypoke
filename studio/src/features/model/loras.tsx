@@ -72,10 +72,7 @@ export function Loras() {
         ))}
       </div>
       {catalog.loras.length === 0 && (
-        <Note>
-          No LoRAs on the volume yet. Upload one with{" "}
-          <code className="font-mono text-muted">tools/sync.sh lora file.safetensors{asks && " --h3"}</code>.
-        </Note>
+        <Note>No LoRAs on the volume yet: Download a model, below, brings one.</Note>
       )}
       {unused.length > 0 && (
         <Select

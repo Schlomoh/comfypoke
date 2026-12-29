@@ -77,7 +77,8 @@ async def start(request: Request):
     if not links.trusted(url, allowed):
         raise HTTPException(400, "downloads come from civitai.com and huggingface.co only")
     folder = sources.KINDS[kind]
-    going = [d for d in await _listed() if d["state"] == "running"]
+    listed = await _listed()
+    going = [d for d in listed if d["state"] == "running"]
     if any(d["name"] == name for d in going):
         raise HTTPException(409, f"{name} is being downloaded already")
     if len(going) >= config.STUDIO_MAX_DOWNLOADS:
@@ -87,6 +88,9 @@ async def start(request: Request):
     signed = await _asked(links.signed_url, url, _token(body), allowed)
     ticket, now = str(uuid.uuid4()), time.time()
     entry = {"name": name, "kind": kind, "state": "running", "done": 0, "total": 0, "rate": 0, "started": now, "at": now}
+    for d in listed:
+        if d["name"] == name:  # an earlier try, which ended
+            await _book().pop.aio(d["id"], None)
     await _book().put.aio(ticket, entry)  # before the call, which adds to it
     try:
         await modal.Function.from_name(config.APP_NAME, "download").spawn.aio(ticket, signed, folder, name)

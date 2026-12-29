@@ -34,7 +34,7 @@ def site(link: str) -> str:
 
 
 def find(link: str, token: str | None) -> dict:
-    link = link.strip()
+    link = re.sub(r"^(?=(www\.)?(civitai\.\w+|huggingface\.co|hf\.co)/)", "https://", link.strip())  # as an address bar shows it
     return _civitai(link, token) if site(link) == CIVITAI else _hugging_face(link, token)
 
 

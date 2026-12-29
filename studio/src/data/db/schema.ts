@@ -61,6 +61,7 @@ export const db = new Dexie("studio") as Dexie & {
   chunks: EntityTable<Chunk, "id">; // and the presets in them
   meta: EntityTable<{ key: string; value: unknown }, "key">; // "seen": the built-in presets seeded already
   edits: EntityTable<Row, "id">; // what the Edit tab made on each image, by its id, and the tab's choices (edits.ts)
+  tokens: EntityTable<Row, "id">; // the model sites' download tokens, sealed; in no backup (tokens.ts)
   albums: EntityTable<Row, "id">; // the library's folders, sealed: an image names its album in its own record
 };
 
@@ -180,6 +181,8 @@ db.version(9).stores({ edits: "id, ws" });
 db.version(10).stores({ albums: "id, ws" });
 // Clips (domain/library/render.ts Render.video).
 db.version(11).stores({ videos: "id" });
+// Download tokens (tokens.ts).
+db.version(12).stores({ tokens: "id, ws" });
 /** Where one render lives, each under its id: whatever deletes renders empties all of these. */
 export const renderTables = [db.shots, db.thumbs, db.images, db.videos];
 // Another tab purged everything (deleted the database): this one must not quietly recreate it

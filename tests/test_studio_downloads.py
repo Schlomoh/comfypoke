@@ -81,6 +81,8 @@ def test_a_file_is_not_downloaded_over_another_nor_twice_nor_three_at_once():
     assert _call("POST", "/api/downloads", GOOD, _Book(two))[0].status_code == 429
     quiet = {k: {**v, "at": time.time() - 999} for k, v in two.items()}  # both died with their containers
     assert _call("POST", "/api/downloads", GOOD, _Book(quiet))[0].status_code == 200
+    r, book, _, _ = _call("POST", "/api/downloads", GOOD, _Book({"a": {**going, "state": "failed", "name": "x.safetensors"}}))
+    assert list(dict.keys(book)) == [r.json()["id"]]  # the try that failed is gone from the list
 
 
 def test_a_link_that_leads_nowhere_starts_nothing_and_says_why():
@@ -103,7 +105,7 @@ VERSION = {"id": 7, "name": "v2", "baseModel": "MiniMax H3", "trainedWords": ["s
     {"id": 3, "name": "walk.zip", "sizeKB": 1, "type": "Model"}]}
 
 
-@pytest.mark.parametrize("link", ["https://civitai.com/models/5/walk?modelVersionId=7", "https://civitai.com/models/5", "https://www.civitai.com/model-versions/7",
+@pytest.mark.parametrize("link", ["https://civitai.com/models/5/walk?modelVersionId=7", "https://civitai.com/models/5", "civitai.com/models/5", "https://www.civitai.com/model-versions/7",
                                   "https://civitai.red/api/download/models/7?type=Model"])
 def test_a_civitai_link_leads_to_its_files(link):
     asked = []
@@ -127,7 +129,7 @@ def test_a_hugging_face_link_leads_to_a_file_a_folder_or_all_of_it():
     with mock.patch.object(links, "read_json", lambda url, *a: asked.append(url) or tree):
         find = lambda link: [(f["name"], f["kind"]) for f in _sources().find(link, None)["files"]]  # noqa: E731
         both = [("m h3.safetensors", "checkpoint"), ("l.safetensors", "lora")]
-        assert find("a/b") == find("https://huggingface.co/a/b") == both
+        assert find("a/b") == find("https://huggingface.co/a/b") == find("huggingface.co/a/b") == both
         assert find("https://huggingface.co/a/b/tree/main/loras") == find("https://hf.co/a/b/blob/main/loras/l.safetensors?download=true") == both[1:]
         assert _sources().find("a/b", None)["files"][0]["url"] == "https://huggingface.co/a/b/resolve/main/diffusion_models/m%20h3.safetensors"
     assert set(asked) == {"https://huggingface.co/api/models/a/b/tree/main?recursive=true"}

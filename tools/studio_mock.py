@@ -256,7 +256,7 @@ async def spawn(ticket, url, folder, name):
 
 def found(link, token):
     """Civitai with a token only, and Hugging Face, each with one model whatever the link."""
-    if sources.site(link) == sources.CIVITAI:
+    if "civitai" in link:
         if not token:
             raise links.LinkError("it is not there, or the site wants a token for it, or refused the one it got")
         return {"title": "Slow Walk · v2", "base": "MiniMax H3", "family": "h3", "triggers": ["sl0w walk"], "files": [
