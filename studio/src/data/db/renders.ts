@@ -171,7 +171,10 @@ export function useObjectUrl(blob?: Blob) {
     const u = URL.createObjectURL(blob);
     // oxlint-disable-next-line react/set-state-in-effect -- the URL is a resource this effect owns and revokes
     setUrl(u);
-    return () => URL.revokeObjectURL(u);
+    return () => {
+      URL.revokeObjectURL(u);
+      setUrl(undefined); // or the next picture would first be shown under this address, already let go of
+    };
   }, [blob]);
   return blob ? url : undefined;
 }
