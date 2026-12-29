@@ -30,6 +30,14 @@ def client(signed_in=True) -> TestClient:
     return c
 
 
+def upload(width: int, height: int) -> dict:
+    """The reference of a stand-in for a sealed image of this size. Its bytes are its size's own: the studio knows an
+    image by its hash, so two sizes sharing bytes would be one image."""
+    r = client().post(f"/api/images?w={width}&h={height}", content=f"sealed {width}x{height} ".encode() * 8, headers={"Origin": SELF})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
 def test_login_sets_a_derived_token_not_the_key():
     r = client(False).post("/api/login", json={"key": KEY}, headers={"Origin": SELF})
     assert r.status_code == 200

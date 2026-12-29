@@ -8,7 +8,7 @@ import pytest
 from fastapi import HTTPException
 
 from comfy_modal import config
-from tests.test_studio_gate import SELF, client, gate, images, inputs, jobs, runner
+from tests.test_studio_gate import SELF, client, gate, images, inputs, jobs, runner, upload
 
 GOOD = {"unet": "z_image_turbo_bf16.safetensors", "prompt": "a cat"}
 
@@ -66,15 +66,17 @@ def test_bad_render_input_is_a_400(bad):
 
 
 HALF, HUGE = "\ud800", 10**400
+
+
 @pytest.mark.parametrize("route, bad", [
-    ("generate", {"loras": [{"name": HALF, "strength": 1}]}), ("generate", {"unet": HALF + ".safetensors"}), ("generate", {"negative": HALF}),
+    ("generate", {"prompt": HALF}), ("generate", {"loras": [{"name": "a", "strength": HUGE}]}), ("generate", {"loras": [{"name": HALF, "strength": 1}]}), ("generate", {"unet": HALF + ".safetensors"}), ("generate", {"negative": HALF}),
     ("animate", {"loras": [{"name": HALF, "strength": 1}]}), ("inpaint", {"target": HALF}), ("mask", {"text": HALF}),
     ("generate", {"steps": HUGE}), ("generate", {"cfg": HUGE}), ("generate", {"face_pass": HUGE}), ("generate", {"width": float("inf")}),
     ("generate", {"finish": {**GOOD, "denoise": HUGE}}), ("upscale", {"megapixels": HUGE}), ("upscale", {"retouch": {"denoise": HUGE}}),
     ("mask", {"points": {"positive": [{"x": float("inf"), "y": 1}]}}), ("body", {"box": [0, 0, float("inf"), 1]}), ("generate", {"cfg": float("nan")}),
 ])
 def test_no_route_starts_a_job_on_a_value_no_field_holds(route, bad):
-    ref = client().post("/api/images?w=1024&h=1024", content=b"another" * 8, headers={"Origin": SELF}).json()
+    ref = upload(1024, 1024)
     body = {**GOOD, "key": {"key": "k", "kid": images.TRANSPORT_KID}, "image": ref, "mask": ref, "seconds": 5, "quality": "fast", "text": "a cat", **bad}
     with mock.patch.object(runner, "_run", mock.AsyncMock()), mock.patch.object(runner.awake, "hold"), mock.patch.dict(jobs.jobs, clear=True):
         r = client().post(f"/api/{route}", content=json.dumps(body), headers={"Origin": SELF, "Content-Type": "application/json"})

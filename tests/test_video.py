@@ -10,7 +10,7 @@ import pytest
 from comfy_modal import seal
 from comfy_modal.studio import graph, graphs
 from tests.samples import IMG
-from tests.test_studio_gate import SELF, client, images, jobs, runner
+from tests.test_studio_gate import SELF, client, images, jobs, runner, upload
 
 GOOD = {"prompt": "she waves", "seconds": 5, "quality": "fast", "width": 4, "height": 5}
 
@@ -68,7 +68,7 @@ def test_the_route_starts_a_clip_from_words_or_an_image():
     assert r.status_code == 200 and (s["params"]["width"], s["params"]["height"]) == (768, 960)
     assert s["params"]["video"] == {"seconds": 5, "quality": "fast", "sound": ""}
     assert s["params"]["family"] == "h3" and not _of(s["graph"], "StudioImageBase64")
-    ref = client().post("/api/images?w=1600&h=900", content=b"sealed" * 8, headers={"Origin": SELF}).json()
+    ref = upload(1600, 900)
     r, s = _post({**GOOD, "image": ref})
     assert r.status_code == 200 and (s["params"]["width"], s["params"]["height"]) == graphs.canvas(1600, 900)  # the image's shape, not the body's
     assert _of(s["graph"], "StudioImageBase64")
@@ -92,7 +92,7 @@ def test_a_deploy_without_the_model_offers_and_starts_none():
 
 
 def test_what_a_clip_keeps_of_its_image_is_the_users_to_say():
-    ref = client().post("/api/images?w=1600&h=900", content=b"sealed" * 8, headers={"Origin": SELF}).json()
+    ref = upload(1600, 900)
     said = lambda **more: (lambda s: (_of(s["graph"], "MiniMaxH3ImageToVideo")[0]["prompt"], s["params"]["video"].get("keep")))(_post({**GOOD, **more})[1])  # noqa: E731
     prompt, kept = said(image=ref)
     assert f"continues, keeping {graphs.KEEP}. " in prompt and kept == graphs.KEEP
