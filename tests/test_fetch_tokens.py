@@ -1,5 +1,6 @@
 """comfy_modal/links.py: a download token goes only to its own hosts, and Modal gets the signed CDN link, never the token
 (security review S8). comfy_modal/fetch.py: only safetensors and gguf unless asked (S22)."""
+import http.client
 import re
 import sys
 from pathlib import Path
@@ -57,6 +58,23 @@ def test_a_signed_link_on_the_tokens_own_host_needs_no_token():
     with web:
         assert links.signed_url(page, "secret", CIVITAI) == signed
     assert (signed, "secret") not in seen
+
+
+@pytest.mark.parametrize("answer", [(503, "text/plain", ""), _to("https://civitai.com/elsewhere")])
+def test_past_the_first_question_the_token_goes_only_where_it_is_asked_for(answer):
+    page, signed = "https://civitai.com/api/download/models/1", "https://b2.civitai.com/file/m.safetensors"
+    web, seen = _web({(page, True): _to(signed), (signed, False): answer, ("https://civitai.com/elsewhere", False): (404, "text/plain", "")})
+    with web, pytest.raises(links.LinkError):
+        links.signed_url(page, "secret", CIVITAI)
+    assert [u for u, token in seen if token] == [page]
+
+
+@pytest.mark.parametrize("broken", [http.client.RemoteDisconnected("x"), http.client.InvalidURL("bad /m?sig=secret"), OSError("/m?sig=secret"), TimeoutError()])
+def test_a_broken_answer_is_an_error_without_the_link(broken):
+    with mock.patch.object(links.urllib.request, "build_opener", return_value=mock.Mock(open=mock.Mock(side_effect=broken))), \
+            pytest.raises(links.LinkError, match="could not reach huggingface.co") as e:
+        links._ask(FILE, "secret")
+    assert "secret" not in str(e.value)
 
 
 def test_a_public_file_needs_no_token():

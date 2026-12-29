@@ -4,6 +4,7 @@ URL for that one file. That URL is what Modal downloads from (fetch.py), so the 
 The token is sent as a header, only to its own host (config.TOKEN_HOSTS) over https, and only where it is needed: past the
 first request a URL is tried without it first, as Civitai signs URLs on a subdomain of its own (b2.civitai.com) too.
 Standard library only: tools/fetch.py runs this on the laptop, the studio (studio/api/downloads.py) in its container."""
+import http.client
 import urllib.error
 import urllib.request
 from urllib.parse import urljoin, urlparse
@@ -41,8 +42,8 @@ def _ask(url: str, token: str | None) -> tuple[int, str, str]:
     except urllib.error.HTTPError as e:
         with e:
             return e.code, e.headers.get_content_type(), e.headers.get("Location") or ""
-    except (urllib.error.URLError, TimeoutError) as e:
-        raise LinkError(f"could not reach {urlparse(url).hostname}: {getattr(e, 'reason', e)}")
+    except (OSError, http.client.HTTPException) as e:  # by its type only: the text can have the signed link in it
+        raise LinkError(f"could not reach {urlparse(url).hostname} ({type(e).__name__})") from None
 
 
 def signed_url(url: str, token: str | None, allowed: set[str]) -> str:
@@ -57,7 +58,7 @@ def signed_url(url: str, token: str | None, allowed: set[str]) -> str:
             status, kind, location = _ask(url, None)
             if status == 200 and kind != "text/html":
                 return url
-        if token:
+        if token and (not hop or status in (200, 401, 403)):  # 200: a web page, to sign in on
             status, kind, location = _ask(url, token)
         if status in (301, 302, 303, 307, 308) and location:
             url = urljoin(url, location)
