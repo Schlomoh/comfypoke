@@ -1,17 +1,17 @@
 // Putting settings back into the recipe being edited: a render's, for Reuse, and those Animate replaced, for its Undo.
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import { movesIn, sayMove, type Move } from "@/domain/recipe/camera-move";
+import { moveOf, movesIn, sayMove, type Move } from "@/domain/recipe/camera-move";
 import {
   endWaiting,
   inUse,
   phrase,
   withReferences,
+  type Phrase,
   type Recipe,
   type Reference,
 } from "@/domain/recipe/recipe";
 import { ofSomebody, rehomed } from "@/domain/recipe/references";
-import { sameText } from "@/domain/recipe/versions";
 
 /** The recipe with what a clip was made with. Only what it was made of comes back: from an image, the people and the scene
  * written now stay; from references they are part of it, also under a prompt by hand. The image settings always stay. */
@@ -88,10 +88,46 @@ export const ending = (now: Recipe, end: string): Recipe => ({
   video: { ...withReferences(now.video, false), end, shots: [], written: null },
 });
 
+const BY_THE_END = "by the end, ";
+/** A phrase of Motion as a pair puts it there. It is the pair's for as long as nobody changes it: its id says how it read. */
+const ofPair = (t: string): Phrase => ({ ...phrase(t), id: `pair:${t}` });
+const fromPair = (p: Phrase) => p.id === `pair:${p.t}` && !p.versions.length;
+/** The Motion row with what a pair put there as it was before. */
+const withPairOf = (now: Recipe, before: Recipe): Recipe => ({
+  ...now,
+  video: {
+    ...now.video,
+    motion: [...now.video.motion.filter((p) => !fromPair(p)), ...before.video.motion.filter(fromPair)],
+  },
+});
+const BACK: Readonly<Record<string, string>> = Object.fromEntries(
+  [
+    ["pushes in", "pulls out"],
+    ["pans left", "pans right"],
+    ["tilts up", "tilts down"],
+  ].flatMap(([a, b]) => [
+    [a, b],
+    [b, a],
+  ]),
+);
+/** What a pair put into Motion, read the other way: the move goes back, and what was so by the end is now so at the start. */
+const backwards = (motion: Phrase[]) =>
+  motion.flatMap((p) => {
+    if (!fromPair(p)) return p;
+    const move = moveOf(p.t);
+    return move ? { ...ofPair(sayMove({ ...move, verb: BACK[move.verb] ?? move.verb })), on: p.on } : [];
+  });
+
 /** Its start and its end the other way round. */
 export const turned = (now: Recipe): Recipe => ({
   ...now,
-  video: { ...now.video, start: now.video.end, end: now.video.start, written: null },
+  video: {
+    ...now.video,
+    start: now.video.end,
+    end: now.video.start,
+    motion: backwards(now.video.motion),
+    written: null,
+  },
 });
 
 /** An end undone: the one before comes back, with the cuts and the prompt by hand it took out. A start picked since stays, and
@@ -114,35 +150,31 @@ export function unended(now: Recipe, before: Recipe): Recipe {
 }
 
 /** The next clip from one image to another, both framed out of one picture: `move` is how the camera gets there, unless one is
- * picked already, and `different` what has changed by then. */
+ * picked already, and `different` what has changed by then. What the pair before it put into Motion goes. */
 export function paired(
   now: Recipe,
   ends: { start: string; end: string },
   how: { move: Move | null; different: string },
 ): Recipe {
-  const said = how.different.trim() && `by the end, ${how.different.trim()}`;
-  const more = [
-    ...(how.move && !movesIn(now.video.motion).length ? [sayMove(how.move)] : []),
-    ...(said && !now.video.motion.some((p) => sameText(p.t, said)) ? [said] : []),
-  ];
+  const motion = now.video.motion.filter((p) => !fromPair(p));
+  const different = how.different.trim();
+  if (how.move && !movesIn(motion).length) motion.push(ofPair(sayMove(how.move)));
+  if (different) motion.push(ofPair(`${BY_THE_END}${different}`));
   const next = ending(animated(now, ends.start), ends.end);
-  return { ...next, video: { ...next.video, motion: [...now.video.motion, ...more.map((t) => phrase(t))] } };
+  return { ...next, video: { ...next.video, motion } };
 }
 
 /** That undone, but for a start or an end picked since. What it put into Motion goes, the rest there stays. */
 export function unpaired(now: Recipe, before: Recipe, made: Recipe): Recipe {
   const { start, end } = made.video;
   if (now.video.start !== start || now.video.end !== end) return now;
-  const had = new Set(before.video.motion.map((p) => p.id));
-  const added = new Set(made.video.motion.map((p) => p.id).filter((id) => !had.has(id)));
-  const back = unended(unanimated(now, before), before);
-  return { ...back, video: { ...back.video, motion: now.video.motion.filter((p) => !added.has(p.id)) } };
+  return withPairOf(unended(unanimated(now, before), before), before);
 }
 
 /** Turned round, undone, unless another start or end was picked since. */
 export const unturned = (now: Recipe, before: Recipe) =>
   now.video.start === before.video.end && now.video.end === before.video.start
-    ? unanimated(now, before)
+    ? withPairOf(unanimated(now, before), before)
     : now;
 
 /** The LoRAs as they are now, with the characters' of before in the place, strength and switch they had: those follow the images

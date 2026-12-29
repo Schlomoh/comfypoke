@@ -174,6 +174,24 @@ describe("a start and an end framed on one picture", () => {
     expect(texts(own)).toEqual(["the camera pans left"]);
     expect(texts(paired(made, ends, { move, different: "she has turned" }))).toEqual(texts(made));
   });
+  it("take the place of what the pair before them said, but not of what was changed by hand", () => {
+    const out = { move: { ...move, verb: "pulls out" }, different: "he smiles" };
+    const next = paired(made, ends, out);
+    expect(texts(next)).toEqual(["she walks in", "the camera pulls out", "by the end, he smiles"]);
+    expect(texts(unpaired(next, made, next))).toEqual(texts(made));
+    const own = made.video.motion.map((p) =>
+      p.t.startsWith("by") ? { ...p, t: "she has turned at last" } : p,
+    );
+    const kept = paired({ ...made, video: { ...made.video, motion: own } }, ends, out);
+    expect(texts(kept)).toContain("she has turned at last");
+  });
+  it("turned round, go back the way they came, and Undo has them as they were", () => {
+    const back = turned(made);
+    expect(texts(back)).toEqual(["she walks in", "the camera pulls out"]);
+    expect(texts(unturned(back, made))).toEqual(texts(made));
+    const own = clip({ ...ends, motion: [phrase("the camera pushes in")] });
+    expect(texts(turned(own))).toEqual(["the camera pushes in"]);
+  });
   it("undone, bring all of it back but what was written since", () => {
     const later = { ...made, video: { ...made.video, motion: [...made.video.motion, phrase("she waves")] } };
     const back = unpaired(later, before, made);

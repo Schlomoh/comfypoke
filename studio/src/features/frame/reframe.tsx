@@ -68,6 +68,7 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
   const one = work.any ? "Reframe" : "Cut it out";
 
   const closed = useRef(new AbortController());
+  const made = useRef(new Map<string, string>());
   useEffect(() => {
     const c = new AbortController();
     closed.current = c;
@@ -77,7 +78,7 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
     const { signal } = closed.current;
     setBusy(true);
     const done = pair
-      ? await makePair(render, photo, { start, end, size, signal })
+      ? await makePair(render, photo, { start, end, size, signal, done: made.current })
       : await make(render, photo, take, { signal, cutOnly });
     if (signal.aborted) return; // another image may be open by now
     if (done) onClose();
