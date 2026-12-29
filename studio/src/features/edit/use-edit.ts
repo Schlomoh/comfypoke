@@ -78,7 +78,7 @@ function useRepaint() {
         api.inpaint(t.wire, {
           image,
           mask: await imageRef(t, mask),
-          target,
+          target: target.slice(0, 200), // as much as the server records
           prompt: text,
           dresser: toPass(dresser.pass),
           finish: finish
