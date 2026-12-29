@@ -153,6 +153,11 @@ export type VideoSettings = {
 } & Record<ClipRow, Phrase[]>;
 /** As graphs.LENGTHS and graphs.QUALITY on the server. */
 export const CLIP_SECONDS = [5, 8, 10] as const;
+/** The turbo setting as the checkpoint changes: on by hand becomes on by itself, which leaves it out over a merged-in one. */
+export const turboAfter = (turbo: boolean | null) => turbo && null;
+/** The settings with the clip made from references, or not: its checkpoint changes with that. */
+export const withReferences = (v: VideoSettings, referenced: boolean): VideoSettings =>
+  v.referenced === referenced ? v : { ...v, referenced, turbo: turboAfter(v.turbo) };
 /** The image a clip has as its first frame, if any. */
 export const startOf = (v: VideoSettings) => (v.referenced ? null : v.start);
 /** Which rows the next Generate reads: a clip from an image leaves the picture's out, as the image already shows them. */

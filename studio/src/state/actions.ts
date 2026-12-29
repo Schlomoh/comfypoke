@@ -11,7 +11,14 @@ import { placeIn } from "@/domain/library/lineage";
 import { isPicture, withUpscales, type Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
 import { EMPTY, fromSize, legacyUnet, phrase, type Recipe } from "@/domain/recipe/recipe";
-import { animated, clipReused, imageReused, referring, unanimated } from "@/domain/recipe/restore";
+import {
+  animated,
+  clipReused,
+  imageReused,
+  referring,
+  unanimated,
+  unreferred,
+} from "@/domain/recipe/restore";
 import { upscaleOf } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
 import {
@@ -116,12 +123,7 @@ export function useImageActions() {
       action: {
         label: "Undo",
         run: () => {
-          const { mode, video } = before;
-          setRecipe((x) => ({
-            ...x,
-            mode,
-            video: { ...x.video, referenced: video.referenced, refs: video.refs },
-          }));
+          setRecipe((x) => unreferred(x, before));
           setTab(tab);
         },
       },

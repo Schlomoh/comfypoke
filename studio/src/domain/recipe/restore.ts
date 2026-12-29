@@ -1,53 +1,73 @@
 // Putting settings back into the recipe being edited: a render's, for Reuse, and those Animate replaced, for its Undo.
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import { inUse, type Recipe, type Reference } from "@/domain/recipe/recipe";
+import { inUse, withReferences, type Recipe, type Reference } from "@/domain/recipe/recipe";
+import { ofSomebody } from "@/domain/recipe/references";
 
-/** The recipe with what a clip was made with. Only the rows it read come back: from an image, the people and the scene
- * written now stay; the image settings always do. */
+/** The recipe with what a clip was made with. Only what it was made of comes back: from an image, the people and the scene
+ * written now stay; from references they are part of it, also under a prompt by hand. The image settings always stay. */
 export function clipReused(now: Recipe, clip: Render): Recipe {
   const { video, cast, scene, together } = parseRecipe(clip.recipe);
   return {
     ...now,
     mode: "video",
     video: { ...video, seed: clip.seed, count: 1 },
-    ...(inUse({ ...now, mode: "video", video }).picture ? { cast, scene, together } : {}),
+    ...(video.referenced || inUse({ ...now, mode: "video", video }).picture ? { cast, scene, together } : {}),
   };
 }
 
-/** An image's recipe as it goes into the editor: what the next clip is set to, and the album worked in, stay. */
-export const imageReused = (now: Recipe, image: Recipe): Recipe => ({
-  ...image,
-  mode: "image",
-  video: now.video,
-  album: now.album,
-});
+/** An image's recipe as it goes into the editor: what the next clip is set to, and the album worked in, stay. A reference
+ * of somebody who is not in it asks again whose it is: a first person has the same id in every recipe. */
+export function imageReused(now: Recipe, image: Recipe): Recipe {
+  const stays = (id: string | null) => {
+    const [was, is] = [now, image].map((r) => r.cast.find((c) => c.id === id));
+    return !!was && was.name === is?.name && was.savedId === is.savedId;
+  };
+  const refs = now.video.refs.map((x) => (stays(x.who) ? x : { ...x, who: null }));
+  return { ...image, mode: "image", video: { ...now.video, refs }, album: now.album };
+}
 
 /** The next clip taking something from an image, a person to begin with; one it takes from already is there once. */
 export const referring = (now: Recipe, image: string): Recipe => ({
   ...now,
   mode: "video",
   video: {
-    ...now.video,
-    referenced: true,
+    ...withReferences(now.video, true),
     refs: now.video.refs.some((x) => x.image === image)
       ? now.video.refs
       : [...now.video.refs, reference(now, image)],
   },
 });
 
+/** That undone; what else was set since stays. */
+export const unreferred = (now: Recipe, { mode, video }: Recipe): Recipe => ({
+  ...now,
+  mode,
+  video: { ...withReferences(now.video, video.referenced), refs: video.refs },
+});
+
+/** The first person no image shows yet. */
+const unshown = ({ cast, video }: Recipe) =>
+  cast.find((c) => !c.face && !video.refs.some((x) => x.use === "person" && x.who === c.id));
+
 /** A reference as it is added: of the first person nothing shows yet, and once everybody is shown, a place. */
-export function reference({ cast, video }: Recipe, image: string): Reference {
-  const shown = (id: string) => video.refs.some((x) => x.use === "person" && x.who === id);
-  const who = cast.find((c) => !c.face && !shown(c.id));
+export function reference(r: Recipe, image: string): Reference {
+  const who = unshown(r);
   return { id: crypto.randomUUID(), image, use: who ? "person" : "place", who: who?.id ?? null, is: "" };
 }
+
+/** A reference put to another use. One of somebody needs whose it is: whom nothing shows yet, or the first person. */
+export const reused = (r: Recipe, x: Reference, use: Reference["use"]): Reference => ({
+  ...x,
+  use,
+  who: x.who ?? (ofSomebody(use) ? (unshown(r) ?? r.cast[0]).id : null),
+});
 
 /** The next clip started from an image: what was written by hand was for another. */
 export const animated = (now: Recipe, start: string): Recipe => ({
   ...now,
   mode: "video",
-  video: { ...now.video, start, referenced: false, written: null },
+  video: { ...withReferences(now.video, false), start, written: null },
 });
 
 /** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
@@ -64,9 +84,8 @@ export function unanimated(now: Recipe, before: Recipe): Recipe {
     ...now,
     mode: before.mode,
     video: {
-      ...now.video,
+      ...withReferences(now.video, before.video.referenced),
       start: before.video.start,
-      referenced: before.video.referenced,
       written: now.video.written ?? before.video.written,
       loras,
     },

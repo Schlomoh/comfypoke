@@ -6,8 +6,8 @@ import { useFace } from "@/data/db/faces";
 import { useObjectUrl, useThumb } from "@/data/db/renders";
 import { useCatalog } from "@/data/queries";
 import { USES, type Person, type Reference } from "@/domain/recipe/recipe";
-import { whose } from "@/domain/recipe/references";
-import { reference } from "@/domain/recipe/restore";
+import { ofSomebody, whose } from "@/domain/recipe/references";
+import { reference, reused } from "@/domain/recipe/restore";
 import { ImageSource } from "@/features/prompt/image-source";
 import { recipeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -47,7 +47,7 @@ function Card({ of, put, remove }: CardProps) {
   const renders = useAtomValue(rendersAtom);
   const url = useThumb(of.image);
   const gone = renders && !renders.some((r) => r.id === of.image);
-  const owned = of.use === "person" || of.use === "outfit";
+  const owner = whose(recipe, of);
   return (
     <div className="flex items-start gap-3">
       <Tile url={gone ? undefined : url} />
@@ -57,7 +57,10 @@ function Card({ of, put, remove }: CardProps) {
           <Select
             aria-label="What it gives the clip"
             value={of.use}
-            onChange={(e) => put({ use: USES.find((u) => u.value === e.target.value)?.value })}
+            onChange={(e) => {
+              const use = USES.find((u) => u.value === e.target.value)?.value;
+              if (use) put(reused(recipe, of, use));
+            }}
           >
             {USES.map((u) => (
               <option key={u.value} value={u.value}>
@@ -65,12 +68,13 @@ function Card({ of, put, remove }: CardProps) {
               </option>
             ))}
           </Select>
-          {owned && recipe.cast.length > 1 && (
+          {ofSomebody(of.use) && (recipe.cast.length > 1 || !owner) && (
             <Select
               aria-label={of.use === "person" ? "Who it shows" : "Who wears it"}
-              value={whose(recipe, of).id}
+              value={owner?.id ?? ""}
               onChange={(e) => put({ who: e.target.value })}
             >
+              {!owner && <option value="">Whose?</option>}
               {recipe.cast.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

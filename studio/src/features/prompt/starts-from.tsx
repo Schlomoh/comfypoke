@@ -8,8 +8,7 @@ import { useSaved } from "@/data/db/saved";
 import { useCatalog } from "@/data/queries";
 import { describe } from "@/domain/format";
 import { isPicture, type Render } from "@/domain/library/render";
-import { withReferences } from "@/domain/recipe/clip";
-import { inUse } from "@/domain/recipe/recipe";
+import { inUse, withReferences } from "@/domain/recipe/recipe";
 import { KEEP } from "@/domain/recipe/script";
 import { ImageSource, LibraryPicker } from "@/features/prompt/image-source";
 import { References } from "@/features/prompt/references";
@@ -96,9 +95,8 @@ export function StartsFrom() {
   const offered = useCatalog().catalog.video;
   const [picking, setPicking] = useState(false);
   const put = (id: string | null) =>
-    setRecipe((r) => ({ ...r, video: { ...r.video, start: id, referenced: false } }));
-  const referenced = (on: boolean) =>
-    offered && setRecipe((r) => ({ ...r, video: withReferences(r.video, offered, on) }));
+    setRecipe((r) => ({ ...r, video: { ...withReferences(r.video, false), start: id } }));
+  const referenced = (on: boolean) => setRecipe((r) => ({ ...r, video: withReferences(r.video, on) }));
   const from = video.start ? "image" : "words";
   const choose = (to: (typeof FROM)[number]["value"]) => {
     if (to === "references") return referenced(true);

@@ -2,8 +2,8 @@
 import type { VideoModel } from "@/domain/looks/catalog";
 import { runCount } from "@/domain/recipe/batch";
 import { asWritten } from "@/domain/recipe/compose";
-import { ASPECTS, inUse, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
-import { subjects } from "@/domain/recipe/references";
+import { ASPECTS, inUse, type Recipe, type VideoSettings, turboAfter } from "@/domain/recipe/recipe";
+import { ofSomebody, subjects, whose } from "@/domain/recipe/references";
 import { gist } from "@/domain/recipe/script";
 
 type Size = { width: number; height: number };
@@ -50,19 +50,11 @@ export function sampling(v: VideoSettings, video: VideoModel) {
 
 /** The settings with another checkpoint. What was set by hand stays, but for a turbo LoRA over a merged-in one. */
 export function withCheckpoint(v: VideoSettings, video: VideoModel, file: string): VideoSettings {
-  return oneTurbo(
-    v.referenced
-      ? { ...v, refUnet: file === video.references?.unet ? null : file }
-      : { ...v, unet: file === video.unet ? null : file },
-    video,
-  );
+  const next = { ...v, turbo: turboAfter(v.turbo) };
+  return v.referenced
+    ? { ...next, refUnet: file === video.references?.unet ? null : file }
+    : { ...next, unet: file === video.unet ? null : file };
 }
-const oneTurbo = (v: VideoSettings, video: VideoModel) =>
-  v.turbo && merged(v, video) ? { ...v, turbo: null } : v;
-
-/** The settings with the clip made from references, or not: its checkpoint changes with that. */
-export const withReferences = (v: VideoSettings, video: VideoModel, referenced: boolean) =>
-  oneTurbo({ ...v, referenced }, video);
 
 type Quality = VideoModel["qualities"][number];
 /** The steps and turbo of a preset, as this checkpoint has them. */
@@ -85,6 +77,7 @@ export const firstGuess = (seconds: number, steps: number, { width, height }: Si
 function unreferenced(r: Recipe, video: VideoModel, images: Images) {
   if (!video.references) return "this deploy has no model for references";
   if (images === "gone") return "a reference was deleted: take it out";
+  if (r.video.refs.some((x) => ofSomebody(x.use) && !whose(r, x))) return "say whose a reference is";
   const n = subjects(r, asWritten).pictures.length;
   if (!n) return "add a reference, or a face photo to a person";
   return n > video.references.max ? `${n} references: at most ${video.references.max}` : null;
@@ -102,8 +95,10 @@ export function clipBlocked(r: Recipe, video: VideoModel, start: Images) {
   const says = [...r.video.motion, ...r.video.speech].some((p) => p.on && p.t.trim());
   if (inUse(r).rows && start === "image" && !says) return "say what moves";
   if (!gist(r, { lead: [], of: {} })) return "add a phrase to generate";
-  if (video.models.every((m) => m.file !== checkpointOf(r.video, video)))
-    return "its model is no longer on the volume";
+  const file = checkpointOf(r.video, video);
+  if (video.models.every((m) => m.file !== file)) return "its model is no longer on the volume";
+  if (checkpointsFor(r.video, video).every((m) => m.file !== file))
+    return "its model cannot start a clip this way: pick another under Look";
   if (runs > MAX_CLIPS) return `${runs} clips: at most ${MAX_CLIPS} at once, take out versions or seeds`;
   return null;
 }

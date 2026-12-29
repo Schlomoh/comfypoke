@@ -52,11 +52,17 @@ export function useClipTime() {
 
 const REFERENCE_SIDE = 1600; // H3 scales each to the clip's pixel count, a megapixel: more would only take longer to send
 
+const faceOf = (space: Space, r: Recipe, face: string) =>
+  loadFace(space, face).catch(() => {
+    const name = r.cast.find((c) => c.face === face)?.name;
+    throw new Error(`${name}'s face photo is no longer on this device: change or remove it at the person.`);
+  });
+
 /** The images the references are, in the order the prompt counts them. */
 const picturesOf = (space: Space, r: Recipe) =>
   Promise.all(
     subjects(r, asWritten).pictures.map(async (p) =>
-      "face" in p ? loadFace(space, p.face) : shrink(await loadImage(space, p.image), REFERENCE_SIDE),
+      "face" in p ? faceOf(space, r, p.face) : shrink(await loadImage(space, p.image), REFERENCE_SIDE),
     ),
   );
 

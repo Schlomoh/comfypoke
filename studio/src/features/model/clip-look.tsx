@@ -38,7 +38,11 @@ function Checkpoint({ video, offered, put }: Props) {
       }
     >
       <Select mono value={file} onChange={(e) => put(withCheckpoint(video, offered, e.target.value))}>
-        {!model && <option value={file}>{shortName(file)} (not on the volume)</option>}
+        {!fitting.some((m) => m.file === file) && (
+          <option value={file}>
+            {shortName(file)} ({model ? "does not start a clip this way" : "not on the volume"})
+          </option>
+        )}
         <optgroup label="Verified">{fitting.filter((m) => m.verified).map(option)}</optgroup>
         {others.length > 0 && <optgroup label="Unverified, at your own risk">{others.map(option)}</optgroup>}
       </Select>
