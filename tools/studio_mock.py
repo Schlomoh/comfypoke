@@ -58,6 +58,10 @@ def _images(g: dict) -> list[Image.Image]:
     return [Image.open(io.BytesIO(base64.b64decode(n["inputs"]["data"]))) for n in _nodes(g, "StudioImageBase64")]
 
 
+def _scenes(g):
+    return [*_nodes(g, "MiniMaxH3ImageToVideo"), *_nodes(g, "MiniMaxH3ReferenceToVideo")]
+
+
 async def run(payload):
     """Worker.run's encryption included: the images arrive sealed and leave sealed, as on the GPU."""
     key = seal.unwrap(TRANSPORT, payload["key"])
@@ -69,7 +73,7 @@ async def fake(g, pid):
     msg = lambda kind, **d: ("json", {"type": kind, "data": {"prompt_id": pid, **d}})  # noqa: E731
     roles, stages = graph.roles(g), graph.stages(g)
     await asyncio.sleep(float(os.environ.get("MOCK_BOOT", "0")))
-    texts = [n["inputs"].get("text") or n["inputs"].get("prompt") or "" for n in [*_nodes(g, "CLIPTextEncode"), *_nodes(g, "MiniMaxH3ImageToVideo")]]
+    texts = [n["inputs"].get("text") or n["inputs"].get("prompt") or "" for n in [*_nodes(g, "CLIPTextEncode"), *_scenes(g)]]
     if any("fail" in t.lower() for t in texts):
         yield msg("execution_error", exception_message="the mock was asked to fail")
         return
@@ -130,7 +134,7 @@ async def fake(g, pid):
                          ((x, h * 3 // 5), (x - w // 12, h * 9 // 10)), ((x, h * 3 // 5), (x + w // 12, h * 9 // 10))]:
                 d.line((a, b), **line)
     elif "clip" in roles:  # a clip: its first frame, the image it starts from or a flat color
-        scene = _nodes(g, "MiniMaxH3ImageToVideo")[0]["inputs"]
+        scene = _scenes(g)[0]["inputs"]
         canvas = (scene["width"], scene["height"])
         out = images[0].convert("RGB").resize(canvas) if images else Image.new("RGB", canvas, (60, 90, 160))
     elif "upscaler" in roles:  # an upscale: the image comes with the prompt
@@ -202,7 +206,7 @@ class Entry:
 class Models:
     async def _ls(self, path):
         files = {"loras": ("mock_character_v1.safetensors", "mock_style.safetensors", "minimax_h3_mock_walk.safetensors"),
-                 "diffusion_models": ("mock_krea2_remix.safetensors", "mock_h3_remix.safetensors", "mock_h3_turbo_v2.safetensors")}
+                 "diffusion_models": ("mock_krea2_remix.safetensors", "mock_h3_remix.safetensors", "mock_h3_turbo_v2.safetensors", "mock_h3_ref2va_remix.safetensors", "mock_h3_hybrid.safetensors")}
         return [Entry(f"{path}/{n}") for n in files.get(path.rsplit("/", 1)[-1], ())]
 
     def __init__(self):

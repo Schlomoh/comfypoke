@@ -72,6 +72,10 @@ async def body(request: Request) -> dict:
         body.pop(f"{name}_size", None)  # stated with the upload only
         if body.get(name):
             body[name], body[f"{name}_size"] = stored(body[name], name)
+    if body.get("references"):
+        if not isinstance(body["references"], list):
+            raise HTTPException(400, "the references are a list of images")
+        body["references"] = [stored(r, "reference")[0] for r in body["references"]]
     for person in [*(body.get("face_people") or []), *(body.get("people") or [])]:
         if not isinstance(person, dict):
             continue

@@ -133,5 +133,12 @@ def is_h3(file: str) -> bool:
     return bool(_H3.search(file))
 
 
+def h3_modes(file: str) -> dict[str, bool]:
+    """What an H3 checkpoint starts a clip from, by the names its makers give: "ref2va" (or "ref2v") one from references,
+    "hybrid" one that does both, and any other from words or a first frame."""
+    hybrid, references = "hybrid" in file.lower(), "ref2v" in file.lower()
+    return {"frames": hybrid or not references, "references": hybrid or references}
+
+
 def h3_name(file: str) -> str:
     return file if is_h3(file) else f"minimax_h3_{file}"

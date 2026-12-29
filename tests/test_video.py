@@ -9,6 +9,7 @@ import pytest
 
 from comfy_modal import config, seal
 from comfy_modal.studio import graph, graphs
+from comfy_modal.studio.api import video
 from tests.samples import IMG
 from tests.test_studio_gate import SELF, client, images, jobs, runner, upload
 
@@ -114,14 +115,53 @@ def test_a_file_for_h3_is_known_by_its_name(name, h3):
 
 
 def test_h3_files_are_offered_for_clips_and_never_for_images():
-    volume = {"diffusion_models": ["remix_h3_Turbo.safetensors", "my_zit.safetensors"], "loras": ["h3_walk.safetensors", "grain.safetensors"]}
+    volume = {"diffusion_models": ["remix_h3_Turbo.safetensors", graphs.REF, "h3_Hybrid.safetensors", "my_zit.safetensors"], "loras": ["h3_walk.safetensors", "grain.safetensors"]}
     with mock.patch("comfy_modal.studio.api.renders._uploads", mock.AsyncMock(side_effect=lambda folder, *_: volume[folder])):
         listed = client().get("/api/models").json()
     files = [m["file"] for m in listed["models"]]
     assert "my_zit.safetensors" in files and not any(config.is_h3(f) for f in files)
-    assert listed["video"]["models"] == [{"file": graphs.H3, "verified": True, "turbo": False}, {"file": "remix_h3_Turbo.safetensors", "verified": False, "turbo": True}]
+    frames, both = {"frames": True, "references": False}, {"frames": True, "references": True}
+    assert listed["video"]["models"] == [
+        {"file": graphs.H3, "verified": True, "turbo": False, **frames},
+        {"file": graphs.REF, "verified": True, "turbo": False, "frames": False, "references": True},  # once, uploaded by hand too
+        {"file": "remix_h3_Turbo.safetensors", "verified": False, "turbo": True, **frames},
+        {"file": "h3_Hybrid.safetensors", "verified": False, "turbo": False, **both}]
+    assert listed["video"]["references"] == {"unet": graphs.REF, "max": 9}
     assert listed["video"]["first_frame"] == graphs.FIRST_FRAME  # the app shows it as it is sent
     assert listed["loras"] == volume["loras"] and listed["video"]["loras"] == ["h3_walk.safetensors"]
+
+
+def test_from_references_h3_gets_every_image_in_order_and_its_own_model():
+    refs = [upload(64, 64), upload(80, 64)]
+    r, s = _post({**GOOD, "references": refs})
+    g = s["graph"]
+    assert r.status_code == 200 and s["params"]["video"]["references"] == 2 and (s["params"]["width"], s["params"]["height"]) == (768, 960)
+    [scene] = _of(g, "MiniMaxH3ReferenceToVideo")
+    sent = [g[scene[f"ref_images.ref_image_{i}"][0]]["inputs"]["data"] for i in range(2)]
+    assert sent == [images._images[ref["ref"]][0] for ref in refs] and scene["prompt"] == "she waves"  # no first-frame line
+    assert s["params"]["unet"] == _of(g, "UNETLoader")[0]["unet_name"] == graphs.REF
+    assert [n["lora_name"] for n in _of(g, "LoraLoaderModelOnly")] == [graphs.REF_TURBO[0]]
+    assert not _of(g, "MiniMaxH3ImageToVideo") and seal.unlisted(g) == []
+    _, s = _post({**GOOD, "references": refs, "unet": "h3_hybrid.safetensors", "turbo": False})
+    assert _of(s["graph"], "UNETLoader")[0]["unet_name"] == "h3_hybrid.safetensors" and not _of(s["graph"], "LoraLoaderModelOnly")
+
+
+@pytest.mark.parametrize("bad", [{"image": True}, {"n": 10}, {"unet": graphs.H3}, {"references": "x"}, {"references": [1]}, {"references": {"ref": "x"}}])
+def test_references_that_cannot_run_are_a_400(bad):
+    ref = upload(64, 64)
+    body = {**GOOD, "references": [ref] * bad.pop("n", 1), **bad}
+    r, s = _post({**body, "image": ref} if "image" in bad else body)
+    assert r.status_code == 400 and not s, r.text
+
+
+def test_a_checkpoint_for_references_starts_no_clip_from_words_and_a_deploy_without_one_offers_none():
+    r, s = _post({**GOOD, "unet": graphs.REF})
+    assert r.status_code == 400 and "references" in r.text and not s
+    without = [m for m in graphs.models.CATALOG if not m.file.endswith(graphs.REF)]
+    with mock.patch("comfy_modal.studio.api.video.CATALOG", without):
+        r, s = _post({**GOOD, "references": [upload(64, 64)]})
+        assert r.status_code == 400 and not s and video.offered()["references"] is None
+        assert graphs.REF not in [m["file"] for m in video.offered()["models"]]
 
 
 def test_h3_reads_the_script_and_the_library_the_short_prompt():

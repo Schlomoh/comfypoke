@@ -34,7 +34,7 @@ SEALED_CLASSES = frozenset({
     "BasicGuider", "BasicScheduler", "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyLatentImage",
     "EmptySD3LatentImage", "GrowMask", "ImageCompositeMasked", "ImageFromBatch", "ImageScale", "ImageScaleToTotalPixels", "ImageToMask",
     "InpaintCropImproved", "InpaintStitchImproved", "KSampler", "KSamplerSelect", "Krea2EditGroundedEncode", "Krea2EditModelPatch",
-    "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "MiniMaxH3ImageToVideo", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect", "RandomNoise",
+    "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect", "RandomNoise",
     "SAM3DBody_Loader", "SAM3DBody_Predict", "SAM3DBody_Render", "SAM3_Detect", "SamplerCustomAdvanced", "SeedVR2Conditioning",
     "SeedVR2PostProcessing", "SeedVR2Preprocess", "SetLatentNoiseMask", "StudioFaceLabels", "StudioFaceMask",
     "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
