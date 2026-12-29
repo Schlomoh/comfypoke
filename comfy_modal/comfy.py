@@ -1,4 +1,5 @@
 """Start a ComfyUI process in a container and wait until it answers."""
+import asyncio
 import os
 import socket
 import subprocess
@@ -40,3 +41,24 @@ def launch(port: int, extra_args: tuple = ()):
 def log_file(port: int) -> Path:
     """comfy-cli writes the server log here in background mode."""
     return Path(config.COMFY_DIR, "user", f"comfyui_{port}.log")
+
+
+async def frames(ws, quiet: float):
+    """A ComfyUI websocket's messages until it closes, with None whenever `quiet` seconds pass without one."""
+    import aiohttp
+
+    while True:
+        try:
+            m = await ws.receive(timeout=quiet)
+        except asyncio.TimeoutError:
+            yield None
+            continue
+        if m.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED):
+            return
+        yield m
+
+
+async def pending(session, base: str) -> list[str]:
+    """The prompts waiting in ComfyUI's queue behind the one it runs."""
+    async with session.get(f"{base}/queue") as r:
+        return [item[1] for item in (await r.json())["queue_pending"]]

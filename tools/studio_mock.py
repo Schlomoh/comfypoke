@@ -36,7 +36,7 @@ PRIVATE, os.environ[config.TRANSPORT_PUBLIC_ENV] = seal.mint()  # read when the 
 TRANSPORT = seal.load_private(PRIVATE)
 
 from comfy_modal.studio import api as studio_api  # noqa: E402
-from comfy_modal.studio.api import gpu, job  # noqa: E402
+from comfy_modal.studio.api import awake, gpu, job  # noqa: E402
 
 STEP_SECONDS = 0.4
 
@@ -200,6 +200,7 @@ class Models:
 
 
 job.worker = lambda: Worker()
+awake.hold = lambda: None  # nothing stops this one
 modal.Dict.from_name = staticmethod(lambda *a, **k: Heartbeat())
 modal.Volume.from_name = staticmethod(lambda *a, **k: Models())
 gpu.billing.update(at=time.time() + 1e9, data={"used": 0.0, "left": 30.0, "monthly": 30})

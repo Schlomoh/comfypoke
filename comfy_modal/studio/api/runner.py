@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 
 from ... import config, seal
 from .. import graph
-from . import gpu, job
+from . import awake, gpu, job
 
 STREAM_SECONDS = 100  # Modal ends any HTTP response at 150 s; ending it first lets EventSource resume cleanly
 PREVIEW, PNG = 1, 2  # ComfyUI's binary frame: event type PREVIEW_IMAGE, then 1 for a JPEG preview or 2 for the PNG
@@ -43,6 +43,8 @@ async def _stream(j: job.Job, payload: dict):
     try:
         async with _dispatch:  # the worker yields nothing before its own POST /prompt returned
             msg = await _next(j, gen)
+            while msg and msg[0] == "queued":  # held until it runs, so at most one more waits in a Worker call, whose
+                msg = await _next(j, gen)  # timeout (WORKER_CALL_TIMEOUT) counts the waiting too
         if j.cancelled:  # a cancel during the cold boot found nothing to interrupt
             await job.worker().interrupt.remote.aio(j.id)
         while True:
@@ -65,6 +67,8 @@ def _handle(j: job.Job, msg) -> bool:
             j.emit("image" if fmt == PNG else "preview", base64.b64encode(data[8:]).decode())
     elif kind == "json":
         d = data.get("data") or {}
+        if data["type"] == "executing":
+            j.began = j.began or time.time()
         if data["type"] == "executing" and d.get("node") in j.stages:
             j.emit("stage", j.stages[d["node"]])
         elif data["type"] == "progress" and d.get("node") in j.counted:
@@ -72,7 +76,7 @@ def _handle(j: job.Job, msg) -> bool:
         elif data["type"] == seal.SCORE_MESSAGE:  # rebuilt by the worker: the number alone
             j.emit("score", d.get("score"))
         elif data["type"] == "execution_success":
-            j.end("done", {"seconds": round(time.time() - j.started, 1)})
+            j.end("done", {"seconds": round(time.time() - (j.began or j.started), 1)})
         elif data["type"] == "execution_interrupted":
             j.end("failed", {"message": "cancelled"})
         elif data["type"] == "execution_error":
@@ -113,6 +117,7 @@ def start(body: dict, params: dict, prompt: dict, queued: bool = True) -> dict:
     if queued:
         gpu.job_started(body)
     j.task = asyncio.create_task(_run(j, prompt, body["key"]["key"], queued))
+    awake.hold()
     return {"id": j.id, **params}
 
 

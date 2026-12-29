@@ -24,6 +24,7 @@ class Job:
         self.events: list[tuple[str, object]] = []  # an event's index is its SSE id
         self.changed = asyncio.Event()  # replaced on every emit, so each waiter wakes once
         self.started = time.time()
+        self.began = 0.0  # its first node ran: what it took counts from here, without the queue or a cold boot
         self.ended = 0.0
         self.cancelled = False  # asked before the worker had the prompt: interrupted once it does
         self.task: asyncio.Task | None = None

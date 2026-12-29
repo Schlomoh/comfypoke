@@ -209,7 +209,11 @@ class Worker:
                                 error = error.get("type") if isinstance(error, dict) else "invalid prompt"
                             yield _error(pid, json.dumps(error) + "\n" + json.dumps(errors), "ValidationError")
                             return
-                    async for m in ws:
+                    async for m in comfy.frames(ws, config.QUEUE_BEAT_SECONDS):
+                        if m is None:  # quiet: waiting behind a long job must not read as a wedged worker (WORKER_TIMEOUT_SECONDS)
+                            if pid in await comfy.pending(s, BASE):
+                                yield ("queued", None)
+                            continue
                         if m.type == aiohttp.WSMsgType.BINARY:
                             yield ("bytes", seal.seal_frame(key, m.data) if key else m.data)
                             continue
@@ -274,9 +278,7 @@ class Worker:
 
         async with aiohttp.ClientSession() as s:
             if prompt_id:
-                async with s.get(f"{BASE}/queue") as r:
-                    pending = [item[1] for item in (await r.json())["queue_pending"]]
-                if prompt_id in pending:
+                if prompt_id in await comfy.pending(s, BASE):
                     self.dequeued.add(prompt_id)
                     async with s.post(f"{BASE}/queue", json={"delete": [prompt_id]}):
                         pass
