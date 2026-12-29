@@ -40,6 +40,10 @@ FALLBACK_IDLE_SECONDS = 120  # a worker on anything but GPUS[0]; keep-warm still
 # cold plus a 4 MP pass took over 300 s. This long without any message means
 # the worker is wedged: the relay interrupts the prompt and reports an error.
 WORKER_TIMEOUT_SECONDS = 900
+# A prompt waiting in ComfyUI's queue hears nothing either, for as long as the one ahead runs, and a long video can
+# take more than those 900 s. The worker says "queued" this often while it waits, so a prompt in
+# ComfyUI's queue times out only behind a wedged one. One still waiting for a Worker slot (max_inputs) says nothing.
+QUEUE_BEAT_SECONDS = 60
 
 # Modal's own ceiling on one Worker call, which is a different thing from the watchdog above: the
 # watchdog fires on silence, and a render that streams progress every step is never silent, so
@@ -50,8 +54,10 @@ WORKER_CALL_TIMEOUT = 3600
 
 # The phone app's endpoint (comfy_modal/studio/endpoint.py). A render keeps running after the phone drops
 # its connection, and the image waits in that container's memory until the phone fetches it. A
-# running render is not a Modal input, so a phone locked mid-render sends nothing and the window
-# below is all that keeps the container: it must outlast WORKER_TIMEOUT_SECONDS plus a cold boot.
+# running render is not a Modal input, and a phone locked mid-render sends nothing: while any job runs the
+# container asks itself for a page this often (studio/api/awake.py), or a few queued videos would outlast the window
+# below and be lost with it. After the last job the window holds it for STUDIO_JOB_TTL and a bit.
+STUDIO_AWAKE_SECONDS = 300
 # Idle, a quarter CPU for 20 minutes is about a cent.
 # The GUI's "Keep awake" holds the GPU warm and billed; the relay refuses anything longer. Its longest option is 2 h.
 KEEP_WARM_MAX_MINUTES = 120

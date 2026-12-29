@@ -73,6 +73,7 @@ class Worker:
         self.log.seek(0, 2)
         self.log_owner = None  # prompt_id of the one run that tails the log (overlapping runs would duplicate lines)
         self.dequeued = set()  # prompt_ids that interrupt() removed from ComfyUI's pending queue
+        self.heard = time.time()  # ComfyUI's last message to any run: long ago while one runs, it is wedged (comfy.held_up)
         self.sealed_active = 0  # keyed runs in progress: while any is, ComfyUI's log goes to no run (log_lines)
         self._beat("warm")
 
@@ -209,7 +210,10 @@ class Worker:
                                 error = error.get("type") if isinstance(error, dict) else "invalid prompt"
                             yield _error(pid, json.dumps(error) + "\n" + json.dumps(errors), "ValidationError")
                             return
-                    async for m in ws:
+                    async for m in comfy.frames(ws, lambda: comfy.held_up(s, BASE, pid, self.heard), self):
+                        if m is None:  # waiting behind a long job must not read as a wedged worker (WORKER_TIMEOUT_SECONDS)
+                            yield ("queued", None)
+                            continue
                         if m.type == aiohttp.WSMsgType.BINARY:
                             yield ("bytes", seal.seal_frame(key, m.data) if key else m.data)
                             continue
@@ -274,9 +278,7 @@ class Worker:
 
         async with aiohttp.ClientSession() as s:
             if prompt_id:
-                async with s.get(f"{BASE}/queue") as r:
-                    pending = [item[1] for item in (await r.json())["queue_pending"]]
-                if prompt_id in pending:
+                if prompt_id in await comfy.pending(s, BASE):
                     self.dequeued.add(prompt_id)
                     async with s.post(f"{BASE}/queue", json={"delete": [prompt_id]}):
                         pass

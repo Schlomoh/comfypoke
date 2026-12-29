@@ -13,7 +13,8 @@ image and previews come back sealed. This container holds no key that opens them
 
 The modules, lowest first: job (the jobs in memory and the worker handle), gate (sign-in, origin and body limits),
 images (sealed images sent once, the request body with them in place), inputs (checks of what a request asks for),
-static (the built app), gpu (the worker's state, stop-after and the GPU controls), runner (a job's run on the worker
+static (the built app), gpu (the worker's state, stop-after and the GPU controls), awake (this container
+kept up while jobs run), runner (a job's run on the worker
 and its event stream), then renders and looks (the routes that start jobs).
 """
 from fastapi import FastAPI
