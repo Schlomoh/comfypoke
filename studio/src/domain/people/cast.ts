@@ -6,10 +6,19 @@ import type { Gender } from "@/domain/presets/gender";
 import { regender } from "@/domain/presets/index";
 import { onto } from "@/domain/recipe/compose";
 import type { Interaction, Person, Phrase, Recipe, Scene } from "@/domain/recipe/recipe";
-import { PERSON_ROWS, ROWS, SCENE_ROWS, type PersonRow, type RowId } from "@/domain/recipe/rows";
+import {
+  CLIP_ROWS,
+  PERSON_ROWS,
+  ROWS,
+  SCENE_ROWS,
+  type ClipRow,
+  type PersonRow,
+  type RowId,
+} from "@/domain/recipe/rows";
 import type { Saved } from "@/domain/recipe/saved";
 
-export type Key = string; // a person's id, or "scene"
+export type Key = string; // a person's id, or "scene", or CLIP for a row of the clip's
+export const CLIP = "clip";
 export type Kind = "person" | "scene";
 /** One row of one tab. */
 export type RowRef = { key: Key; row: RowId };
@@ -19,7 +28,7 @@ type Rows = Partial<Record<RowId, Phrase[]>>;
 export const kindOf = (key: Key): Kind => (key === "scene" ? "scene" : "person");
 const defsOf = (kind: Kind) => (kind === "scene" ? SCENE_ROWS : PERSON_ROWS);
 export function rowDef(id: RowId) {
-  const def = ROWS.find((r) => r.id === id);
+  const def = [...ROWS, ...CLIP_ROWS].find((r) => r.id === id);
   if (!def) throw new Error(`no row ${id}`);
   return def;
 }
@@ -28,8 +37,12 @@ const rowsOf = (o: Owner): Rows => o;
 export const isPerson = (o: Owner): o is Person => "side" in o;
 export const ownerOf = (r: Recipe, key: Key): Owner | undefined =>
   key === "scene" ? r.scene : r.cast.find((c) => c.id === key);
-export const nameOf = (r: Recipe, key: Key) => (key === "scene" ? "Scene" : (ownerOf(r, key)?.name ?? ""));
+export const nameOf = (r: Recipe, key: Key) => {
+  if (key === CLIP) return "Clip";
+  return key === "scene" ? "Scene" : (ownerOf(r, key)?.name ?? "");
+};
 export const phrasesOf = (r: Recipe, { key, row }: RowRef): Phrase[] => {
+  if (key === CLIP) return r.video[row as ClipRow];
   const o = ownerOf(r, key);
   return (o && rowsOf(o)[row]) ?? [];
 };
@@ -53,6 +66,7 @@ export function renameOwner(r: Recipe, key: Key, name: string, savedId?: string 
 
 export function editRow(r: Recipe, { key, row }: RowRef, change: (ps: Phrase[]) => Phrase[]): Recipe {
   const apply = <T extends Owner>(o: T): T => ({ ...o, [row]: change(rowsOf(o)[row] ?? []) });
+  if (key === CLIP) return { ...r, video: { ...r.video, [row]: change(phrasesOf(r, { key, row })) } };
   if (key === "scene") return { ...r, scene: apply(r.scene) };
   return withPerson(r, key, apply);
 }

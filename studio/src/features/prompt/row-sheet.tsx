@@ -3,7 +3,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { usePresets } from "@/data/db/prompt-catalog";
 import { moved } from "@/domain/looks/loras";
-import { nameOf, ownerOf, phrasesOf, rowDef, rowLens } from "@/domain/people/cast";
+import { CLIP, nameOf, ownerOf, phrasesOf, rowDef, rowLens } from "@/domain/people/cast";
 import { PhraseCard } from "@/features/prompt/phrase-card";
 import { RowPicker } from "@/features/prompt/row-picker";
 import { openAtom } from "@/features/prompt/state";
@@ -25,7 +25,7 @@ export function RowSheet() {
   const setTarget = useSetAtom(openAtom);
 
   const at = open?.kind === "row" ? open : null;
-  const shown = at && ownerOf(recipe, at.key) ? at : null;
+  const shown = at && (at.key === CLIP || ownerOf(recipe, at.key)) ? at : null;
   const close = () => {
     if (at) clearEmptied(rowLens(at));
     setOpen(null);

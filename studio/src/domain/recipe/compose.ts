@@ -1,6 +1,6 @@
 import type { Triggers } from "@/domain/looks/loras";
 import { noun, nouns, type Gender } from "@/domain/presets/gender";
-import type { Person, Phrase, Recipe } from "@/domain/recipe/recipe";
+import { inUse, type Person, type Phrase, type Recipe } from "@/domain/recipe/recipe";
 import { PERSON_ROWS } from "@/domain/recipe/rows";
 
 // The prompt as deterministic sentences, as Krea 2 reads its prompt with Qwen3-VL.
@@ -73,17 +73,33 @@ export function portrait(p: Person, wear?: string[], lead: string[] = []) {
   return cap(article(person(p.gender, who, look, worn))) + ".";
 }
 
+type Pick = (p: Phrase) => string;
+const asWritten: Pick = (p) => p.t;
+/** A row's phrases as sent, without what ends them. */
+const chosen = (ps: Phrase[], pick: Pick) =>
+  ps.filter((p) => p.on && p.t.trim()).map((p) => verbatim(pick(p)));
+const sentences = (ps: Phrase[], pick: Pick) =>
+  chosen(ps, pick)
+    .filter(Boolean)
+    .map((s) => cap(s) + ".");
+
 /** The prompt sent. pick gives the text for a phrase: its own, or one of its versions. The stack's own trigger words
- * lead it; a character's start that person's description. */
-export function compose(r: Recipe, triggers: Triggers, pick: (p: Phrase) => string = (p) => p.t) {
-  const on = (ps: Phrase[]) =>
-    ps
-      .filter((p) => p.on && p.t.trim())
-      .map((p) =>
-        pick(p)
-          .trim()
-          .replace(/[\s.,;]+$/, ""),
-      );
+ * lead it; a character's start that person's description. A clip's says what moves after the picture, or instead of it
+ * when it starts from an image, where every trigger word leads as nobody is described. */
+export function compose(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
+  const uses = inUse(r);
+  const words = [...triggers.lead, ...Object.values(triggers.of).flat()];
+  const picture = uses.picture ? pictureOf(r, triggers, pick) : words.map((t) => verbatim(t) + ".").join(" ");
+  const motion = uses.clip ? sentences(r.video.motion, pick) : [];
+  return [picture, ...motion].filter(Boolean).join(" ");
+}
+
+/** What a clip sounds like, which the server puts in a field of its own. */
+export const soundOf = (r: Recipe, pick: Pick = asWritten) =>
+  inUse(r).clip ? sentences(r.video.sound, pick).join(" ") : "";
+
+function pictureOf(r: Recipe, triggers: Triggers, pick: Pick) {
+  const on = (ps: Phrase[]) => chosen(ps, pick);
   // only people with something written, or something to do with another, count: a tab just added is nobody yet
   const here = new Set(r.cast.map((c) => c.id));
   const acts = r.together.filter((i) => here.has(i.from) && here.has(i.to) && on([i]).length);

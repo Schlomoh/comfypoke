@@ -111,7 +111,8 @@ type RowProps = {
   owners: Owner[]; // who it can go to: the look, and each saved character in the cast
   onGive: (to: Owner) => void;
   note: { trigger: string; family?: string } | undefined;
-  off: boolean; // made for another family: listed, not sent
+  off: boolean; // made for another family, or waiting: listed, not sent
+  waits: boolean; // nothing says what it was made for, and this model has to know
   expanded: boolean;
   families: { id: string; label: string }[];
   handle: ReturnType<typeof useReorder>["handle"];
@@ -131,6 +132,7 @@ export function LoraRow({
   onGive,
   note,
   off,
+  waits,
   expanded,
   families,
   handle,
@@ -167,6 +169,7 @@ export function LoraRow({
         ) : (
           <span className="shrink-0 px-1.5 text-[11px] text-faint">{owner}</span>
         )}
+        {waits && <span className="shrink-0 text-[11px] text-warn">made for?</span>}
         {off && madeFor && <span className="shrink-0 text-[11px] text-faint">{madeFor} only</span>}
         <Button
           variant="quiet"
@@ -186,6 +189,7 @@ export function LoraRow({
             trigger={note?.trigger ?? ""}
             onStrength={(strength) => on.put({ strength })}
           />
+          {waits && <Note tone="warn">Say what it was made for: until then clips are made without it.</Note>}
           <div className="flex flex-wrap items-center gap-1.5">
             <Select
               aria-label="Made for"
@@ -193,7 +197,7 @@ export function LoraRow({
               onChange={(e) => void setLoraFamily(l.name, e.target.value)}
               className="min-w-0 flex-1"
             >
-              <option value="">made for any family</option>
+              <option value="">{waits ? "made for…" : "made for any family"}</option>
               {families.map((f) => (
                 <option key={f.id} value={f.id}>
                   made for {f.label}

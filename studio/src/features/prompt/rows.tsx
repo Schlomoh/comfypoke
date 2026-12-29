@@ -5,7 +5,7 @@ import { useAtomValue } from "jotai";
 
 import { sayTogether, type Key } from "@/domain/people/cast";
 import type { Phrase } from "@/domain/recipe/recipe";
-import { PERSON_ROWS, SCENE_ROWS, TOGETHER, type RowId } from "@/domain/recipe/rows";
+import { CLIP_ROWS, PERSON_ROWS, SCENE_ROWS, TOGETHER, type RowId } from "@/domain/recipe/rows";
 import { valuesOf } from "@/domain/recipe/versions";
 import { PersonSetup } from "@/features/prompt/person-setup";
 import { recipeAtom } from "@/state/studio";
@@ -58,6 +58,24 @@ export function Row({
         </Chip>
       </ChipRow>
     </div>
+  );
+}
+
+/** What a clip adds to the picture: what moves and what is heard. */
+export function ClipRows({ onOpen }: { onOpen: (row: RowId, shown?: string) => void }) {
+  const { video } = useAtomValue(recipeAtom);
+  return (
+    <section className="flex flex-col gap-3 border-b border-line px-4 py-3">
+      {CLIP_ROWS.map((row) => (
+        <Row
+          key={row.id}
+          phrases={video[row.id]}
+          label={row.label}
+          hint={row.hint}
+          onOpen={(shown) => onOpen(row.id, shown)}
+        />
+      ))}
+    </section>
   );
 }
 

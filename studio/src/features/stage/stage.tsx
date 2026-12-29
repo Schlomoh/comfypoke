@@ -84,6 +84,7 @@ function Canvas({ job, render, loading }: { job?: Job; render?: Render; loading:
       <RenderView
         render={render}
         held={covered}
+        bar={strip ? "max-lg:hidden" : ""}
         src={url}
         view={view}
         setView={setView}

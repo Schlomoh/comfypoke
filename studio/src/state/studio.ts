@@ -108,6 +108,18 @@ export const bestCountAtom = atom(
     ).length,
 );
 
+/** What a clip would start from: nothing (words alone), an image, one since deleted, or not known while the workspace's
+ * renders are decrypted. */
+export type Start = { state: "none" | "loading" | "gone" } | { state: "image"; render: Render };
+export const startAtom = atom((get): Start => {
+  const { start } = get(recipeAtom).video;
+  if (!start) return { state: "none" };
+  const all = get(rendersAtom);
+  if (!all) return { state: "loading" };
+  const render = all.find((r) => r.id === start);
+  return render ? { state: "image", render } : { state: "gone" };
+});
+
 /** What the stage shows: the focused job, else the focused render, else the newest of either. */
 export const stageAtom = atom((get) => {
   const focus = get(focusAtom);

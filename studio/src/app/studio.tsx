@@ -29,10 +29,11 @@ import { WorkspaceMenu } from "@/features/workspaces/workspace-menu";
 import { useRendersSync } from "@/state/actions";
 import { useAlbumsSync } from "@/state/albums";
 import { useGenerate } from "@/state/generate";
+import { useGenerateClip } from "@/state/generate-clip";
 import { useJobRunner } from "@/state/jobs";
 import { useDraftAutosave } from "@/state/recipe";
 import { useCastLoras } from "@/state/stacks";
-import { stripTab, tabAtom, veilAtom, viewAtom } from "@/state/studio";
+import { recipeAtom, stripTab, tabAtom, veilAtom, viewAtom } from "@/state/studio";
 import { cn } from "@/ui/cn";
 import { PaneSlot } from "@/ui/pane";
 
@@ -96,7 +97,9 @@ export function Studio({ onClose }: { onClose: () => void }) {
   useVeilClass();
   useUpdateNotice();
   useTabChange();
-  const generate = useGenerate();
+  const image = useGenerate();
+  const clip = useGenerateClip();
+  const generate = useAtomValue(recipeAtom).mode === "video" ? clip : image;
   const edit = useEdit();
   const tab = useAtomValue(tabAtom);
   const editing = tab === "edit";

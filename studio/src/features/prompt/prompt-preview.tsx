@@ -2,7 +2,8 @@
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { runCount } from "@/domain/recipe/batch";
-import { compose } from "@/domain/recipe/compose";
+import { compose, soundOf } from "@/domain/recipe/compose";
+import { inUse } from "@/domain/recipe/recipe";
 import { useTriggers } from "@/state/recipe";
 import { layerAtom, recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -29,6 +30,8 @@ export function PromptPreview() {
     p.versions.length ? `${OPEN}${[p.t, ...p.versions].join(" / ")}${CLOSE}` : p.t,
   );
   const plain = compose(recipe, triggers);
+  const sound = soundOf(recipe);
+  const clip = recipe.mode === "video";
   return (
     <section className="flex flex-col gap-2 border-b border-line px-4 py-4">
       <div className="flex items-center justify-between gap-2">
@@ -57,11 +60,14 @@ export function PromptPreview() {
             )
           : "Add a phrase to a row to build the prompt."}
       </p>
+      {clip && <Note>Sound: {sound || "what fits the scene, as nothing is written."}</Note>}
       {(triggers.lead.length > 0 || Object.keys(triggers.of).length > 0) && (
         <Note>
           {triggers.lead.length > 0 && "Starts with the trigger words of the active LoRAs. "}
           {Object.keys(triggers.of).length > 0 &&
-            "A character's LoRA trigger opens that person's description."}
+            (inUse(recipe).picture
+              ? "A character's LoRA trigger opens that person's description."
+              : "The characters' LoRA triggers lead too, as nobody is described.")}
         </Note>
       )}
     </section>

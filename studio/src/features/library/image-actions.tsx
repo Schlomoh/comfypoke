@@ -4,6 +4,7 @@
 import { useAtomValue } from "jotai";
 
 import { useSpace } from "@/data/db/space";
+import { useCatalog } from "@/data/queries";
 import { isPicture, type Render } from "@/domain/library/render";
 import { BestButton } from "@/features/library/best-button";
 import { saveImage } from "@/features/library/files";
@@ -60,10 +61,17 @@ function UpscaleConfirm({ render, className }: { render: Render; className?: str
 
 function More({ render }: { render: Render }) {
   const space = useSpace();
-  const { reuse, edit, remove } = useImageActions();
+  const { reuse, edit, upscaleMany, remove } = useImageActions();
+  const { video } = useCatalog().catalog;
+  const { megapixels } = useAtomValue(recipeAtom).upscale;
   const { moveTo } = useAlbumActions();
   return (
     <Popover trigger="⋯" aria-label="More: move, reuse, save, delete" className="w-12 shrink-0">
+      {video && isPicture(render) && (
+        <MenuItem onClick={() => void upscaleMany([render])} className="sm:hidden">
+          Upscale to {megapixels} MP
+        </MenuItem>
+      )}
       <MenuItem onClick={() => moveTo([render])}>Move to folder…</MenuItem>
       <MenuItem onClick={() => reuse(render)} disabled={!!render.uploaded}>
         Reuse settings
@@ -97,13 +105,20 @@ function ClipActions({ render, className }: { render: Render; className?: string
 
 /** `fill`: the buttons share the row's width (a phone, the viewer). */
 export function ImageActions({ render, fill }: { render: Render; fill?: boolean }) {
-  const { edit } = useImageActions();
+  const { edit, animate } = useImageActions();
+  const { video } = useCatalog().catalog;
   const wide = cn(fill && "min-w-0 flex-1");
   if (!isPicture(render)) return <ClipActions render={render} className={wide} />;
   return (
     <>
       <BestButton render={render} className="w-12 shrink-0" />
-      <UpscaleConfirm render={render} className={wide} />
+      {/* on a phone Animate takes its place, and it moves into the menu */}
+      <UpscaleConfirm render={render} className={cn(wide, video && "max-sm:hidden")} />
+      {video && (
+        <Button className={wide} onClick={() => animate(render)} title="Make a clip that starts from it (A)">
+          Animate
+        </Button>
+      )}
       {render.draft ? (
         <Rerender render={render} className={wide} />
       ) : (

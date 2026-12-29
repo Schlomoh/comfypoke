@@ -16,13 +16,17 @@ export const fits = (name: string, notes: readonly Note[], family: string | unde
   return !made || !family || made === family;
 };
 
-/** The switched-on LoRAs that run with this family, as the server takes them. */
 /** The switched-on LoRAs that run with this family, each file once: the first in stack order wins, so a LoRA that both
  * a character and the stack bring is not loaded twice. */
 const live = (loras: StackLora[], notes: readonly Note[], family: string | undefined) =>
   loras.filter(
     (l, i) => l.on && fits(l.name, notes, family) && loras.findIndex((x) => x.on && x.name === l.name) === i,
   );
+
+/** Whether nothing says what a LoRA was made for. Image families shrug that off; a video model does not load an image
+ * LoRA, so there it waits for an answer. A character's is in its list for the family, which says it. */
+export const unmarked = (l: StackLora, notes: readonly Note[]) =>
+  !l.from && !notes.find((n) => n.name === l.name)?.family;
 
 export const runnable = (loras: StackLora[], notes: readonly Note[], family: string | undefined) =>
   live(loras, notes, family).map(({ name, strength }) => ({ name, strength }));

@@ -64,6 +64,11 @@ export function useImageActions() {
       notify("Nothing to reuse: this image has no prompt behind it.");
       return;
     }
+    if (r.video) {
+      reuseClip(r);
+      store.set(viewerAtom, null);
+      return setTab("prompt");
+    }
     const base: Recipe = r.recipe
       ? parseRecipe(r.recipe)
       : { ...EMPTY, scene: { ...EMPTY.scene, extra: [phrase(r.prompt)] }, ...fromSize(r.width, r.height) };
@@ -72,10 +77,44 @@ export function useImageActions() {
     const suggested = catalog.models.find((m) => m.file === unet)?.family;
     // the family is pinned only when it differs from what the model list suggests; with no list yet, it stays as rendered
     const family = r.family && (catalog.models.length === 0 || r.family !== suggested) ? r.family : null;
-    // the album being worked in stays: the image's own is where it went then
-    setRecipe({ ...base, unet, family, seed: r.seed, count: 1, album: store.get(recipeAtom).album });
+    // the album being worked in and what the next clip is set to stay: the image's own album is where it went then
+    const { album, video } = store.get(recipeAtom);
+    setRecipe({ ...base, mode: "image", video, unet, family, seed: r.seed, count: 1, album });
     store.set(viewerAtom, null);
     setTab("prompt");
+  };
+
+  /** The settings a clip was made with, back in the editor. Only the rows it read come back: from an image, the people
+   * and the scene written now stay; the image settings always do. */
+  const reuseClip = (r: Render) => {
+    const { video, cast, scene, together } = parseRecipe(r.recipe);
+    setRecipe((now) => ({
+      ...now,
+      mode: "video",
+      video: { ...video, seed: r.seed, count: 1 },
+      ...(video.start ? {} : { cast, scene, together }),
+    }));
+  };
+
+  /** Makes a render the image the next clip starts from, in Video mode, at the rows that say what moves. */
+  const animate = (r: Render) => {
+    if (!catalog.video) return;
+    if (!isPicture(r)) return notify("A clip starts from an image, not from another clip.");
+    const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
+    setRecipe((x) => ({ ...x, mode: "video", video: { ...x.video, start: r.id } }));
+    store.set(focusAtom, r.id);
+    store.set(viewerAtom, null);
+    setTab("prompt");
+    notify("The next clip starts from this image: say what moves", {
+      action: {
+        label: "Undo",
+        run: () => {
+          const { mode, video } = before;
+          setRecipe((x) => ({ ...x, mode, video: { ...x.video, start: video.start } })); // what was written since stays
+          setTab(tab);
+        },
+      },
+    });
   };
 
   /** Puts a render on the stage with the Edit tab open beside it; for a clip, the image it was made from. */
@@ -167,5 +206,5 @@ export function useImageActions() {
     store.set(viewerAtom, id);
   };
 
-  return { reuse, edit, upscaleMany, removeMany, remove, step, open };
+  return { reuse, edit, animate, upscaleMany, removeMany, remove, step, open };
 }

@@ -122,23 +122,27 @@ export async function loadVideo(space: Space, id: string) {
   return unsealBlob(space.key, row.sealed, "video/mp4");
 }
 
-/** The video of a render that is a clip; undefined for an image and while it is decrypted, never another clip's. */
-export function useVideo(render: Render) {
+/** An address for a clip's video; undefined for an image and while it is decrypted, never another clip's: a player
+ * that mounts with an address already let go of shows nothing. */
+export function useClipUrl(render: Render) {
   const space = useSpace();
-  const [got, setGot] = useState<{ id: string; video: Blob }>();
+  const [got, setGot] = useState<{ id: string; url: string }>();
   const id = render.video ? render.id : undefined;
   useEffect(() => {
     if (!id) return;
     let live = true;
-    loadVideo(space, id).then(
-      (video) => live && setGot({ id, video }),
-      () => {}, // deleted while it loaded: its first frame stays
-    );
+    let url: string | undefined;
+    const show = (video: Blob) => {
+      if (live) setGot({ id, url: (url = URL.createObjectURL(video)) });
+    };
+    loadVideo(space, id).then(show, () => {}); // deleted while it loaded: its first frame stays
     return () => {
       live = false;
+      if (url) URL.revokeObjectURL(url);
+      setGot(undefined);
     };
   }, [space, id]);
-  return id && got?.id === id ? got.video : undefined;
+  return id && got?.id === id ? got.url : undefined;
 }
 
 /** A render's full image, keeping the previous one on screen while the next is decrypted. */

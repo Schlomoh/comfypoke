@@ -1,4 +1,4 @@
-// The rows a person and the scene are written in, and the Together list of who does what with whom.
+// The rows a person, the scene and a clip are written in, and the Together list of who does what with whom.
 // Their built-in presets are in presets/.
 export const PERSON_ROWS = [
   { id: "who", label: "Who", hint: "age, build, skin" },
@@ -12,12 +12,27 @@ export const SCENE_ROWS = [
   { id: "style", label: "Style", hint: "medium, finish" },
   { id: "extra", label: "Extra", hint: "anything else, verbatim" },
 ] as const;
+/** A clip's own rows, after the picture's. */
+export const CLIP_ROWS = [
+  { id: "motion", label: "Motion", hint: "what moves, the camera" },
+  { id: "sound", label: "Sound", hint: "voices, noises, music" },
+] as const;
 export const TOGETHER = { id: "together", label: "Together", hint: "what one does with another" } as const;
 
 export type PersonRow = (typeof PERSON_ROWS)[number]["id"];
 export type SceneRow = (typeof SCENE_ROWS)[number]["id"];
-export type RowId = PersonRow | SceneRow;
-/** A row presets are offered in: one of a person's or the scene's, or Together. */
+export type ClipRow = (typeof CLIP_ROWS)[number]["id"];
+/** The rows that describe a picture. */
+export type PictureRow = PersonRow | SceneRow;
+export type RowId = PictureRow | ClipRow;
+/** A row presets are offered in: one of a person's, the scene's or a clip's, or Together. */
 export type PresetRow = RowId | typeof TOGETHER.id;
-export const ROWS: readonly { id: RowId; label: string; hint: string }[] = [...PERSON_ROWS, ...SCENE_ROWS];
-export const PRESET_ROWS: readonly { id: PresetRow; label: string; hint: string }[] = [...ROWS, TOGETHER];
+export const ROWS: readonly { id: PictureRow; label: string; hint: string }[] = [
+  ...PERSON_ROWS,
+  ...SCENE_ROWS,
+];
+export const PRESET_ROWS: readonly { id: PresetRow; label: string; hint: string }[] = [
+  ...ROWS,
+  ...CLIP_ROWS,
+  TOGETHER,
+];

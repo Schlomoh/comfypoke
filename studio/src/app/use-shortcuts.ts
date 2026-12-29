@@ -1,5 +1,5 @@
 // The keyboard: arrows and J/K browse, F opens, I shows info, Z and +/−/0 zoom, B marks best, U
-// upscales, P plays or pauses a clip, S saves, R reuses, E edits, M moves to a folder, Delete deletes, H hides every image, ⌘↵ generates (or sends the edit),
+// upscales, A animates, P plays or pauses a clip, S saves, R reuses, E edits, M moves to a folder, Delete deletes, H hides every image, ⌘↵ generates (or sends the edit),
 // ? lists them all. In the Edit tab X swaps brush and eraser, [ and ] size the brush, ⌘Z undoes a mask step,
 // C held shows the image the edited one was made from.
 // Every key reads the store as it is at that moment, so a held arrow never acts on a stale image.
@@ -125,6 +125,7 @@ export function useShortcuts(submit: () => void) {
         if (!open) store.set(viewerAtom, cur.id);
       } else if (k === "r") act.reuse(cur);
       else if (k === "e") act.edit(cur);
+      else if (k === "a") act.animate(cur);
       else if (k === "m") latest.current.albums.moveTo([cur]);
       else if (k === "s") void saveImage(space, cur);
       else if (k === "b") void toggleBest(space, cur);

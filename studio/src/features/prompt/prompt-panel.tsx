@@ -1,16 +1,20 @@
 // The prompt as the people in the picture and its scene. A tab is a person (or the scene), linked to a
 // saved character (or scene) or new, and says which. Each row holds phrases, one idea each; a phrase
-// can carry versions, and every version is its own render. The prompt underneath is what is sent.
+// can carry versions, and every version is its own render. The prompt underneath is what is sent. In Video mode what the
+// clip starts from and what moves come first, and an image it starts from stands in for the people and the scene.
 import { useAtom, useSetAtom } from "jotai";
 
-import { placeholderName, type Key } from "@/domain/people/cast";
-import { newPerson } from "@/domain/recipe/recipe";
+import { CLIP, placeholderName, type Key } from "@/domain/people/cast";
+import { inUse, newPerson } from "@/domain/recipe/recipe";
+import type { RowId } from "@/domain/recipe/rows";
 import { CastTabs } from "@/features/prompt/cast-tabs";
 import { flash } from "@/features/prompt/flash";
 import { PromptPreview } from "@/features/prompt/prompt-preview";
-import { Rows } from "@/features/prompt/rows";
+import { ClipRows, Rows } from "@/features/prompt/rows";
+import { StartsFrom } from "@/features/prompt/starts-from";
 import { castTabAtom, openAtom } from "@/features/prompt/state";
 import { recipeAtom } from "@/state/studio";
+import { Note } from "@/ui/text";
 
 export function PromptPanel() {
   const [recipe, setRecipe] = useAtom(recipeAtom);
@@ -29,8 +33,33 @@ export function PromptPanel() {
     );
   };
 
+  const uses = inUse(recipe);
+  // the sheet always opens adding a new phrase; a tapped chip only brings its card into view
+  const openRow = (at: Key, row: RowId, shown?: string) => {
+    setOpen({ kind: "row", key: at, row, target: null });
+    if (shown) setTimeout(() => flash(shown)); // a click's update has committed by then
+  };
+  const clip = uses.clip && (
+    <>
+      <StartsFrom />
+      <ClipRows onOpen={(row, shown) => openRow(CLIP, row, shown)} />
+    </>
+  );
+  if (!uses.picture)
+    return (
+      <div>
+        {clip}
+        <Note className="border-b border-line px-4 py-3">
+          The image already shows the people and the scene, so their rows are put away. They come back in
+          Image mode, or when the clip starts from words.
+        </Note>
+        <PromptPreview />
+      </div>
+    );
+
   return (
     <div>
+      {clip}
       <CastTabs
         active={key}
         onTab={(k) => (k === key ? setOpen({ kind: "link", key: k }) : setTab(k))}
@@ -39,11 +68,7 @@ export function PromptPanel() {
       />
       <Rows
         tab={key}
-        onOpen={(row, shown) => {
-          // the sheet always opens adding a new phrase; a tapped chip only brings its card into view
-          setOpen({ kind: "row", key, row, target: null });
-          if (shown) setTimeout(() => flash(shown)); // a click's update has committed by then
-        }}
+        onOpen={(row, shown) => openRow(key, row, shown)}
         onTogether={(shown) => {
           setOpen({ kind: "together", target: null });
           if (shown) setTimeout(() => flash(shown));

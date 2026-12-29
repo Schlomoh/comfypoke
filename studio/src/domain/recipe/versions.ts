@@ -1,6 +1,6 @@
-import type { Phrase, Recipe } from "@/domain/recipe/recipe";
+import { inUse, type Phrase, type Recipe } from "@/domain/recipe/recipe";
 // Every phrase with versions is one axis; the renders are every combination.
-import { PERSON_ROWS, SCENE_ROWS, TOGETHER } from "@/domain/recipe/rows";
+import { CLIP_ROWS, PERSON_ROWS, SCENE_ROWS, TOGETHER } from "@/domain/recipe/rows";
 
 export type Axis = { owner: string; row: string; phrase: Phrase; values: string[] };
 
@@ -22,6 +22,9 @@ export function axes(r: Recipe): Axis[] {
     const values = valuesOf(p);
     if (p.on && p.t.trim() && values.length > 1) out.push({ owner, row, phrase: p, values });
   };
+  const uses = inUse(r); // versions in a row that is not sent would repeat the same render
+  if (uses.clip) for (const row of CLIP_ROWS) for (const p of r.video[row.id]) add("Clip", row.label, p);
+  if (!uses.picture) return out;
   for (const c of r.cast) for (const row of PERSON_ROWS) for (const p of c[row.id]) add(c.name, row.label, p);
   for (const row of SCENE_ROWS) for (const p of r.scene[row.id]) add("Scene", row.label, p);
   // edited on the scene's tab, and named by who does it to whom so two pairs' versions read apart
@@ -39,8 +42,13 @@ export function combos(r: Recipe) {
 export function collapse(r: Recipe, choice: Map<string, string>): Recipe {
   const fix = <T extends Phrase>(ps: T[]) =>
     ps.map((p) => ({ ...p, t: choice.get(p.id) ?? p.t, versions: [] }));
+  const uses = inUse(r);
+  const made = uses.clip
+    ? { ...r, video: { ...r.video, motion: fix(r.video.motion), sound: fix(r.video.sound) } }
+    : r;
+  if (!uses.picture) return made; // its rows were not read, so they stay as written
   return {
-    ...r,
+    ...made,
     cast: r.cast.map((c) => ({
       ...c,
       who: fix(c.who),
