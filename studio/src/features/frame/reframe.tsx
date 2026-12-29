@@ -1,7 +1,7 @@
 // Reframe: a picture framed anew, closer or past its edges, and what is different in it; or a clip's start and end framed on it
 // together.
 import { useAtom, useAtomValue } from "jotai";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useObjectUrl } from "@/data/db/renders";
 import { useCatalog, useGpu } from "@/data/queries";
@@ -67,11 +67,19 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
 
   const one = work.any ? "Reframe" : "Cut it out";
 
+  const closed = useRef(new AbortController());
+  useEffect(() => {
+    const c = new AbortController();
+    closed.current = c;
+    return () => c.abort();
+  }, []);
   const go = async (cutOnly = false) => {
+    const { signal } = closed.current;
     setBusy(true);
     const done = pair
-      ? await makePair(render, photo, { start, end, size })
-      : await make(render, photo, take, cutOnly);
+      ? await makePair(render, photo, { start, end, size, signal })
+      : await make(render, photo, take, { signal, cutOnly });
+    if (signal.aborted) return; // another image may be open by now
     if (done) onClose();
     else setBusy(false);
   };

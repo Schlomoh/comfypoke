@@ -198,6 +198,8 @@ def _frame(w, h, **more):
 
 def test_a_frame_is_sharpened_only_when_it_is_small():
     assert _frame(512, 640)[1] == 1  # nothing asked, but it has fewer pixels than it comes back with
+    for w, h in ((832, 1136), (1232, 768)):  # just over 0.9 MP, and still small for what they come back at
+        assert _frame(w, h)[1] == 1
     for w, h in ((1000, 1000), (2048, 1024)):
         r, started = _frame(w, h)
         assert r.status_code == 400 and not started, "it would cost a render and change nothing"

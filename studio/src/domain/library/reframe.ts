@@ -4,11 +4,13 @@ import type { Frame } from "@/domain/library/frame";
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
 import { frameOf } from "@/domain/recipe/camera";
-import { compose, verbatim } from "@/domain/recipe/compose";
+import { cap, compose, verbatim } from "@/domain/recipe/compose";
+import { phrase, type Person } from "@/domain/recipe/recipe";
 
 type Size = { width: number; height: number };
-/** How a picture was framed out of its source: the box in the source's pixels, what it shows in words when they were needed,
- * and what was changed at what strength. */
+/** How a picture was framed out of its source: the box in the source's pixels, what it shows in words, and
+ * what was changed at what strength. `said` is kept
+ * also when it was not sent: the images it is known from may be deleted. */
 export type Reframe = { box: Frame; said?: string; different?: string; strength?: number };
 
 const AREA = 1024 * 1024;
@@ -23,8 +25,9 @@ export const roomOf = ({ width, height }: Size, past: boolean) =>
 
 /** The cut in the picture's whole pixels, and whether it reaches past the edges. */
 export function cutOf(f: Frame, at: { x: number; y: number }, size: Size) {
+  // each edge rounded, not its length: a frame along the picture's edge would else reach a pixel past it
   const [x, y] = [Math.round(f.x - at.x), Math.round(f.y - at.y)];
-  const [w, h] = [Math.round(f.w), Math.round(f.h)];
+  const [w, h] = [Math.round(f.x - at.x + f.w) - x, Math.round(f.y - at.y + f.h) - y];
   return { box: { x, y, w, h }, past: x < 0 || y < 0 || x + w > size.width || y + h > size.height };
 }
 
@@ -79,18 +82,36 @@ export const wordsOf = ({ said, different }: Ask) =>
     .map((s) => `${s}.`)
     .join(" ");
 
+type Worn = { name: string; who?: string; outfit: string[] };
+/** What an edit put on people: each by name and saved character. */
+const wornIn = ({ edit: e }: Render): Worn[] => [
+  ...(e?.people ?? []).flatMap(({ name, who, outfit }) => (outfit?.length ? [{ name, who, outfit }] : [])),
+  ...(e?.dress ? [{ name: "", who: e.dress.who, outfit: e.dress.pieces ?? [e.prompt] }] : []),
+];
+const isOf = (w: Worn) => (c: Person) => (w.who ? c.savedId === w.who : c.name === w.name);
+/** What a repaint put in; a People edit's prompt is only its label. */
+const paintedIn = ({ edit: e }: Render) => (e && !e.people && !e.dress ? [verbatim(e.prompt)] : []);
+
 /** What a picture shows, in words, from the images it came out of, oldest first (domain/library/lineage.ts): its recipe without
- * how it was framed, which a new frame changes, and what each edit put in. "" for a photo. */
+ * how it was framed, which a new frame changes, with what each edit put in or on somebody. "" for a photo. */
 export function pictureSaid(chain: readonly Render[]) {
   const from = chain.findLastIndex((r) => r.reframe?.said);
   const start = chain[Math.max(0, from)];
+  const edits = chain.slice(from + 1);
+  const worn = edits.flatMap(wornIn);
+  const { said = "", different = "" } = start.reframe ?? {};
+  const recipe = from < 0 && start.recipe ? parseRecipe(start.recipe) : null;
+  // the clothes put on go in place of those written for whoever it was; of somebody not in the recipe they are said after it
+  const strangers = worn.filter((w) => !recipe?.cast.some(isOf(w)));
   const base = () => {
-    if (from >= 0) return start.prompt;
-    if (!start.recipe) return start.prompt;
-    const r = parseRecipe(start.recipe);
-    const shot = r.scene.shot.filter((p) => !frameOf(p.t));
-    return compose({ ...r, scene: { ...r.scene, shot } }, { lead: [], of: {} });
+    if (!recipe) return said ? wordsOf({ said, different }) : start.prompt;
+    const shot = recipe.scene.shot.filter((p) => !frameOf(p.t));
+    const cast = recipe.cast.map((c) => {
+      const last = worn.findLast((w) => isOf(w)(c));
+      return last ? { ...c, wear: last.outfit.map((t) => phrase(t)) } : c;
+    });
+    return compose({ ...recipe, cast, scene: { ...recipe.scene, shot } }, { lead: [], of: {} });
   };
-  const edits = chain.slice(Math.max(0, from) + 1).flatMap((r) => r.edit?.prompt ?? []);
-  return [base().trim(), ...edits.map((e) => verbatim(e) && `${verbatim(e)}.`)].filter(Boolean).join(" ");
+  const after = [...edits.flatMap(paintedIn), ...strangers.map((w) => `wearing ${w.outfit.join(", ")}`)];
+  return [base().trim(), ...after.filter(Boolean).map((t) => `${cap(t)}.`)].filter(Boolean).join(" ");
 }

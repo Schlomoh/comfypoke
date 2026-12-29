@@ -17,10 +17,12 @@ import type { Framed } from "@/state/senders";
 import { recipeAtom, tabAtom, viewerAtom } from "@/state/studio";
 import { notify } from "@/ui/notify";
 
+type How = { signal: AbortSignal; cutOnly?: boolean };
 type Size = { width: number; height: number };
 
 const cutsOnly = (f: Framed) => !workOn(f, f).any;
-const failed = (e: unknown) => {
+const failed = (e: unknown, signal: AbortSignal) => {
+  if (signal.aborted) return false; // closed: it was called off
   if (e instanceof Locked) lockApp();
   else notify(`Could not reframe it: ${errorText(e)}`, { bad: true });
   return false;
@@ -32,44 +34,55 @@ export function useReframe() {
   const { reframe } = useJobs();
 
   /** The cut as it is, a picture of its own at once. */
-  const keep = async (r: Render, photo: Blob, f: Framed) => {
+  const keep = async (r: Render, photo: Blob, f: Framed, signal: AbortSignal) => {
     const { image } = await cutOut(photo, f, true);
+    signal.throwIfAborted();
     const size = { width: f.box.w, height: f.box.h };
     const done = { id: crypto.randomUUID(), params: { ...r, prompt: "" }, seconds: 0, size };
-    const record = recordOf(done, { reframeOf: r, reframe: { box: f.box } });
+    const record = recordOf(done, {
+      reframeOf: r,
+      reframe: { box: f.box, ...(f.said.trim() ? { said: f.said.trim() } : {}) },
+    });
     await saveRender(space, record, image);
     return record.id;
   };
 
-  const start = async (r: Render, photo: Blob, f: Framed) =>
-    (await reframe(r, await cutOut(photo, f), f, store.get(recipeAtom).stopAfter)).id;
+  const start = async (r: Render, photo: Blob, f: Framed, signal: AbortSignal) => {
+    const { stopAfter } = store.get(recipeAtom);
+    return (await reframe(r, await cutOut(photo, f), f, { stopAfter, signal })).id;
+  };
 
-  /** Makes it and says where it goes. Whether it was started, or kept. */
-  const make = async (r: Render, photo: Blob, f: Framed, cutOnly = false) => {
+  /** Makes it and says where it goes. Whether it was started, or kept; `signal` stops it before that. */
+  const make = async (r: Render, photo: Blob, f: Framed, { signal, cutOnly }: How) => {
     try {
       if (cutOnly || cutsOnly(f)) {
-        const id = await keep(r, photo, f);
+        const id = await keep(r, photo, f, signal);
         notify("Cut out: in the lineage of the image it was made from", {
           action: { label: "View", run: () => store.set(viewerAtom, id) },
         });
         return true;
       }
-      await start(r, photo, f);
+      await start(r, photo, f, signal);
       notify("Reframing: it comes in beside this image");
       return true;
     } catch (e) {
-      return failed(e);
+      return failed(e, signal);
     }
   };
 
   /** Makes the two images a clip starts and ends on, and sets the next clip to go from one to the other. */
-  const makePair = async (r: Render, photo: Blob, { size, ...f }: Pair<Framed> & { size: Size }) => {
+  const makePair = async (
+    r: Render,
+    photo: Blob,
+    { size, signal, ...f }: Pair<Framed> & How & { size: Size },
+  ) => {
     const one = (t: Framed) => {
       if (asIs(t, size)) return r.id;
-      return cutsOnly(t) ? keep(r, photo, t) : start(r, photo, t);
+      return cutsOnly(t) ? keep(r, photo, t, signal) : start(r, photo, t, signal);
     };
     try {
       const ends = { start: await one(f.start), end: await one(f.end) };
+      signal.throwIfAborted(); // what is made already comes in as a picture of its own
       const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
       const move = moveBetween({ start: f.start.box, end: f.end.box });
       const made = paired(before, ends, { move, different: f.end.different });
@@ -87,7 +100,7 @@ export function useReframe() {
       });
       return true;
     } catch (e) {
-      return failed(e);
+      return failed(e, signal);
     }
   };
   return { make, makePair };
