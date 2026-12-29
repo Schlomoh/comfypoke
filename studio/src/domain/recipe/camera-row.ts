@@ -45,18 +45,23 @@ export const textsOf = (ps: Phrase[], is: Is) => {
 /** Whether a phrase of the group has versions, switched off or not. */
 export const compares = (ps: Phrase[], is: Is) => ps.some((p) => is(p.t) && valuesOf(p).length > 1);
 
-/** The phrases of the group `is` knows with their first text alone. */
-export const single = (ps: Phrase[], is: Is) =>
-  ps.map((p) => (p.on && is(p.t) && p.versions.length ? { ...p, versions: [] } : p));
+/** The group `is` knows with one text again, the first it is switched on for. */
+export function single(ps: Phrase[], is: Is) {
+  const on = ps.filter((p) => p.on && is(p.t));
+  return ps
+    .filter((p) => p === on[0] || !on.includes(p))
+    .map((p) => (p === on[0] && p.versions.length ? { ...p, versions: [] } : p));
+}
 
-/** `single` undone, over what was changed since: the versions come back beside the text there now, and a phrase that is
- * gone comes back whole. */
-export function comparedAgain(now: Phrase[], before: Phrase[], one: (ps: Phrase[]) => Phrase[]) {
-  const alone = one(before);
-  const lost = before.filter((p, i) => alone[i] !== p);
-  const back = now.map((p) => {
-    const was = lost.find((l) => l.id === p.id);
-    return was ? { ...p, versions: valuesOf(was).filter((t) => !sameText(t, p.t)) } : p;
+/** The group `is` knows as it was before, whatever became of it since; the rest of the row stays as it is by now. */
+export function restored(now: Phrase[], before: Phrase[], is: Is) {
+  const was = before.filter((p) => is(p.t));
+  const ids = new Set(was.map((p) => p.id));
+  const mine = (p: Phrase) => is(p.t) || ids.has(p.id);
+  const at = now.findIndex(mine);
+  if (at === -1) return [...now, ...was];
+  return now.flatMap((p, i) => {
+    if (i === at) return was;
+    return mine(p) ? [] : [p];
   });
-  return [...back, ...lost.filter((l) => !now.some((p) => p.id === l.id))];
 }

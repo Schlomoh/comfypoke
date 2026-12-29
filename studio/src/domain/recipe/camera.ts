@@ -1,7 +1,7 @@
 // The camera as single choices, or several to compare: what the frame shows. A choice is a phrase of the Shot row like any
 // other, told by its text, so nothing is kept twice and one typed or picked there is known here. How a clip moves: camera-move.ts.
 // The texts say what is seen. A phone, a photographer or who holds the camera is drawn into the picture when it is named.
-import { compared, compares, single, swap, textsOf } from "@/domain/recipe/camera-row";
+import { compared, compares, restored, single, swap, textsOf } from "@/domain/recipe/camera-row";
 import { phrase, type Phrase } from "@/domain/recipe/recipe";
 import { sameText } from "@/domain/recipe/versions";
 
@@ -86,6 +86,8 @@ export const compareFrame = (ps: Phrase[], g: CameraGroup, c: Choice) =>
     (t) => saysIt(c, t),
   );
 export const oneFrame = (ps: Phrase[], g: CameraGroup) => single(ps, (t) => !!choiceIn(g, t));
+export const frameAsBefore = (now: Phrase[], before: Phrase[], g: CameraGroup) =>
+  restored(now, before, (t) => !!choiceIn(g, t));
 
 /** Every choice of a group that is rendered: one, or those compared. */
 export const framesIn = (ps: Phrase[], g: CameraGroup) =>

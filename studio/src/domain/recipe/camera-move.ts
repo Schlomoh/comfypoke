@@ -1,6 +1,6 @@
 // How a clip's camera moves, as phrases of the Motion row, in the words MiniMax's prompt guide gives H3: a move, then its
 // size and speed.
-import { compared, compares, single, swap, textsOf } from "@/domain/recipe/camera-row";
+import { compared, compares, restored, single, swap, textsOf } from "@/domain/recipe/camera-row";
 import type { Phrase } from "@/domain/recipe/recipe";
 import { sameText, valuesOf } from "@/domain/recipe/versions";
 
@@ -85,6 +85,7 @@ export function compareMove(ps: Phrase[], verb: string) {
   );
 }
 export const oneMove = (ps: Phrase[]) => single(ps, isMove);
+export const moveAsBefore = (now: Phrase[], before: Phrase[]) => restored(now, before, isMove);
 export const movesIn = (ps: Phrase[]) => textsOf(ps, isMove).flatMap((t) => moveOf(t) ?? []);
 export const comparesMove = (ps: Phrase[]) => compares(ps, isMove);
 /** The move there with another size or speed, and every one compared with it. Two that say the same then are one. */

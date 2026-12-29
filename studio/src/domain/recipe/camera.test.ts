@@ -4,6 +4,7 @@ import { SHOT } from "@/domain/presets/scene";
 import {
   compareFrame,
   comparesFrame,
+  frameAsBefore,
   framesIn,
   oneFrame,
   lookOf,
@@ -26,12 +27,10 @@ import {
   sayMove,
   setMove,
 } from "@/domain/recipe/camera-move";
-import { comparedAgain } from "@/domain/recipe/camera-row";
 import { phrase, type Phrase } from "@/domain/recipe/recipe";
 
 const [, distance, angle] = FRAME;
 const [close, waist] = [distance.choices[1], distance.choices[2]];
-const alone = (ps: Phrase[]) => oneFrame(ps, distance);
 const texts = (ps: Phrase[]) => ps.map((p) => p.t);
 
 describe("the camera's choices", () => {
@@ -112,15 +111,18 @@ describe("comparing in a group", () => {
     ]);
     expect(texts(compareFrame(two, distance, full))).toEqual([close.text, "rim light"]);
   });
-  it("comes back after one only, beside what was picked since", () => {
+  it("comes back as it was, whatever the group became since, and nothing else changes", () => {
     const two = [phrase(close.text, [waist.text]), phrase("back view"), phrase(full.text, ["wide shot"])];
-    expect(comparedAgain(alone(two), two, alone)).toEqual(two);
-    const picked = alone(two).map((p, i) => (i === 0 ? { ...p, t: "extreme close-up" } : p));
-    expect(comparedAgain(picked, two, alone)[0]).toMatchObject({
-      t: "extreme close-up",
-      versions: [close.text, waist.text],
-    });
-    expect(comparedAgain([two[1]], two, alone)).toEqual([two[1], two[0], two[2]]);
+    const one = oneFrame(two, distance);
+    expect(texts(one)).toEqual([close.text, "back view"]);
+    expect(framesIn(one, distance)).toEqual([face]);
+    const back = [two[0], two[2], two[1]]; // together, where the first was
+    expect(frameAsBefore(one, two, distance)).toEqual(back);
+    const since = [...compareFrame(one, distance, waist), phrase("rim light")];
+    expect(frameAsBefore(since, two, distance)).toEqual([...back, since[2]]);
+    expect(frameAsBefore([two[1]], two, distance)).toEqual([two[1], two[0], two[2]]);
+    const other = [phrase("extreme close-up"), two[1], phrase(waist.text)]; // others of the group, picked anew
+    expect(frameAsBefore(other, two, distance)).toEqual(back);
   });
   it("is left alone by a look also in a second phrase, or switched off", () => {
     const [phone] = LOOKS;

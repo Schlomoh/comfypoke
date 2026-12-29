@@ -10,6 +10,7 @@ import {
   compareFrame,
   comparesFrame,
   FRAME,
+  frameAsBefore,
   framesIn,
   lookOf,
   LOOKS,
@@ -28,8 +29,8 @@ import {
   setMove,
   SIZES,
   SPEEDS,
+  moveAsBefore,
 } from "@/domain/recipe/camera-move";
-import { comparedAgain } from "@/domain/recipe/camera-row";
 import type { Phrase } from "@/domain/recipe/recipe";
 import { openAtom } from "@/features/prompt/state";
 import { useGenerate } from "@/state/generate";
@@ -47,14 +48,6 @@ import { Heading, Note } from "@/ui/text";
 const FRAME_AT: RowRef = { key: "scene", row: "shot" };
 const MOVE_AT: RowRef = { key: CLIP, row: "motion" };
 type Props = { phrases: Phrase[]; edit: (change: (ps: Phrase[]) => Phrase[]) => void };
-
-/** Leaves a group its first choice, with an Undo that keeps what was edited since. */
-function toOne({ phrases, edit }: Props, one: (ps: Phrase[]) => Phrase[], said: string) {
-  edit(one);
-  notify(said, {
-    action: { label: "Undo", run: () => edit((ps) => comparedAgain(ps, phrases, one)) },
-  });
-}
 
 /** Beside a group's name once something is picked: taps add to it from then on, until it is one again. */
 function Compare({ on, start, stop }: { on: boolean; start: () => void; stop: () => void }) {
@@ -74,11 +67,16 @@ function Compare({ on, start, stop }: { on: boolean; start: () => void; stop: ()
 function Group({ g, phrases, edit }: Props & { g: CameraGroup }) {
   const [asked, setAsked] = useState(false);
   const picked = framesIn(phrases, g);
-  const comparing = picked.length > 0 && (asked || comparesFrame(phrases, g));
+  // two phrases of a group that are both on are taken in and out like versions too
+  const several = picked.length > 1 || comparesFrame(phrases, g);
+  const comparing = several || (asked && picked.length > 0);
   const stop = () => {
     setAsked(false);
-    if (!comparesFrame(phrases, g)) return;
-    toOne({ phrases, edit }, (ps) => oneFrame(ps, g), `${g.name}: only “${picked[0].label}” now`);
+    if (!several) return;
+    edit((ps) => oneFrame(ps, g));
+    notify(`${g.name}: only “${picked[0].label}” now`, {
+      action: { label: "Undo", run: () => edit((ps) => frameAsBefore(ps, phrases, g)) },
+    });
   };
   return (
     <section className="flex flex-col gap-1.5">
@@ -146,11 +144,15 @@ function Moves({ phrases, edit }: Props) {
   const [asked, setAsked] = useState(false);
   const picked = movesIn(phrases);
   const sized = picked.find((m) => !MOVES.find((x) => x.verb === m.verb)?.still);
-  const comparing = picked.length > 0 && (asked || comparesMove(phrases));
+  const several = picked.length > 1 || comparesMove(phrases);
+  const comparing = several || (asked && picked.length > 0);
   const stop = () => {
     setAsked(false);
-    if (!comparesMove(phrases)) return;
-    toOne({ phrases, edit }, oneMove, "Only the first move now");
+    if (!several) return;
+    edit(oneMove);
+    notify("Only the first move now", {
+      action: { label: "Undo", run: () => edit((ps) => moveAsBefore(ps, phrases)) },
+    });
   };
   const has = (verb: string) => picked.some((m) => m.verb === verb);
   return (
