@@ -198,12 +198,12 @@ export function placeSorted(r: Recipe, idea: string, { people, scene, clip }: So
     if (free) cast[cast.indexOf(free)] = next;
     else cast.push(next);
   }
-  let rows = { shot: adding(r.scene.shot, scene.shot), style: adding(r.scene.style, scene.style) };
+  let shot = adding(r.scene.shot, scene.shot);
   for (const [label, cue] of CUES)
     for (const g of FRAME)
       for (const c of g.choices)
-        if (c.label === label && cue.test(idea) && !pickedIn(rows.shot, g))
-          rows = { ...rows, shot: pickFrame(rows.shot, g, c) };
+        if (c.label === label && cue.test(idea) && !pickedIn(shot, g)) shot = pickFrame(shot, g, c);
+  let rows = { shot, style: adding(r.scene.style, scene.style) };
   const flash = /\bflash\b/i.test(idea);
   if (BY_PHONE.test(idea) && !lookOf(rows)) rows = putLook(rows, LOOKS[flash ? 1 : 0], true);
   return {
