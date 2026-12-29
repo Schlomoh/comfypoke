@@ -1,6 +1,7 @@
 // The LoRA stack and the cast: a saved character brings its own LoRAs for the model family in use, and its
 // trigger words go into that person's description, so two characters in one picture each keep their words.
 // The stack's order is the user's: it is the order of the LoraLoader chain and of the leading trigger words.
+import type { VideoModel } from "@/domain/looks/catalog";
 import type { Person, StackLora } from "@/domain/recipe/recipe";
 import type { Saved } from "@/domain/recipe/saved";
 
@@ -9,6 +10,17 @@ export type Triggers = { lead: string[]; of: Record<string, string[]> };
 export const NO_TRIGGERS: Triggers = { lead: [], of: {} };
 
 type Note = { name: string; trigger: string; family?: string };
+
+/** The notes, with the family of a LoRA whose file name says it is the video model's and whose note says nothing. */
+export function withNamed<N extends Note>(
+  notes: readonly N[],
+  video: VideoModel | null | undefined,
+): (N | Note)[] {
+  const named = new Set(video?.loras);
+  const told = notes.map((n) => (!n.family && named.has(n.name) ? { ...n, family: video?.id } : n));
+  const others = [...named].filter((name) => !notes.some((n) => n.name === name));
+  return [...told, ...others.map((name) => ({ name, trigger: "", family: video?.id }))];
+}
 
 /** Whether a LoRA runs with this family: yes unless its note says it was made for another. */
 export const fits = (name: string, notes: readonly Note[], family: string | undefined) => {

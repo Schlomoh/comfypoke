@@ -23,11 +23,15 @@ def text(body: dict, name: str) -> str:
     return value
 
 
+def model_file(unet: str) -> None:
+    if not unet.endswith(graphs.MODEL_EXTENSIONS) or "/" in unet:
+        raise HTTPException(400, f"not a model file: {unet!r}")
+
+
 def params(body: dict) -> dict:
     unet = str(body.get("unet") or "")
     family = str(body.get("family") or "") or graphs.describe(unet)["family"]
-    if not unet.endswith(graphs.MODEL_EXTENSIONS) or "/" in unet:
-        raise HTTPException(400, f"not a model file: {unet!r}")
+    model_file(unet)
     if family not in graphs.FAMILIES:
         raise HTTPException(400, f"unknown model family {family!r}")
     d = graphs.VERIFIED.get(unet) if graphs.VERIFIED.get(unet, {}).get("family") == family else graphs.FAMILIES[family]

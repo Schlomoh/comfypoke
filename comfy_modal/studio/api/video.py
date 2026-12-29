@@ -1,6 +1,7 @@
 """The route that makes a clip (graphs.animate), a job of the queue like a render."""
 from fastapi import APIRouter, HTTPException, Request
 
+from ... import config
 from ...catalog import MODELS as CATALOG
 from .. import graphs
 from . import images, inputs
@@ -9,20 +10,38 @@ from .runner import start
 router = APIRouter()
 
 
-def offered() -> dict | None:
+def offered(checkpoints: list[str] = (), loras: list[str] = ()) -> dict | None:
     """The video model as the app offers it, or None in a deploy without it (catalog.py). Apart from the image families:
-    a LoRA can be made for it, an image cannot be rendered with it."""
+    a LoRA can be made for it, an image cannot be rendered with it. `checkpoints` and `loras`: the volume's files, of which
+    those for H3 are listed (config.is_h3); one that has a turbo merged in is known by its name too."""
     if not any(m.file.endswith(graphs.H3) for m in CATALOG):
         return None
+    files = [graphs.H3, *(f for f in checkpoints if config.is_h3(f) and f != graphs.H3)]
     return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "keep": graphs.KEEP,
-            "qualities": [{"id": k, "label": q["label"], "steps": q["steps"]} for k, q in graphs.QUALITY.items()]}
+            "models": [{"file": f, "verified": f == graphs.H3, "turbo": "turbo" in f.lower()} for f in files],
+            "loras": [f for f in loras if config.is_h3(f)], "samplers": list(graphs.SAMPLERS), "schedulers": list(graphs.SCHEDULERS),
+            "max_steps": graphs.MAX_STEPS, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
+
+
+def _run(body: dict) -> graphs.Run:
+    steps, turbo = body.get("steps"), body.get("turbo")
+    if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= graphs.MAX_STEPS:
+        raise HTTPException(400, f"steps must be 1 to {graphs.MAX_STEPS}")
+    if not isinstance(turbo, bool):
+        raise HTTPException(400, "turbo is on or off")
+    run = graphs.Run(inputs.text(body, "unet") or graphs.H3, steps, turbo, inputs.text(body, "sampler") or graphs.SAMPLERS[0],
+                     inputs.text(body, "scheduler") or graphs.SCHEDULERS[0])
+    inputs.model_file(run.unet)
+    if run.sampler not in graphs.SAMPLERS or run.scheduler not in graphs.SCHEDULERS:
+        raise HTTPException(400, f"the sampler is one of {list(graphs.SAMPLERS)} and the scheduler one of {list(graphs.SCHEDULERS)}")
+    return run
 
 
 @router.post("/api/animate")
 async def animate(request: Request):
     """`prompt` says what happens and `sound` what is heard (may be empty). With `image`, the clip starts on it and has
-    its shape; without, the shape is `width` to `height`. `seconds`, `quality` and `loras` as graphs.LENGTHS, QUALITY and
-    a render's. The clip and its first frame come back sealed, as events `video` and `image`."""
+    its shape; without, the shape is `width` to `height`. `seconds` as graphs.LENGTHS, `loras` as a
+    render's, and `unet`, `steps`, `turbo`, `sampler` and `scheduler` as graphs.Run. The clip and its first frame come back sealed, as events `video` and `image`."""
     body = await images.body(request)
     if not offered():
         raise HTTPException(400, "this deploy has no video model")
@@ -30,11 +49,9 @@ async def animate(request: Request):
     if not text:
         raise HTTPException(400, "say what happens in the clip")
     keep = graphs.KEEP if body.get("keep") is None else inputs.text(body, "keep")
-    seconds, quality = body.get("seconds"), body.get("quality")
+    seconds, run = body.get("seconds"), _run(body)
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in graphs.LENGTHS:
         raise HTTPException(400, f"a clip is one of {list(graphs.LENGTHS)} seconds long")
-    if not isinstance(quality, str) or quality not in graphs.QUALITY:
-        raise HTTPException(400, f"quality is one of {list(graphs.QUALITY)}")
     b64 = images.image(body) if body.get("image") else None
     try:
         w, h = images.png_size(body) if b64 else (int(body["width"]), int(body["height"]))
@@ -44,8 +61,9 @@ async def animate(request: Request):
         raise HTTPException(400, "a clip's sides are at most 8192, and at most 3 to 1")
     w, h = graphs.canvas(w, h)
     loras, seed = inputs.loras(body.get("loras")), inputs.seed(body.get("seed"))
-    params = {"kind": "animate", "unet": graphs.H3, "family": graphs.VIDEO_FAMILY, "prompt": text, "negative": "",
-              "width": w, "height": h, "steps": graphs.QUALITY[quality]["steps"], "cfg": 1.0, "seed": seed,
+    params = {"kind": "animate", "unet": run.unet, "family": graphs.VIDEO_FAMILY, "prompt": text, "negative": "",
+              "width": w, "height": h, "steps": run.steps, "cfg": 1.0, "seed": seed,
               "loras": [{"name": n, "strength": s} for n, s in loras],
-              "video": {"seconds": seconds, "quality": quality, "sound": sound, **({"keep": keep} if b64 else {})}}  # kept with the clip as it is (Render.video)
-    return start(body, params, graphs.animate(text, sound, w, h, seconds, seed, quality, loras, b64, keep))
+              "video": {"seconds": seconds, "turbo": run.turbo, "sampler": run.sampler, "scheduler": run.scheduler, "sound": sound,
+                        **({"keep": keep} if b64 else {})}}  # kept with the clip as it is (Render.video)
+    return start(body, params, graphs.animate(text, sound, w, h, seconds, seed, loras, b64, keep, run))

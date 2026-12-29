@@ -2,12 +2,13 @@
 import type { Clip, Render } from "@/domain/library/render";
 
 /** Model files whose name reads badly without its packing. */
-const NAMES: Record<string, string> = { minimax_h3: "MiniMax H3" };
+const NAMES: Record<string, string> = { minimax_h3_fl2va_pruned_int8_convrot: "MiniMax H3" };
 
 export const shortName = (file: string) => file.replace(/\.(safetensors|gguf)$/, "");
 
 /** What precision and packing a file name says, which a person does not need to read: bf16, fp8_e4m3fn, q8_0. */
-const PACKING = /^(bf16|fp16|fp32|fp8|fp4|e4m3fn|e5m2|scaled|q\d(_\w+)?|gguf|pruned|ema|nf4|int8|mixed)$/i;
+const PACKING =
+  /^(bf16|fp16|fp32|fp8|fp4|e4m3fn|e5m2|scaled|q\d(_\w+)?|gguf|pruned|ema|nf4|int8|convrot|mixed)$/i;
 
 /** A model file as a name to read: "krea2_turbo_bf16.safetensors" is "Krea2 Turbo". The file stays in the record. */
 export function modelName(file: string) {
@@ -64,3 +65,9 @@ export const extension = (r: Render) => (r.video ? "mp4" : "png");
 export const median = (xs: readonly number[]) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** A number typed into a setting. Empty, zero or nonsense means "the default", as a missing value does on the server. */
+export function typedNumber(v: string, whole = false) {
+  const n = whole ? Math.round(Number(v)) : Number(v);
+  return v.trim() === "" || !Number.isFinite(n) || n <= 0 ? null : n;
+}

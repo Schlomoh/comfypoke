@@ -201,7 +201,9 @@ class Entry:
 
 class Models:
     async def _ls(self, path):
-        return [Entry(f"{path}/{n}") for n in ("mock_character_v1.safetensors", "mock_style.safetensors")]
+        files = {"loras": ("mock_character_v1.safetensors", "mock_style.safetensors", "minimax_h3_mock_walk.safetensors"),
+                 "diffusion_models": ("mock_krea2_remix.safetensors", "mock_h3_remix.safetensors", "mock_h3_turbo_v2.safetensors")}
+        return [Entry(f"{path}/{n}") for n in files.get(path.rsplit("/", 1)[-1], ())]
 
     def __init__(self):
         self.listdir = Remote(self._ls)

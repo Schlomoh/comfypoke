@@ -31,10 +31,10 @@ def _name(response, url: str) -> str:
 
 
 @app.function(image=image, volumes={config.CACHE_DIR: volumes.models}, cpu=1, memory=1024, timeout=3 * 3600)
-def fetch(url: str, folder: str, name: str | None = None, allow_pickle: bool = False):
+def fetch(url: str, folder: str, name: str | None = None, allow_pickle: bool = False, h3: bool = False):
     """Streams `url` to extra/<folder>/<name> on the models volume and yields progress lines; the last one is
     "done <name> <bytes>". Writes to <name>.part first, so a failed download never leaves a half file under the
-    real name. Only config.SAFE_MODEL_TYPES, unless allow_pickle."""
+    real name. Only config.SAFE_MODEL_TYPES, unless allow_pickle. `h3`: made for MiniMax H3, so its name says it."""
     import time
 
     import requests
@@ -44,6 +44,7 @@ def fetch(url: str, folder: str, name: str | None = None, allow_pickle: bool = F
     with requests.get(url, stream=True, timeout=60) as r:
         r.raise_for_status()
         name = Path(name).name if name else _name(r, url)
+        name = config.h3_name(name) if h3 else name
         if not allow_pickle and not name.lower().endswith(config.SAFE_MODEL_TYPES):
             raise ValueError(f"{name} is not {' or '.join(config.SAFE_MODEL_TYPES)}: a pickle can run code when it is "
                              "loaded. Pass --allow-pickle if you trust it.")

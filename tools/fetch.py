@@ -5,7 +5,7 @@ The token never leaves this laptop. It is sent, as a header, only to its own hos
 and only to ask where the file is: both hosts answer with a redirect to a signed, short-lived URL on their CDN, for
 that one file. That URL is what Modal gets.
 
-    uv run tools/fetch.py <download url> <folder> [--auth CIVITAI_TOKEN|HF_TOKEN] [--name file.safetensors] [--allow-pickle]
+    uv run tools/fetch.py <download url> <folder> [--auth CIVITAI_TOKEN|HF_TOKEN] [--name file.safetensors] [--allow-pickle] [--h3]
 
 tools/sync.sh civitai|hf resolve a model page or id into the download URL and call this."""
 import argparse
@@ -73,6 +73,7 @@ if __name__ == "__main__":
     ap.add_argument("--auth", choices=sorted(config.TOKEN_HOSTS), help="environment variable holding the token")
     ap.add_argument("--name", help="file name to save as (default: what the server calls it)")
     ap.add_argument("--allow-pickle", action="store_true", help=f"accept a file that is not {' or '.join(config.SAFE_MODEL_TYPES)}")
+    ap.add_argument("--h3", action="store_true", help="made for MiniMax H3: a LoRA or a checkpoint for the studio's Video mode")
     a = ap.parse_args()
 
     env = dict(line.split("=", 1) for line in (REPO / ".env").read_text().splitlines() if "=" in line) if (REPO / ".env").exists() else {}
@@ -90,7 +91,7 @@ if __name__ == "__main__":
     fetch = modal.Function.from_name(config.APP_NAME, "fetch")
     start = time.time()
     last = ""
-    for line in fetch.remote_gen(url, a.folder, a.name, a.allow_pickle):
+    for line in fetch.remote_gen(url, a.folder, a.name, a.allow_pickle, **({"h3": True} if a.h3 else {})):
         print(line, flush=True)
         last = line
     if last.startswith("done "):

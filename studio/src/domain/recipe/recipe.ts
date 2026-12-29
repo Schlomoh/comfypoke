@@ -106,14 +106,17 @@ export type VideoSettings = {
   loras: StackLora[];
   keep: string | null; // what of that image stays as it is, in words; null is the model's own line (VideoModel.keep)
   seconds: number;
-  quality: string;
+  unet: string | null; // null: the deploy's own checkpoint
+  turbo: boolean; // with the turbo LoRA, for few steps
+  steps: number | null; // null: what goes with the turbo LoRA, or without it
+  sampler: string | null; // null: the usual one
+  scheduler: string | null;
   aspect: string; // of a clip from words; one from an image has the image's
   seed: number | null;
   count: number;
 } & Record<ClipRow, Phrase[]>;
 /** As graphs.LENGTHS and graphs.QUALITY on the server. */
 export const CLIP_SECONDS = [5, 8, 10] as const;
-export const CLIP_QUALITIES = ["fast", "best"] as const;
 /** Which rows the next Generate reads: a clip from an image leaves the picture's out, as the image already shows them. */
 export function inUse(r: Recipe) {
   const clip = r.mode === "video"; // a recipe from before clips has neither field
@@ -162,7 +165,11 @@ export const EMPTY: Recipe = {
     sound: [],
     loras: [],
     seconds: 5,
-    quality: "fast",
+    unet: null,
+    turbo: true,
+    steps: null,
+    sampler: null,
+    scheduler: null,
     aspect: "4:5",
     seed: null,
     count: 1,

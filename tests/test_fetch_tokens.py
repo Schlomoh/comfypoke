@@ -61,7 +61,7 @@ def test_the_modal_function_takes_no_token_and_refuses_pickles_unless_asked():
     import ast
     source = (Path(__file__).parents[1] / "comfy_modal" / "fetch.py").read_text()  # importing it needs Modal credentials
     fn = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == "fetch")
-    assert [a.arg for a in fn.args.args] == ["url", "folder", "name", "allow_pickle"]
+    assert [a.arg for a in fn.args.args] == ["url", "folder", "name", "allow_pickle", "h3"]
     assert "headers=" not in ast.get_source_segment(source, fn) and "SAFE_MODEL_TYPES" in ast.get_source_segment(source, fn)
     assert config.SAFE_MODEL_TYPES == (".safetensors", ".gguf")
 
@@ -135,3 +135,31 @@ def test_sync_sh_hands_curl_the_token_as_a_header_it_can_read():
                                   "sh", token, s.url], capture_output=True, text=True)
             assert run.returncode == 0, run.stderr
             assert s.seen[-1].get("Authorization") == expect
+
+
+def _sync(tmp_path, *args):
+    """tools/sync.sh with `uv` and `modal` replaced by scripts that write down what they were called with."""
+    import os
+    import subprocess
+    import sys
+    log = tmp_path / "calls"
+    for name, body in {"uv": f'if [[ "$*" == *"config.h3_name"* || "$*" == *"import config as c"* ]]; then shift 2; exec "{sys.executable}" "$@"; fi\n', "modal": ""}.items():
+        f = tmp_path / name
+        f.write_text(f'#!/bin/bash\n{body}echo "{name} $*" >> "{log}"\n')
+        f.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "MODAL": str(tmp_path / "modal"), "CIVITAI_TOKEN": "t", "HF_TOKEN": ""}
+    r = subprocess.run(["bash", str(Path(__file__).parents[1] / "tools" / "sync.sh"), *args], capture_output=True, text=True, env=env)
+    return r.returncode, log.read_text() if log.exists() else ""
+
+
+def test_sync_sh_names_and_places_a_file_made_for_h3(tmp_path):
+    mine = tmp_path / "walk.safetensors"
+    mine.write_bytes(b"x")
+    assert _sync(tmp_path, "lora", str(mine), "--h3")[1].rstrip().endswith("extra/loras/minimax_h3_walk.safetensors")
+    assert _sync(tmp_path, "lora", str(mine))[1].rstrip().endswith("extra/loras/walk.safetensors")
+    assert _sync(tmp_path, "civitai", "123", "--h3", "diffusion_models")[1].rstrip().endswith("123 diffusion_models --auth CIVITAI_TOKEN --h3")
+    assert _sync(tmp_path, "hf", "a/b", "c.safetensors")[1].rstrip().endswith("c.safetensors loras")
+    (tmp_path / "calls").unlink()
+    for args in (["lora", str(mine), "vae"], ["civitai", "123", "checkpoints"], ["hf", "a/b", "c.safetensors", "vae"]):
+        code, calls = _sync(tmp_path, *args, "--h3")
+        assert code == 1 and not calls, args

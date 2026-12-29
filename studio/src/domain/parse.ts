@@ -3,7 +3,6 @@
 import { GENDERS, type Gender } from "@/domain/presets/gender";
 import {
   ASPECTS,
-  CLIP_QUALITIES,
   CLIP_SECONDS,
   EMPTY,
   FACE_PASS,
@@ -126,7 +125,11 @@ function cleanVideo(raw: unknown): VideoSettings {
     sound: cleanPhrases(v.sound),
     loras: isStack(v.loras) ? v.loras : [],
     seconds: CLIP_SECONDS.find((s) => s === v.seconds) ?? EMPTY.video.seconds,
-    quality: CLIP_QUALITIES.find((q) => q === v.quality) ?? EMPTY.video.quality,
+    unet: isText(v.unet) && v.unet ? v.unet : null,
+    turbo: typeof v.turbo === "boolean" ? v.turbo : v.quality !== "best", // quality: until steps and turbo were set apart
+    steps: finite(v.steps) && v.steps >= 1 ? Math.round(v.steps) : null,
+    sampler: isText(v.sampler) && v.sampler ? v.sampler : null,
+    scheduler: isText(v.scheduler) && v.scheduler ? v.scheduler : null,
     aspect: aspectOf(v.aspect, EMPTY.video.aspect),
     seed: finite(v.seed) ? v.seed : null,
     count: countOf(v.count),

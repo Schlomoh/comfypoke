@@ -1,11 +1,19 @@
 // The LoRA trigger words and families: tools rather than work, shared by every workspace and kept in the clear.
 import { useLiveQuery } from "dexie-react-hooks";
+import { useMemo } from "react";
 
 import { db, type LoraNote } from "@/data/db/schema";
+import { useCatalog } from "@/data/queries";
+import { withNamed } from "@/domain/looks/loras";
 
 const NO_NOTES: LoraNote[] = [];
 
-export const useLoraNotes = () => useLiveQuery(() => db.loraNotes.toArray(), []) ?? NO_NOTES;
+/** What is noted of each LoRA, and for one with no family noted, what its file name says. */
+export function useLoraNotes() {
+  const notes = useLiveQuery(() => db.loraNotes.toArray(), []) ?? NO_NOTES;
+  const { video } = useCatalog().catalog;
+  return useMemo(() => withNamed(notes, video), [notes, video]);
+}
 /** Each field of a LoRA's note on its own, keeping the others. */
 const putNote = (name: string, patch: Partial<LoraNote>) =>
   db.transaction("rw", db.loraNotes, async () => {

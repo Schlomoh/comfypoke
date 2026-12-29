@@ -290,6 +290,13 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   file on disk. Each shows up in the dropdown on the next page load; put a LoraLoaderModelOnly
   node between the model and the sampler to use it. Add a folder as the last argument for other
   kinds of files, for example `upscale_models`.
+- **LoRAs and checkpoints for clips.** The same three commands with `--h3`, for a file made for MiniMax H3:
+  `tools/sync.sh civitai <url> --h3` for a LoRA, `tools/sync.sh civitai <url> diffusion_models --h3` for a checkpoint
+  (the console asks). The studio then lists it in Video mode under Look, and not among the image models. It goes by the
+  file's name, which `--h3` completes when it does not say H3. The deploy's own checkpoint is the pruned int8 one,
+  21 GB: take that build of another; the 40 and 66 GB ones have not been run here. One with a turbo merged in runs
+  without the turbo LoRA, in about 8 steps: with "turbo" in its name the studio sets that itself. A `ref2va` one
+  is made for reference images, which the studio does not send.
 - **Files on the volumes.** `tools/sync.sh ls [io|models|data|<volume name>] [path]` lists, and
   `cp`, `mv` and `rm` act on a volume without a round trip through this Mac. Any volume in the
   workspace works by name, not just this deployment's three. `rm` on a folder lists what is

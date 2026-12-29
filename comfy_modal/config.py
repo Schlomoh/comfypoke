@@ -1,5 +1,6 @@
 """Every tunable in one place. Pin one GPU type with MODAL_GPU=H100 at deploy time."""
 import os
+import re
 import time
 
 import modal
@@ -122,3 +123,15 @@ CONTAINER_ENV = {
 
 def container_env(**role: str) -> dict:
     return {**CONTAINER_ENV, **role}
+
+# A file on the models volume is known only by its name (listing reads no file). One that says H3 is for clips: the studio
+# offers it in Video mode and not for images. tools/sync.sh --h3 puts it in the name of one that does not say so.
+_H3 = re.compile(r"mini[\s_-]*max[\s_-]*h3|(?<![a-z0-9])(mm)?h3(?![a-z0-9])", re.I)
+
+
+def is_h3(file: str) -> bool:
+    return bool(_H3.search(file))
+
+
+def h3_name(file: str) -> str:
+    return file if is_h3(file) else f"minimax_h3_{file}"

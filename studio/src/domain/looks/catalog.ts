@@ -7,10 +7,15 @@ export type Family = { id: string; label: string; steps: number; cfg: number };
 export type VideoModel = {
   id: string;
   label: string;
-  unet: string;
+  unet: string; // the deploy's own checkpoint
+  models: { file: string; verified: boolean; turbo: boolean }[]; // turbo: its name says it has one merged in
+  loras: string[]; // the volume's LoRAs whose name says they are for it
+  samplers: string[]; // the usual one first
+  schedulers: string[];
+  max_steps: number;
   seconds: number[];
   keep: string; // what a clip holds on to of its image unless told otherwise (graphs.KEEP)
-  qualities: { id: string; label: string; steps: number }[];
+  qualities: { id: string; label: string; steps: number; turbo: boolean }[]; // presets of steps and turbo
 };
 export type Catalog = { models: Model[]; families: Family[]; loras: string[]; video?: VideoModel | null };
 
