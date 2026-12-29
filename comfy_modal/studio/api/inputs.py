@@ -12,6 +12,18 @@ MAX_REFERENCE = 4 * 2**20  # base64 characters; the phone sends the photo at mos
 SIDES = ("", "left", "center", "right")
 
 
+def text(body: dict, name: str) -> str:
+    """A text field, trimmed. Half a character pair (JSON takes "\\ud800") is refused here: no answer could repeat it."""
+    value = str(body.get(name) or "").strip()
+    if len(value) > MAX_PROMPT:
+        raise HTTPException(400, f"the {name} is over {MAX_PROMPT} characters")
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        raise HTTPException(400, f"the {name} is not valid text")
+    return value
+
+
 def params(body: dict) -> dict:
     unet = str(body.get("unet") or "")
     family = str(body.get("family") or "") or graphs.describe(unet)["family"]
@@ -20,8 +32,7 @@ def params(body: dict) -> dict:
     if family not in graphs.FAMILIES:
         raise HTTPException(400, f"unknown model family {family!r}")
     d = graphs.VERIFIED.get(unet) if graphs.VERIFIED.get(unet, {}).get("family") == family else graphs.FAMILIES[family]
-    text = str(body.get("prompt", "")).strip()
-    negative = str(body.get("negative", "")).strip()
+    prompt, negative = text(body, "prompt"), text(body, "negative")
     try:  # None means the default; 0 is a value, and gets the range error below
         width, height = int(body.get("width", 1024)), int(body.get("height", 1024))
         steps = d["steps"] if body.get("steps") is None else float(body["steps"])
@@ -32,15 +43,13 @@ def params(body: dict) -> dict:
     if not math.isfinite(steps) or steps != int(steps):
         raise HTTPException(400, "steps must be a whole number")
     steps = int(steps)
-    if not text:
+    if not prompt:
         raise HTTPException(400, "the prompt is empty")
-    if len(text) > MAX_PROMPT or len(negative) > MAX_PROMPT:
-        raise HTTPException(400, f"the prompt and the negative are up to {MAX_PROMPT} characters each")
     if not all(256 <= v <= 2048 and v % 16 == 0 for v in (width, height)):
         raise HTTPException(400, "width and height must be multiples of 16 between 256 and 2048")
     if not (1 <= steps <= 100 and 0 < cfg <= 20):
         raise HTTPException(400, "steps must be 1 to 100 and cfg above 0 and at most 20")
-    return {"unet": unet, "family": family, "prompt": text, "negative": negative if cfg > 1 else "",
+    return {"unet": unet, "family": family, "prompt": prompt, "negative": negative if cfg > 1 else "",
             "width": width, "height": height, "steps": steps, "cfg": cfg, "seed": seed(body.get("seed")),
             "loras": [{"name": n, "strength": w} for n, w in stack]}
 
@@ -49,7 +58,7 @@ def loras(raw) -> list[tuple[str, float]]:
     """A LoRA stack as graphs takes it, in its order: a render's, one person's or a clip's."""
     try:
         stack = [(str(x["name"]), float(x["strength"])) for x in raw or []]
-    except (TypeError, ValueError, KeyError) as e:
+    except (TypeError, ValueError, KeyError, OverflowError) as e:
         raise HTTPException(400, f"malformed LoRA: {e}")
     if any(not n or n.startswith(".") or "/" in n or "\\" in n for n, _ in stack):
         raise HTTPException(400, "a LoRA is a file name, without a folder")

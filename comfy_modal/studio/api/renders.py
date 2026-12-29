@@ -4,9 +4,8 @@ import modal
 from fastapi import APIRouter, HTTPException, Request
 
 from ... import config
-from ...catalog import MODELS as CATALOG
 from .. import graphs
-from . import images, inputs
+from . import images, inputs, video
 from .runner import start
 
 router = APIRouter()
@@ -21,21 +20,12 @@ async def _uploads(folder: str, extensions: tuple[str, ...] = (".safetensors",))
     return sorted(e.path.rsplit("/", 1)[-1] for e in entries if e.path.endswith(extensions))
 
 
-def video() -> dict | None:
-    """The video model as the app offers it, or None in a deploy without it (catalog.py). Apart from the image families:
-    a LoRA can be made for it, an image cannot be rendered with it."""
-    if not any(m.file.endswith(graphs.H3) for m in CATALOG):
-        return None
-    return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS),
-            "qualities": [{"id": k, "label": q["label"], "steps": q["steps"]} for k, q in graphs.QUALITY.items()]}
-
-
 @router.get("/api/models")
 async def models():
     files = dict.fromkeys([*graphs.VERIFIED, *graphs.catalog_files(), *await _uploads("diffusion_models", graphs.MODEL_EXTENSIONS)])
     listed = sorted((graphs.describe(f) for f in files), key=lambda m: (not m["verified"], m["file"].lower()))
     return {"models": listed, "families": [{"id": k, **{x: f[x] for x in ("label", "steps", "cfg")}} for k, f in graphs.FAMILIES.items()],
-            "loras": await _uploads("loras"), "video": video()}
+            "loras": await _uploads("loras"), "video": video.offered()}
 
 
 @router.post("/api/generate")

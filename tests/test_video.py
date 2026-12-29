@@ -1,6 +1,7 @@
 """A clip's graph and route (graphs/video.py, api/video.py, api/runner.py): H3's sizes, lengths and prompt format, the
 person's LoRAs before the turbo one, and the clip told apart from the pictures."""
 import asyncio
+import json
 import struct
 from unittest import mock
 
@@ -57,7 +58,8 @@ def test_a_clip_leaves_with_one_picture_beside_it():
 def _post(body):
     started = {}
     with mock.patch("comfy_modal.studio.api.video.start", lambda b, p, g: started.update(params=p, graph=g) or {"id": "1"}):
-        r = client().post("/api/animate", json={"key": {"key": "k", "kid": images.TRANSPORT_KID}, **body}, headers={"Origin": SELF})
+        r = client().post("/api/animate", content=json.dumps({"key": {"key": "k", "kid": images.TRANSPORT_KID}, **body}),  # as ASCII
+                          headers={"Origin": SELF, "Content-Type": "application/json"})
     return r, started
 
 
@@ -74,10 +76,18 @@ def test_the_route_starts_a_clip_from_words_or_an_image():
 @pytest.mark.parametrize("bad", [{"prompt": " "}, {"prompt": "a" * 16001}, {"sound": "a" * 16001}, {"seconds": 6}, {"seconds": "5"},
                                  {"seconds": True}, {"quality": "slow"}, {"quality": ["fast"]}, {"width": 0}, {"width": None}, {"width": 100},
                                  {"loras": [{"name": "../x", "strength": 1}]}, {"loras": [{"name": "x", "strength": 9}]},
-                                 {"loras": [{"name": f"{i}", "strength": 1} for i in range(9)]}, {"loras": "x"}, {"seed": -1}])
+                                 {"loras": [{"name": f"{i}", "strength": 1} for i in range(9)]}, {"loras": "x"}, {"seed": -1},
+                                 {"width": 10**400, "height": 1}, {"width": 10**400, "height": 10**400}, {"sound": "\ud800"}, {"prompt": "\ud800"},
+                                 {"loras": [{"name": "x", "strength": 10**400}]}])
 def test_bad_clip_input_is_a_400(bad):
     r, s = _post({**GOOD, **bad})
     assert r.status_code == 400 and not s, r.text
+
+
+def test_a_deploy_without_the_model_offers_and_starts_none():
+    with mock.patch("comfy_modal.studio.api.video.CATALOG", []):
+        r, s = _post(GOOD)
+    assert r.status_code == 400 and "no video model" in r.text and not s
 
 
 def test_the_clip_is_an_event_of_its_own_and_an_unknown_format_none():

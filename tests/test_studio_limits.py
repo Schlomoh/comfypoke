@@ -56,7 +56,7 @@ def test_no_key_means_no_api():
     {"seed": "x"}, {"seed": "9" * 5000}, {"seed": -1}, {"seed": 2**53}, {"seed": 1.5}, {"seed": True}, {"seed": [1]},
     {"seed": float("inf")}, {"steps": float("inf")}, {"prompt": "a" * 16001}, {"negative": "a" * 16001, "cfg": 4},
     {"loras": [{"name": "../x.safetensors", "strength": 1}]}, {"loras": [{"name": "a\\b.safetensors", "strength": 1}]},
-    {"loras": [{"name": ".hidden", "strength": 1}]},
+    {"loras": [{"name": ".hidden", "strength": 1}]}, {"loras": [{"name": "a", "strength": 10**400}]}, {"prompt": "\ud800"},
 ])
 def test_bad_render_input_is_a_400(bad):
     with pytest.raises(HTTPException) as e:
