@@ -1,22 +1,24 @@
-// A person's face photo: a head swap after each render puts it on them (graphs._headswap) while the
+// A person's face photo, cut out of any picture: a head swap after each render puts it on them (graphs._headswap) while the
 // rows decide the rest. It is stored sealed on this device and sent only with a render.
 import { useAtomValue, useSetAtom } from "jotai";
-import { useRef } from "react";
+import { useState } from "react";
 
 import { FACE_FAMILIES } from "@/data/api";
-import { addFace, dropFace, useFace } from "@/data/db/faces";
+import { addFace, dropFace, loadFace, useFace } from "@/data/db/faces";
 import { useObjectUrl } from "@/data/db/renders";
 import { useSaved } from "@/data/db/saved";
 import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
 import { errorText } from "@/domain/format";
+import type { Frame } from "@/domain/library/frame";
 import { resolve } from "@/domain/looks/catalog";
 import { faceFor, withPerson } from "@/domain/people/cast";
 import { inUse, type Person, type Recipe } from "@/domain/recipe/recipe";
+import { FaceCrop, type FaceSource } from "@/features/frame/face-crop";
+import { ImageSource } from "@/features/prompt/image-source";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Chip, ChipRow } from "@/ui/chip";
-import { Input } from "@/ui/field";
 import { notify } from "@/ui/notify";
 import { Heading, Note } from "@/ui/text";
 
@@ -33,7 +35,8 @@ function note(person: Person, recipe: Recipe, family: string | undefined) {
     return "Face photos work with Krea 2 only; this model leaves it out.";
   if (person.face && used && used.id !== person.id)
     return `One face per render: ${used.name}'s is the one used.`;
-  if (!person.face) return "A clear, front-facing head shot works best. It stays on this device, encrypted.";
+  if (!person.face)
+    return "A clear, front-facing face works best, cut out of any picture. It stays on this device, encrypted.";
   return null;
 }
 
@@ -48,19 +51,22 @@ export function FaceRow({ person }: { person: Person }) {
     ...saved.map((s) => s.face),
     ...recipe.cast.filter((c) => c.id !== person.id).map((c) => c.face),
   ];
-  const file = useRef<HTMLInputElement>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [from, setFrom] = useState<FaceSource | null>(null);
   const url = useObjectUrl(useFace(person.face));
   const set = (face: string | null) => setRecipe((r) => withPerson(r, person.id, (p) => ({ ...p, face })));
 
-  const pick = async (f: File) => {
-    try {
-      const was = person.face;
-      set(await addFace(space, f));
-      if (was) await dropFace(was, others());
-    } catch (e) {
-      notify(`Could not read that photo: ${errorText(e)}`, { bad: true });
-    }
+  const cut = async (photo: Blob, frame: Frame) => {
+    const was = person.face;
+    set(await addFace(space, photo, frame));
+    setChoosing(false);
+    if (was) await dropFace(was, others());
   };
+  const again = (face: string) =>
+    loadFace(space, face).then(
+      (photo) => setFrom({ photo }),
+      (e: unknown) => notify(errorText(e), { bad: true }),
+    );
   const remove = async () => {
     const was = person.face;
     if (!was) return;
@@ -93,28 +99,30 @@ export function FaceRow({ person }: { person: Person }) {
             ) : (
               <span className="size-14 border border-line bg-panel" />
             )}
-            <Button onClick={() => file.current?.click()}>Change</Button>
+            <Button onClick={() => setChoosing(!choosing)} aria-expanded={choosing}>
+              Change
+            </Button>
+            <Button onClick={() => person.face && void again(person.face)} title="Keep a part of it only">
+              Crop
+            </Button>
             <Button variant="quiet" onClick={() => void remove()}>
               Remove
             </Button>
           </>
         ) : (
-          <Chip tone="drop" text="body" onClick={() => file.current?.click()}>
+          <Chip tone="drop" text="body" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
             + face photo
           </Chip>
         )}
       </ChipRow>
-      <Input
-        ref={file}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) void pick(f);
-        }}
-      />
+      {choosing && (
+        <ImageSource
+          title={`${person.name}'s face from`}
+          onPick={(render) => setFrom({ render })}
+          onPhoto={(photo) => setFrom({ photo })}
+        />
+      )}
+      <FaceCrop from={from} onCut={cut} onClose={() => setFrom(null)} />
       {text && <Note>{text}</Note>}
     </div>
   );

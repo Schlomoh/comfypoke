@@ -1,26 +1,33 @@
-// Face reference photos: what a character looks like, kept sealed with the workspace like its renders.
+// Face reference photos: what a character looks like, cut out of a picture (features/frame/face-crop.tsx) and kept sealed with the workspace like its renders.
 // A person or saved character points at one by id; renders send it along for the head swap (graphs._headswap).
 import { useEffect, useState } from "react";
 
 import { sealBlob, unsealBlob } from "@/data/crypto";
 import { db } from "@/data/db/schema";
 import { useSpace, type Space } from "@/data/db/space";
+import type { Frame } from "@/domain/library/frame";
 
 const LONG_SIDE = 768; // the server scales it to 384 square anyway; this keeps a crop's detail and the request small
 
-/** A photo as a JPEG, upright and at most `longSide` on its long side. */
-export async function shrink(file: Blob, longSide = LONG_SIDE) {
+/** A photo, or what is in a frame of it, as a JPEG, upright and at most `longSide` on its long side. */
+export async function shrink(file: Blob, longSide = LONG_SIDE, frame?: Frame) {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, longSide / Math.max(bmp.width, bmp.height));
-  const canvas = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
-  canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const { x, y, w, h } = frame ?? { x: 0, y: 0, w: bmp.width, h: bmp.height };
+  const scale = Math.min(1, longSide / Math.max(w, h));
+  const canvas = new OffscreenCanvas(Math.round(w * scale), Math.round(h * scale));
+  canvas.getContext("2d")?.drawImage(bmp, x, y, w, h, 0, 0, canvas.width, canvas.height);
   bmp.close();
   return canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
 }
 
-export async function addFace(space: Space, file: Blob) {
+/** Keeps what is in the frame of a photo, and nothing else of it. */
+export async function addFace(space: Space, file: Blob, frame: Frame) {
   const id = crypto.randomUUID();
-  await db.faces.put({ id, ws: space.id, sealed: await sealBlob(space.key, await shrink(file)) });
+  await db.faces.put({
+    id,
+    ws: space.id,
+    sealed: await sealBlob(space.key, await shrink(file, LONG_SIDE, frame)),
+  });
   return id;
 }
 
