@@ -16,6 +16,8 @@ import {
   isPlain,
   quiet,
   saysGender,
+  several,
+  takerless,
   TAKING,
   telling,
   tokens,
@@ -63,6 +65,11 @@ const listOf = (v: unknown): string[] => {
   const all = Array.isArray(v) ? v : [v];
   return all.flatMap((x) => (typeof x === "string" && x.trim() ? [x.trim().replace(/[.;,\s]+$/, "")] : []));
 };
+/** The name an entry of the answer gives, or "". */
+const called = (x: unknown) => {
+  const name = typeof x === "object" && x !== null && "name" in x ? x.name : "";
+  return typeof name === "string" ? quiet(name) : "";
+};
 const sameName = (a: string, b: string) => quiet(a) === quiet(b);
 
 /** The model's answer read against the idea, or null when it is not one. `names`: the people it was told of. */
@@ -87,37 +94,50 @@ export function readSorted(answer: string, idea: string, names: readonly Named[]
   const phone = BY_PHONE.test(idea);
   // nobody who takes the picture, and nothing it is taken with: they would be drawn into it
   const does = (v: unknown) =>
-    own(v).filter(
-      (t) =>
-        !BY_PHONE.test(t) &&
-        !tokens(t).some((w) => w.startsWith("photog") || w === "selfie" || (phone && HELD.has(w))),
-    );
+    own(v)
+      .flatMap((t) => takerless(t) || [])
+      .filter(
+        (t) =>
+          !BY_PHONE.test(t) &&
+          !tokens(t).some((w) => w.startsWith("photog") || w === "selfie" || (phone && HELD.has(w))),
+      );
   const seen = (v: unknown) =>
     does(v).filter(
       (t) => !tokens(t).some((w) => HELD.has(w)) && telling(t).some((w) => !TAKING.has(w)) && !isCue(t, idea),
     );
-  const people = (Array.isArray(of.people) ? of.people : []).flatMap((x): SortedPerson[] => {
+  const entries: unknown[] = Array.isArray(of.people) ? of.people : [];
+  const people = entries.flatMap((x): SortedPerson[] => {
     if (typeof x !== "object" || x === null) return [];
     const p = x as Record<string, unknown>;
     const told = typeof p.name === "string" ? p.name.trim() : "";
-    const name = tokens(told).length && tokens(told).every((w) => all.includes(w)) ? told : "";
+    // the model may give "a couple" as one person of that name: who they are, not what they are called; as two of that
+    // name, they are two people already
+    const alone = entries.filter((y) => called(y) === quiet(told)).length === 1;
+    const group = several(told) && alone ? own(told) : [];
+    const name =
+      !several(told) && tokens(told).length && tokens(told).every((w) => all.includes(w)) ? told : "";
     const known = names.find((n) => sameName(n.name, name));
     // the idea has to say it, or who is known by that name
     const stated = (["woman", "man"] as const).find((g) => g === p.gender && saysGender(idea, g));
     const gender = known?.gender ?? stated ?? "person";
-    // "Mia laughs" of Mia is "laughs": a name goes into no prompt
+    // "Mia laughs" of Mia is "laughs": a name goes into no prompt, and a group is said once
+    const first = name || (several(told) ? told : "");
     const nameless = (ts: string[]) =>
       ts.map((t) =>
-        name && t.toLowerCase().startsWith(`${name.toLowerCase()} `) ? t.slice(name.length + 1) : t,
+        first && t.toLowerCase().startsWith(`${first.toLowerCase()} `) ? t.slice(first.length + 1) : t,
       );
+    const are = telling(group[0] ?? "");
+    const who = nameless(own(p.who)).filter((t) => !are.length || telling(t).some((w) => !are.includes(w)));
+    const again = who.some((t) => are.every((w) => telling(t).includes(w))); // "a young couple" says "a couple" too
     const rows = {
-      who: nameless(own(p.who)),
+      who: again ? who : [...group, ...who],
       look: nameless(own(p.look)),
       wear: nameless(own(p.wearing)),
       doing: nameless(does(p.doing)),
     };
     const bare = !Object.values(rows).some((r) => r.length);
-    if (bare && !name && !stated) return [];
+    const took = listOf(p.doing).some((t) => takerless(t) !== t); // all that was said of them: they took the picture
+    if (bare && !name && (!stated || took)) return [];
     if (bare) rows.who = [gender]; // still in the picture, whatever else was lost
     return [{ name, gender, ...rows }];
   });
