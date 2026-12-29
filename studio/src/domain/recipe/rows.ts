@@ -9,13 +9,13 @@ export const PERSON_ROWS = [
 export const SCENE_ROWS = [
   { id: "others", label: "Others", hint: "anybody else there, in a few words" },
   { id: "where", label: "Where", hint: "setting" },
-  { id: "shot", label: "Shot", hint: "framing, light" },
+  { id: "shot", label: "Shot", hint: "light, time of day" },
   { id: "style", label: "Style", hint: "medium, finish" },
   { id: "extra", label: "Extra", hint: "anything else, verbatim" },
 ] as const;
 /** A clip's own rows, after the picture's. */
 export const CLIP_ROWS = [
-  { id: "motion", label: "Motion", hint: "what moves, the camera" },
+  { id: "motion", label: "Motion", hint: "what moves" },
   { id: "speech", label: "Speech", hint: "who: their words" },
   { id: "sound", label: "Sound", hint: "noises, the place" },
   { id: "music", label: "Music", hint: "a score behind it" },

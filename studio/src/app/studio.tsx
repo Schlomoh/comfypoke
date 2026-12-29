@@ -17,6 +17,7 @@ import { useEdit } from "@/features/edit/use-edit";
 import { Library } from "@/features/library/library";
 import { LookPanel } from "@/features/model/look-panel";
 import { PickSheet } from "@/features/pick/pick-sheet";
+import { CameraSheet } from "@/features/prompt/camera-sheet";
 import { LinkSheet } from "@/features/prompt/link-sheet";
 import { PromptPanel } from "@/features/prompt/prompt-panel";
 import { RowSheet } from "@/features/prompt/row-sheet";
@@ -137,6 +138,7 @@ export function Studio({ onClose }: { onClose: () => void }) {
       <PickSheet />
       {/* the prompt's sheets: the Edit tab opens the Wearing row's too */}
       <RowSheet />
+      <CameraSheet />
       <LinkSheet />
       <TogetherSheet />
       <ShortcutsSheet />
