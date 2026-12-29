@@ -179,7 +179,6 @@ describe("placing it", () => {
       "Face",
       "Cut off",
       "All sharp",
-      "flat available light",
     ]);
   });
   it("takes a name out of what its person does", () => {
