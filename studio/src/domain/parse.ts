@@ -170,7 +170,8 @@ function cleanVideo(raw: unknown): VideoSettings {
   };
 }
 
-const empty = (rows: object) => !Object.values(rows).some((v) => Array.isArray(v) && v.some((p) => isRecord(p) && p.t));
+const empty = (rows: object) =>
+  !Object.values(rows).some((v) => Array.isArray(v) && v.some((p) => isRecord(p) && p.t));
 /** Nothing written in it yet: the draft every workspace keeps. Old wording has nothing to keep there. */
 const unwritten = ({ cast, scene, together, video }: Pick<Recipe, "cast" | "scene" | "together" | "video">) =>
   !video.written && [...cast, scene, video, { together }].every(empty);

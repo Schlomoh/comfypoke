@@ -53,6 +53,8 @@ const stored = (r: Recipe) => {
   return JSON.parse(JSON.stringify({ ...rest, scene: before })) as Recipe;
 };
 
+/** What is said of somebody. */
+const as = (who: string) => say({ ...now, cast: [{ ...mia, who: [phrase(who)] }] });
 /** A clip made with a recipe. */
 const clip = (recipe: Recipe) => ({ recipe: { ...recipe, mode: "video" }, seed: 1 }) as unknown as Render;
 
@@ -105,7 +107,6 @@ describe("the new wording", () => {
     expect(say(others(two, "a crowd"))).not.toContain("A woman and a man.");
   });
   it("says he, she or they as Who names them, not as an untouched switch does", () => {
-    const as = (who: string) => say({ ...now, cast: [{ ...mia, who: [phrase(who)] }] });
     expect(as("an old man")).toContain(". He wears");
     expect(as("two women")).toContain(". They wear");
     expect(as("a tall girl")).toContain(". She wears");
