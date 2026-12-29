@@ -60,7 +60,14 @@ export const COUNTS: Readonly<Record<string, number>> = {
   fünf: 5,
 };
 
+/** "a couple", "two friends": several, and nobody's name. */
+export const several = (t: string) => tokens(t).some((w) => w in COUNTS);
+
 // ---- how it is taken
+
+/** Says who took the picture: they would be drawn into it. */
+export const BY_SOMEBODY =
+  /\b(?:taken|shot|photo|photographed|picture|filmed|captured|recorded) by (?:an?|my|his|her|their|our|some)\b|\bvon (?:einem|einer|meinem|meiner) .*(?:aufgenommen|fotografiert|gefilmt|geknipst)\b/i;
 
 /** Only about the taking of it: these need no place. */
 export const TAKING = set(

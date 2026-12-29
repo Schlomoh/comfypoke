@@ -8,6 +8,7 @@ import { MAX_PEOPLE, newPerson, phrase, type Person, type Phrase, type Recipe } 
 import { PERSON_ROWS } from "@/domain/recipe/rows";
 import {
   BY_PHONE,
+  BY_SOMEBODY,
   COUNTS,
   CUES,
   denied,
@@ -16,6 +17,7 @@ import {
   isPlain,
   quiet,
   saysGender,
+  several,
   TAKING,
   telling,
   tokens,
@@ -94,13 +96,20 @@ export function readSorted(answer: string, idea: string, names: readonly Named[]
     );
   const seen = (v: unknown) =>
     does(v).filter(
-      (t) => !tokens(t).some((w) => HELD.has(w)) && telling(t).some((w) => !TAKING.has(w)) && !isCue(t, idea),
+      (t) =>
+        !BY_SOMEBODY.test(t) &&
+        !tokens(t).some((w) => HELD.has(w)) &&
+        telling(t).some((w) => !TAKING.has(w)) &&
+        !isCue(t, idea),
     );
   const people = (Array.isArray(of.people) ? of.people : []).flatMap((x): SortedPerson[] => {
     if (typeof x !== "object" || x === null) return [];
     const p = x as Record<string, unknown>;
     const told = typeof p.name === "string" ? p.name.trim() : "";
-    const name = tokens(told).length && tokens(told).every((w) => all.includes(w)) ? told : "";
+    // the model may give "a couple" as one person of that name: who they are, not what they are called
+    const group = several(told) ? own(told) : [];
+    const name =
+      !several(told) && tokens(told).length && tokens(told).every((w) => all.includes(w)) ? told : "";
     const known = names.find((n) => sameName(n.name, name));
     // the idea has to say it, or who is known by that name
     const stated = (["woman", "man"] as const).find((g) => g === p.gender && saysGender(idea, g));
@@ -111,7 +120,7 @@ export function readSorted(answer: string, idea: string, names: readonly Named[]
         name && t.toLowerCase().startsWith(`${name.toLowerCase()} `) ? t.slice(name.length + 1) : t,
       );
     const rows = {
-      who: nameless(own(p.who)),
+      who: [...group, ...nameless(own(p.who))],
       look: nameless(own(p.look)),
       wear: nameless(own(p.wearing)),
       doing: nameless(does(p.doing)),

@@ -67,9 +67,10 @@ function person(gender: Gender, who: string[], look: string[], wear: string[]) {
   return [all.join(", ") + hair, wear.length && `wearing ${and(wear)}`].filter(Boolean).join(", ");
 }
 
+const GROUP = /^(an?|two|three) (couple|pair|friends)\b/i; // says who they are without a gender
 const JOINS = /^(in|of|with|from)\b/i;
 const PLACED =
-  /^(in|on|at|by|near|under|over|above|below|beneath|inside|outside|behind|beside|between|among|against|around|along|across|through|next to)\b/i;
+  /^(in|on|at|by|near|under|over|above|below|beneath|inside|outside|behind|beside|between|among|against|around|along|across|through|next to|im|am|auf|bei|beim|an de[rmn]|an eine[rmn]|vor|hinter|neben|zwischen|unter|über)\b/i;
 const begins = (how: RegExp, t: string) => how.test(unmarkedText(t));
 const WEARS: Record<Gender, string> = { woman: "She wears", man: "He wears", person: "They wear" };
 
@@ -88,7 +89,7 @@ function told(
   look: string[],
   { wear, doing }: Record<"wear" | "doing", string[]>,
 ) {
-  const all = who.some((t) => GENDER_WORD.test(t)) ? who : [noun(gender), ...who];
+  const all = who.some((t) => GENDER_WORD.test(t) || GROUP.test(t)) ? who : [noun(gender), ...who];
   const is = all.reduce((said, t) => said + (begins(JOINS, t) ? " " : ", ") + t);
   const first = [is + (look.length ? ` with ${and(look)}` : ""), ...doing].join(", ");
   return [first, wear.length && `${wears(gender, who)} ${and(wear)}`].filter(Boolean).join(". ");
