@@ -3,17 +3,17 @@
 import { phrase, type Phrase } from "@/domain/recipe/recipe";
 import { sameText, valuesOf } from "@/domain/recipe/versions";
 
-/** The row with one phrase out of those `is` knows: the new text in the first one's place, versions kept, or with none
- * there after the rest. The one already picked goes; switched off, it comes back on. */
+/** The row with one phrase out of those `is` knows that are switched on: the new text in the first one's place, versions kept,
+ * or with none there after the rest. The one already picked goes. With none on, one that is off comes back on; beside one that
+ * is on, those that are off stay as they are. */
 export function swap(ps: Phrase[], is: (t: string) => boolean, text: string, same: (t: string) => boolean) {
-  const at = ps.findIndex((p) => is(p.t));
-  if (at === -1) return [...ps, phrase(text)];
-  const was = ps[at];
-  const rest = ps.filter((p, i) => i !== at && !is(p.t));
-  if (same(was.t) && was.on) return rest;
+  const on = ps.filter((p) => p.on && is(p.t));
+  const was = on.at(0) ?? ps.find((p) => is(p.t));
+  if (!was) return [...ps, phrase(text)];
+  const rest = ps.filter((p) => p === was || !on.includes(p));
+  if (same(was.t) && was.on) return rest.filter((p) => p !== was);
   const put = { ...was, on: true, t: text, versions: was.versions.filter((v) => !sameText(v, text)) };
-  const before = ps.slice(0, at).filter((p) => !is(p.t)).length;
-  return [...rest.slice(0, before), put, ...rest.slice(before)];
+  return rest.map((p) => (p === was ? put : p));
 }
 
 type Is = (t: string) => boolean;

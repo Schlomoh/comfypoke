@@ -54,6 +54,20 @@ describe("the camera's choices", () => {
     expect(pickFrame([p], distance, close)[0]).toMatchObject({ on: true, t: close.text });
     expect(pickFrame([p], distance, waist)[0]).toMatchObject({ t: waist.text, versions: ["wide shot"] });
   });
+  it("act on what is switched on, and leave alone what is off beside it", () => {
+    const off = { ...phrase(waist.text, ["full body shot"]), on: false };
+    const wide = distance.choices[5];
+    for (const row of [
+      [off, phrase(close.text)],
+      [phrase(close.text), off],
+    ]) {
+      const at = row.indexOf(off);
+      const next = pickFrame(row, distance, wide);
+      expect(next[at]).toBe(off);
+      expect(next[1 - at]).toMatchObject({ t: wide.text, on: true, versions: [] });
+      expect(pickFrame(row, distance, close)).toEqual([off]);
+    }
+  });
   it("leave the light to its row", () => {
     const lights = SHOT.filter((g) => g.name === "Light" || g.name === "Time").flatMap((g) => g.items);
     expect(lights.filter((t) => frameOf(t))).toEqual([]);
