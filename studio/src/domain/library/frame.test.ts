@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aroundFace, centered, moved, resized } from "@/domain/library/frame";
+import { aroundFace, centered, moved, reshaped, resized } from "@/domain/library/frame";
 
 const size = { width: 900, height: 1200 };
 const middle = { x: 0.5, y: 0.5 };
@@ -15,6 +15,15 @@ describe("a frame over a picture", () => {
     expect(moved(f, 50, -20, size)).toMatchObject({ x: 150, y: 80 });
     expect(moved(f, -500, -500, size)).toMatchObject({ x: 0, y: 0, w: 300, h: 300 });
     expect(moved(f, 5000, 5000, size)).toMatchObject({ x: 600, y: 900, w: 300, h: 300 });
+  });
+  it("takes another shape about its middle, as large as before while there is room", () => {
+    expect(reshaped({ x: 300, y: 300, w: 200, h: 200 }, 4, size)).toEqual({ x: 200, y: 350, w: 400, h: 100 });
+    expect(reshaped({ x: 0, y: 0, w: 900, h: 1200 }, 1, size)).toEqual({ x: 0, y: 150, w: 900, h: 900 });
+    expect(reshaped({ x: 700, y: 0, w: 200, h: 200 }, 4, size)).toMatchObject({ x: 500, w: 400 });
+  });
+  it("goes back into the picture when its room gets smaller", () => {
+    const f = { x: -300, y: -100, w: 1200, h: 1600 };
+    expect(resized(f, 1, middle, size)).toEqual({ x: 0, y: 0, w: 900, h: 1200 });
   });
   it("keeps its shape and the point held still as it is sized", () => {
     const f = { x: 200, y: 200, w: 200, h: 400 };

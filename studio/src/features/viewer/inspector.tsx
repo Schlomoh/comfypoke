@@ -132,6 +132,12 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
       "Edit",
       `repainted "${e.prompt}"${e.target ? ` where "${e.target}" was found` : ""}${e.setup ? ` · with ${e.setup}` : ""}${e.face ? ` · ${e.face}'s face` : ""}`,
     ]);
+  const f = render.reframe;
+  if (f)
+    rows.push([
+      "Reframed",
+      `${f.box.w}×${f.box.h} of the image it came from${f.different ? ` · "${f.different}" at ${f.strength}` : ""}`,
+    ]);
   const u = render.upscale;
   if (u)
     rows.push([

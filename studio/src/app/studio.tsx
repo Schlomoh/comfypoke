@@ -14,6 +14,7 @@ import { AlbumPicker } from "@/features/albums/album-picker";
 import { EditPanel } from "@/features/edit/edit-panel";
 import { useKeepEdits } from "@/features/edit/keep";
 import { useEdit } from "@/features/edit/use-edit";
+import { ReframeLayer } from "@/features/frame/reframe";
 import { Library } from "@/features/library/library";
 import { LookPanel } from "@/features/model/look-panel";
 import { PickSheet } from "@/features/pick/pick-sheet";
@@ -143,6 +144,7 @@ export function Studio({ onClose }: { onClose: () => void }) {
       <TogetherSheet />
       <ShortcutsSheet />
       <AlbumPicker />
+      <ReframeLayer />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 alike two faces are."""
 from ..graph import G
 from .models import FAMILIES
-from .parts import _base, _face, _facepass, _facepasses, _headswap, _image, _sam, _sampler, _save
+from .parts import _base, _face, _facepass, _facepasses, _headswap, _image, _sam, _sampler, _save, _seedvr
 from .people import _dressed
 
 def graph(family: str, unet: str, text: str, negative: str, width: int, height: int, seed: int, steps: int, cfg: float,
@@ -46,16 +46,8 @@ def upscale(image_b64: str, megapixels: float, seed: int, retouch: dict | None =
         latent = g.add("VAEEncode", pixels=source, vae=b.vae, stage="encoding")
         source = g.add("VAEDecode", samples=_sampler(g, r["family"], b, latent, seed, r["steps"], r["cfg"], r["denoise"]),
                        vae=b.vae, stage="decoding")
-    tiled = {"tile_size": 512, "overlap": 128, "temporal_size": 4096, "temporal_overlap": 8}
-    model = g.add("UNETLoader", unet_name="seedvr2_7b_fp16.safetensors", weight_dtype="default", stage="upscaling")
-    vae = g.add("VAELoader", vae_name="seedvr2_ema_vae_fp16.safetensors")
     resized = g.add("ImageScaleToTotalPixels", upscale_method="lanczos", megapixels=megapixels, resolution_steps=1, image=source)
-    encoded = g.add("VAEEncodeTiled", **tiled, pixels=g.add("SeedVR2Preprocess", resized_images=resized), vae=vae, stage="upscaling")
-    cond = g.add("SeedVR2Conditioning", model=model, vae_conditioning=encoded)
-    sampled = g.add("KSampler", seed=seed, steps=1, cfg=1.0, sampler_name="euler", scheduler="simple", denoise=1.0, model=model,
-                    positive=cond, negative=cond.out(1), latent_image=encoded, stage="upscaling", role="upscaler")
-    decoded = g.add("VAEDecodeTiled", **tiled, samples=sampled, vae=vae, stage="decoding")
-    _save(g, g.add("SeedVR2PostProcessing", color_correction_method="lab", images=decoded, original_resized_images=resized))
+    _save(g, _seedvr(g, resized, seed))
     return g.prompt()
 
 

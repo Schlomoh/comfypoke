@@ -36,7 +36,7 @@ export function useRenderTime() {
   const unet = useAtomValue(recipeAtom).unet;
   const renders = useAtomValue(rendersAtom) ?? [];
   const times = renders
-    .filter((r) => (r.unet ?? legacyUnet(r.model)) === unet)
+    .filter((r) => !r.reframe && (r.unet ?? legacyUnet(r.model)) === unet)
     .slice(0, 15)
     .map((r) => r.seconds);
   return times.length ? median(times) : null;

@@ -33,6 +33,8 @@ export const layerAtom = atom<Layer>(null);
 export const focusAtom = atom<string | null>(null);
 /** The image or job in the full-screen viewer; null when it is closed. */
 export const viewerAtom = atom<string | null>(null);
+/** The image being framed anew (features/frame/reframe.tsx). */
+export const reframeAtom = atom<string | null>(null);
 export const infoAtom = atom(false); // the viewer's info panel
 /** One zoom for the stage and the viewer, kept across images, so two seeds compare at the same spot. */
 export const viewAtom = atom<View>(FIT);

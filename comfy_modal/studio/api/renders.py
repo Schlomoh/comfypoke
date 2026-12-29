@@ -33,7 +33,7 @@ async def models():
 async def generate(request: Request):
     body = await images.body(request)
     p = inputs.params(body)
-    finish = inputs.finish(body.get("finish"), p["prompt"], p["seed"], "the finish")
+    finish = inputs.finish(body.get("finish"), p["prompt"], p["seed"])
     reference = inputs.reference(body, (finish or p)["family"])  # the head swap runs on the last pass's model
     p["reference"] = bool(reference)
     p["face_pass"] = None if reference else inputs.face_pass(body.get("face_pass"))  # a face photo's head swap redraws the face anyway
@@ -85,6 +85,32 @@ async def upscale(request: Request):
     return start(body, params, graphs.upscale(b64, mp, seed, retouch))
 
 
+@router.post("/api/reframe")
+async def reframe(request: Request):
+    """A frame of a picture, cut out by the phone (graphs.reframe). `blank`, of the frame's size, is white where it is past the
+    picture's edges, and `prompt` says what the picture shows; `change` is a model setup with a prompt and `denoise`."""
+    body = await images.body(request)
+    b64 = images.image(body)
+    w, h = images.png_size(body)
+    seed, text = inputs.seed(body.get("seed")), inputs.text(body, "prompt")
+    if min(w, h) < 256 or max(w, h) > 3 * min(w, h):
+        raise HTTPException(400, f"the frame is {w}×{h}: at least 256 pixels a side, and at most three times as long as wide")
+    blank = str(body.get("blank") or "") or None
+    if blank and images.png_size(body, "blank") != (w, h):
+        raise HTTPException(400, "the blank part must be the frame's size")
+    if blank and not text:
+        raise HTTPException(400, "say what the picture shows, to draw past its edges")
+    change = inputs.change(body.get("change"), seed)
+    if not blank and not change and not graphs.small((w, h)):
+        raise HTTPException(400, "nothing to do: the frame is as large as it would come back")
+    width, height = graphs.framed(w, h)
+    params = {"kind": "reframe", "unet": graphs.FILL["unet"] if blank else "seedvr2_7b_fp16.safetensors", "family": "reframe",
+              "prompt": text, "negative": "", "width": width, "height": height, "steps": 8 if blank else 1, "cfg": 1.0, "seed": seed, "loras": []}
+    if change:
+        params.update(unet=change["unet"], prompt=change["text"], steps=change["steps"], cfg=change["cfg"])
+    return start(body, params, graphs.reframe(b64, (w, h), seed, blank, text, change))
+
+
 @router.post("/api/inpaint")
 async def inpaint(request: Request):
     """Repaint part of an image (graphs.inpaint). The phone sends the image, its mask at the image's size (found
@@ -110,7 +136,7 @@ async def inpaint(request: Request):
     dresser = inputs.model_pass(body.get("dresser"), text, seed, "the repaint")
     if dresser["family"] != "zimage":
         raise HTTPException(400, "a repaint is drawn by a Z-Image model: its controlnet inpaints")
-    finish = inputs.finish(body.get("finish"), text, seed, "the finish")
+    finish = inputs.finish(body.get("finish"), text, seed)
     last = body["finish"] if finish else body["dresser"]
     # the job's model is what drew the last pixels; the head swap runs on it
     p = inputs.params({**last, "prompt": text, "seed": seed, "width": 1024, "height": 1024})
@@ -148,7 +174,7 @@ async def edit_people(request: Request):
         dresser = inputs.model_pass(d.get("dresser"), "dressing", seed, "the dress pass")
         if dresser["family"] != "zimage":
             raise HTTPException(400, "the dress pass runs on a Z-Image model: its controlnet holds the body")
-        dress = {"hold": d["hold"], "dresser": dresser, "finish": inputs.finish(d.get("finish"), "dressing", seed, "the finish")}
+        dress = {"hold": d["hold"], "dresser": dresser, "finish": inputs.finish(d.get("finish"), "dressing", seed)}
         last = d["finish"] if dress["finish"] else d["dresser"]
     face = None
     if redrawing:

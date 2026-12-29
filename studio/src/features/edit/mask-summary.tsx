@@ -51,7 +51,11 @@ export function MaskSummary({
   // steps are fractions of the image, so the source's mask fits any image of its shape: an upscale, an edit. Only the
   // image's own: people are numbered by the faces found on each image, which need not agree.
   const source = (useAtomValue(rendersAtom) ?? []).find((r) => r.id === render.source);
-  const sameShape = !!source && Math.abs(source.width / source.height - render.width / render.height) < 0.01;
+  // a picture framed anew shows another part of its source, whatever its shape
+  const sameShape =
+    !!source &&
+    !render.reframe &&
+    Math.abs(source.width / source.height - render.width / render.height) < 0.01;
   const carried = sameShape && key === render.id ? (masks[source.id] ?? []) : [];
   return (
     <Section

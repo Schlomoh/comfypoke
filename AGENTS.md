@@ -81,7 +81,7 @@ explains where things are and how to change them without breaking the deployment
   running server with `GET /api/object_info/<NodeType>`. A wrong order does not error: the GUI shows
   the values under the wrong widgets and the API prompt sends them to the wrong inputs.
 - Studio: its graphs are `comfy_modal/studio/graphs/` (`models.py` the families and files, `parts.py` what every graph is
-  built from, `renders.py`, `people.py` and `video.py` the graphs), built with `comfy_modal/studio/graph.py`: `G.add` hands out node ids,
+  built from, `renders.py`, `reframe.py`, `people.py` and `video.py` the graphs), built with `comfy_modal/studio/graph.py`: `G.add` hands out node ids,
   so no id means anything. A node the studio watches carries a `stage` (what the phone shows while it runs) or a
   `role` (`sampler`, `dresser`, `swapper`, `upscaler`, `output`, `clip`) in its `_meta`; the API and the mock read those
   back. A model family (encoder, VAE, sampling) is one entry in `FAMILIES`; a file tested with the studio goes in

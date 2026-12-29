@@ -35,12 +35,12 @@ SCORE_MESSAGE = "studio_face"
 # node it runs sees the opened images. A new node in a studio graph is added here on purpose (tests/test_seal.py).
 SEALED_CLASSES = frozenset({
     "BasicGuider", "BasicScheduler", "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyLatentImage",
-    "EmptySD3LatentImage", "FrameInterpolate", "FrameInterpolationModelLoader", "GrowMask", "ImageCompositeMasked", "ImageFromBatch", "ImageScale", "ImageScaleToTotalPixels", "ImageToMask",
+    "EmptySD3LatentImage", "FrameInterpolate", "FrameInterpolationModelLoader", "GrowMask", "ImageBlur", "ImageCompositeMasked", "ImageFromBatch", "ImageScale", "ImageScaleToTotalPixels", "ImageToMask",
     "InpaintCropImproved", "InpaintStitchImproved", "KSampler", "KSamplerSelect", "Krea2EditGroundedEncode", "Krea2EditModelPatch",
-    "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect", "RandomNoise",
+    "Krea2OstrisEditModelPatch", "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect", "RandomNoise",
     "SAM3DBody_Loader", "SAM3DBody_Predict", "SAM3DBody_Render", "SAM3_Detect", "SamplerCustomAdvanced", "SeedVR2Conditioning",
     "SeedVR2PostProcessing", "SeedVR2Preprocess", "SetLatentNoiseMask", "StudioFaceLabels", "StudioFaceMask",
-    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "StudioVideoSharpen", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
+    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "StudioVideoSharpen", "TextEncodeKrea2OstrisEdit", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
     "VAEDecodeTiled", "VAEEncode", "VAEEncodeTiled", "VAELoader", "ZImageFunControlnet",
     IMAGE_NODE, VIDEO_NODE, OUTPUT_NODE, CLIP_NODE, TEXT_NODE, WRITE_NODE, SCORE_NODE,
 })

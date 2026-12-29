@@ -1,4 +1,4 @@
-// The images an image was made from and made into: its source, and its outfits, edits and upscales.
+// The images an image was made from and made into: its source, and its outfits, edits, reframes and upscales.
 import { useAtomValue } from "jotai";
 
 import type { Render } from "@/domain/library/render";
@@ -10,6 +10,7 @@ import { Heading } from "@/ui/text";
 /** What a render made from another one is: a clip, a new outfit, an edit or an upscale. */
 function made(r: Render) {
   if (r.video) return "clip";
+  if (r.reframe) return "reframe";
   if (r.edit?.dress) return "outfit";
   return r.edit ? "edit" : "upscale";
 }

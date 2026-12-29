@@ -1,6 +1,7 @@
 // A render as the device keeps it: the settings it was sent with, how long it took, and what the person
 // added to it later. An upscale or an edit is a render of its own that links back to its source.
 
+import type { Reframe } from "@/domain/library/reframe";
 import type { Pass } from "@/domain/looks/setup";
 import type { Recipe } from "@/domain/recipe/recipe";
 
@@ -83,6 +84,8 @@ export type Render = Params & {
   upscale?: Upscale;
   enhance?: Enhance; // a clip made from the clip in `source`
   edit?: Edit;
+  reframe?: Reframe; // framed anew out of `source`: its own work, which stays when that goes
+  shown?: string[]; // the saved characters in the picture it was framed out of (domain/people/people-in.ts)
   draft?: boolean; // small and quick, made to be made big (state/generate.ts rerender, or an upscale)
   batch?: string; // the renders one Generate sent: compared and picked among (features/pick)
   passed?: boolean; // passed over when picking: dimmed in the library
@@ -121,6 +124,8 @@ export type JobMeta = {
   enhance?: Enhance; // of the clip in `upscaleOf`
   editOf?: Render;
   edit?: Edit;
+  reframeOf?: Render;
+  reframe?: Reframe;
   then?: Upscale;
   batch?: string;
   draft?: boolean;
@@ -146,7 +151,7 @@ export function pictureBehind(r: Render, all: readonly Render[]) {
 }
 
 /** Every upscale and edit made from these renders, and from those, with the renders themselves. A render made big
- * from a draft, or a clip made from an image, is its own work and stays when that goes. */
+ * from a draft, a clip made from an image, or a picture framed anew, is its own work and stays when that goes. */
 export function withUpscales(ids: Iterable<string>, all: readonly Render[]) {
   const out = new Set(ids);
   for (let grew = true; grew;) {

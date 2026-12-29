@@ -52,11 +52,12 @@ export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s
 export const duration = (s: number) => (s < 90 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1)} min`);
 
 const safe = (name: string) => name.replace(/[^\w-]+/g, "_").slice(0, 60);
+// a picture framed anew has the seed of the one it came from: its id tells the two apart
 // a photo by its own name and its id: photos have no seed to tell them apart
 export const fileName = (r: Render) =>
   r.uploaded
     ? `photo-${safe(r.uploaded.replace(/\.[^.]+$/, ""))}-${r.id.slice(0, 8)}${r.upscale ? "-up" : ""}`
-    : `studio-${r.characterName ? `${safe(r.characterName)}-` : ""}${r.seed}${r.upscale || r.enhance ? "-up" : ""}`;
+    : `studio-${r.characterName ? `${safe(r.characterName)}-` : ""}${r.seed}${r.reframe ? `-${r.id.slice(0, 8)}` : ""}${r.upscale || r.enhance ? "-up" : ""}`;
 
 /** The file type a render leaves the device as. */
 export const extension = (r: Render) => (r.video ? "mp4" : "png");

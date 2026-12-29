@@ -88,6 +88,9 @@ MODELS = [
     # huggingface.co/Alissonerdx/BFS-Best-Face-Swap, workflows/Head Swap Krea 2 - V1 Simple Workflow.json.
     # krea2-reid stood here before; one photo gave it a lookalike, not the person.
     Model("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_swap_v1.1_krea2.safetensors", "loras"),
+    # --- Drawing past a picture's edges with Krea 2: the studio's Reframe (graphs/reframe.py) ---
+    # Made for the edit nodes of comfyui-krea2-ostris-edit (NODE_PACKS), whose 1.0.1 takes a picture of up to 1 MP.
+    Model("Cierpliwy/krea2-inpaint-edit", "krea2_inpaint_edit_v2_17500.safetensors", "loras"),
     # --- InsightFace buffalo_l: the studio's face match (comfy_nodes/studio_face) ---
     # The SCRFD detector and the ArcFace recognizer only; the pack's landmark and age models are not used. The weights
     # are for non-commercial use, which is what this deploy is. public-data/insightface mirrors the official release.
@@ -150,6 +153,7 @@ NODE_PACKS = {
 # would download every file again into a new cache folder.
 REVISIONS = {
     "Alissonerdx/BFS-Best-Face-Swap": "2209ae537ac5e883d6ec7db5b7bd6dccf1a0eba7",
+    "Cierpliwy/krea2-inpaint-edit": "30b1c7cf9eab338239c4a50ea331218f4e0ce2d1",  # main on 2026-12-29
     "Comfy-Org/Frame-Interpolation": "aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc",
     "Comfy-Org/Krea-2": "588feaf955b08b9ac4723eeb751752ab045dba71",
     "Comfy-Org/MiniMax-H3": "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e",  # main on 2026-12-29

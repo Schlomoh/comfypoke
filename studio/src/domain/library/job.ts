@@ -26,6 +26,8 @@ export function incomplete(params: Params | undefined, got: Sealed) {
 export const running = (j: Job) => !j.error;
 export const isUpscale = (j: Job) => j.params?.family === "seedvr2";
 
+/** A picture framed anew. */
+export const isReframe = (j: Job) => j.params?.family === "reframe";
 export const isEnhance = (j: Job) => j.params?.family === "enhance";
 
 export function status(job: Job, booted?: boolean) {
