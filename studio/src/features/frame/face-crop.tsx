@@ -118,7 +118,8 @@ function Body({ from, opened, onCut, onClose }: Props & { from: FaceSource; open
           </Note>
         ) : (
           <Note className="min-h-8">
-            Leave room for the hair, chin and neck. Only what is in the frame is kept.
+            Leave room for hair, chin and neck. Only the frame is kept.{" "}
+            {!faces && awake && "Finding the face sends the whole picture once, encrypted."}
           </Note>
         )}
         <div className="flex flex-wrap gap-2">
