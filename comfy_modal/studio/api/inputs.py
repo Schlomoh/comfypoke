@@ -14,7 +14,10 @@ SIDES = ("", "left", "center", "right")
 
 def text(body: dict, name: str) -> str:
     """A text field, trimmed; "" when it is not there."""
-    value = "" if body.get(name) is None else str(body[name]).strip()
+    value = "" if body.get(name) is None else body[name]
+    if not isinstance(value, str):
+        raise HTTPException(400, f"the {name} must be text")
+    value = value.strip()
     if len(value) > MAX_PROMPT:
         raise HTTPException(400, f"the {name} is over {MAX_PROMPT} characters")
     return value

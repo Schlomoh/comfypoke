@@ -99,6 +99,7 @@ def test_what_a_clip_keeps_of_its_image_is_the_users_to_say():
     assert "continues, keeping the pose. " in said(image=ref, keep="the pose.")[0]
     prompt, kept = said(image=ref, keep=" ")
     assert "<Picture 1> continues. " in prompt and "keeping" not in prompt and kept == ""
+    assert "<Picture 1> continues. " in said(image=ref, keep=" . ")[0]
     prompt, kept = said(keep="the pose")  # from words there is nothing to keep
     assert "keeping" not in prompt and "<Picture 1>" not in prompt and kept is None
 

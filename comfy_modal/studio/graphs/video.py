@@ -28,7 +28,8 @@ def script(text: str, sound: str, keep: str | None) -> str:
     """`keep`: None for a clip from words; from an image, what of it stays as it is ("" leaves that to the model)."""
     first, scene = "", ""
     if keep is not None:
-        first, scene = FIRST_FRAME, f"The scene shown in <Picture 1> continues{keep and f', keeping {keep.rstrip(' .')}'}. "
+        keep = keep.rstrip(" .")
+        first, scene = FIRST_FRAME, f"The scene shown in <Picture 1> continues{keep and f', keeping {keep}'}. "
     return (f"{first}integrated_multimodal_description: [Shot 1] {scene}{text}\n\n"
             f"overall_soundscape: {sound or 'Natural ambient sound that fits the scene.'}\n\nnon_diegetic_music: N/A")
 
