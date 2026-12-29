@@ -42,6 +42,10 @@ const clip = (v: Partial<VideoSettings>): Recipe => ({
   video: { ...EMPTY.video, motion: [phrase("she walks in")], seconds: 8, ...v },
 });
 const texts = (r: Recipe) => r.video.motion.map((p) => p.t);
+const pick = (r: Recipe) => ({
+  ...r,
+  video: { ...r.video, motion: pickMove(r.video.motion, "pans left") },
+});
 const read = (r: Recipe) => script(r, NO_TRIGGERS).split("\n")[0];
 
 describe("shots after the first", () => {
@@ -171,10 +175,6 @@ describe("a start and an end framed on one picture", () => {
       different: "she has turned",
     });
   };
-  const pick = (r: Recipe) => ({
-    ...r,
-    video: { ...r.video, motion: pickMove(r.video.motion, "pans left") },
-  });
   it("are the next clip's, with the move they show and what has changed by the end", () => {
     expect(made).toMatchObject({
       mode: "video",
