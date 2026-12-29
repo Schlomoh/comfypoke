@@ -1,15 +1,17 @@
 // A tab's body: the person's setup folded into one line (person-setup.tsx), then each row's phrases as chips; the
 // scene's tab also holds what the people do together. A chip or "+ add" opens the row's sheet; the chip's card is
 // brought into view there.
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Fragment } from "react";
 
 import { sayTogether, type Key } from "@/domain/people/cast";
+import { frameOf, moveLabel, moveOf } from "@/domain/recipe/camera";
 import { LANGUAGES, type Phrase } from "@/domain/recipe/recipe";
 import { CLIP_ROWS, PERSON_ROWS, SCENE_ROWS, TOGETHER, type RowId } from "@/domain/recipe/rows";
 import { spokenNames } from "@/domain/recipe/script";
 import { valuesOf } from "@/domain/recipe/versions";
 import { PersonSetup } from "@/features/prompt/person-setup";
+import { openAtom } from "@/features/prompt/state";
 import { recipeAtom } from "@/state/studio";
 import { Chip, ChipRow } from "@/ui/chip";
 import { Labeled, Select } from "@/ui/field";
@@ -64,6 +66,22 @@ export function Row({
   );
 }
 
+/** What of a row the camera's sheet is for, by its short names; the rest of the row stays in the row's own. */
+function CameraRow({ of, phrases }: { of: "frame" | "move"; phrases: Phrase[] }) {
+  const setOpen = useSetAtom(openAtom);
+  return (
+    <Row
+      phrases={phrases}
+      say={of === "move" ? (p) => moveLabel(p.t) : (p) => frameOf(p.t)?.label ?? p.t}
+      label={of === "move" ? "Camera move" : "Camera"}
+      hint={of === "move" ? "still, handheld, push in" : "selfie, distance, angle"}
+      onOpen={() => setOpen({ kind: "camera", of })}
+    />
+  );
+}
+const isFrame = (p: Phrase) => !!frameOf(p.t);
+const isMove = (p: Phrase) => !!moveOf(p.t);
+
 /** Under the lines of speech: their language, and a word when one would speak a name out loud. */
 function Spoken() {
   const [recipe, setRecipe] = useAtom(recipeAtom);
@@ -102,8 +120,9 @@ export function ClipRows({ onOpen }: { onOpen: (row: RowId, shown?: string) => v
     <section className="flex flex-col gap-3 border-b border-line px-4 py-3">
       {CLIP_ROWS.map((row) => (
         <Fragment key={row.id}>
+          {row.id === "motion" && <CameraRow of="move" phrases={video.motion.filter(isMove)} />}
           <Row
-            phrases={video[row.id]}
+            phrases={row.id === "motion" ? video.motion.filter((p) => !isMove(p)) : video[row.id]}
             label={row.label}
             hint={row.hint}
             onOpen={(shown) => onOpen(row.id, shown)}
@@ -141,13 +160,17 @@ export function Rows({ tab, onOpen, onTogether }: RowsProps) {
             />
           ))
         : SCENE_ROWS.map((row) => (
-            <Row
-              key={row.id}
-              phrases={recipe.scene[row.id]}
-              label={row.label}
-              hint={row.hint}
-              onOpen={(shown) => onOpen(row.id, shown)}
-            />
+            <Fragment key={row.id}>
+              {row.id === "shot" && <CameraRow of="frame" phrases={recipe.scene.shot.filter(isFrame)} />}
+              <Row
+                phrases={
+                  row.id === "shot" ? recipe.scene.shot.filter((p) => !isFrame(p)) : recipe.scene[row.id]
+                }
+                label={row.label}
+                hint={row.hint}
+                onOpen={(shown) => onOpen(row.id, shown)}
+              />
+            </Fragment>
           ))}
       {!person && recipe.cast.length > 1 && (
         <Row

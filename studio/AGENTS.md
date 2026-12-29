@@ -50,6 +50,9 @@ the app lives and why it works the way it does.
 - `recipe.wording` says which sentences `compose.ts` makes. A recipe without 2 keeps the old ones to the letter, so that an
   old image can be made again; never change what it reads as. Whoever is in `scene.others` has no tab, so the largest face
   can be theirs: `toPlace` (`domain/people/face.ts`) asks for the side of the person a face photo or face pass is for.
+- The camera (`domain/recipe/camera.ts`, `features/prompt/camera-sheet.tsx`) is phrases of Shot and Motion told by their
+  text: one a group, in no field of its own. Its texts say what is seen; a phone, a camera or a photographer that is
+  named is drawn into the picture. A clip's moves are in the words of MiniMax's guide.
 - An empty workspace's stage offers an example recipe (`domain/recipe/example.ts`); a batch can be seen all at once on
   the stage to mark the best (`features/stage/compare.tsx`).
 - Upscales are `graphs.upscale` (workflow 03's SeedVR2 chain, with an optional img2img retouch first); the image
