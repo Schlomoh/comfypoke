@@ -168,6 +168,8 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   reads sentences better than tags; names never go into it.
 - The Scene box takes an idea in your own words. Sort it out has a small model on the GPU put it into the rows (about two
   seconds on a warm GPU); left in the box it is sent as it is. It only uses your words, and says which found no place.
+- Enhance, on a finished clip: 1080p, 48 frames a second, or both, as a clip beside it. RTX Video Super Resolution and RIFE;
+  about 15 s of GPU for 5 s. It adds crispness, not realism: that comes from the steps, the prompt and the LoRAs.
 - A clip can cut to a second and third shot (what happens, how close, how long), or, starting from an image, end on another
   one. Not both: H3 draws one path from the first frame to the last.
 - Camera, in the scene: one tap each for how it is taken (selfie, snapshot, unnoticed), distance, angle, place in the

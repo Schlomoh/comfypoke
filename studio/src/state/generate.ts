@@ -18,8 +18,9 @@ import { facePeople, referenceAt, sideOf, toPlace, unplaced } from "@/domain/peo
 import { plan, runCount, summary } from "@/domain/recipe/batch";
 import { compose } from "@/domain/recipe/compose";
 import { DRAFT_MP, legacyUnet, size, type Recipe } from "@/domain/recipe/recipe";
-import { useJobs, type FaceOf } from "@/state/jobs";
+import { useJobs } from "@/state/jobs";
 import { useTriggers } from "@/state/recipe";
+import type { FaceOf } from "@/state/senders";
 import { focusAtom, recipeAtom, rendersAtom } from "@/state/studio";
 import { wide } from "@/ui/media";
 

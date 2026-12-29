@@ -4,7 +4,7 @@ import { useAtom, useAtomValue } from "jotai";
 
 import { useGpu } from "@/data/queries";
 import { describe } from "@/domain/format";
-import { isUpscale, progress, running, status, type Job } from "@/domain/library/job";
+import { isEnhance, isUpscale, progress, running, status, type Job } from "@/domain/library/job";
 import { GpuPanel } from "@/features/activity/gpu-panel";
 import { useNow } from "@/features/activity/use-now";
 import { useImageActions } from "@/state/actions";
@@ -17,6 +17,7 @@ import { Heading, Note, Progress } from "@/ui/text";
 
 function what(j: Job) {
   if (!j.params) return "";
+  if (isEnhance(j)) return "a clip, enhanced";
   return isUpscale(j) ? `upscale to ${j.params.width}×${j.params.height}` : describe(j.params);
 }
 

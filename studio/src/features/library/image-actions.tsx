@@ -2,6 +2,7 @@
 // labeled, and the rest in a menu under "⋯"; the settings it was made with are in the viewer's info. Upscale is always the first: the same
 // picture, bigger. A draft's second is Re-render (full size, same seed), anything else's is Edit.
 import { useAtomValue } from "jotai";
+import { useState } from "react";
 
 import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
@@ -14,8 +15,10 @@ import { useAlbumActions } from "@/state/albums";
 import { useGenerate } from "@/state/generate";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
+import { Checkbox } from "@/ui/checkbox";
 import { cn } from "@/ui/cn";
 import { MenuItem, Popover } from "@/ui/popover";
+import { Note } from "@/ui/text";
 
 /** Render a draft again at the dock's size with the same seed: sharper than an upscale, though the composition may
  * shift. An upscale keeps the picture exactly. */
@@ -95,12 +98,45 @@ function More({ render }: { render: Render }) {
   );
 }
 
-/** A clip has nothing to upscale or edit: saving it is what its button is for. */
+/** Enhance asks first, as Upscale does: which of the two, on what is a GPU job of its own. */
+function EnhanceConfirm({ render, className }: { render: Render; className?: string }) {
+  const { enhance } = useImageActions();
+  const [sharper, setSharper] = useState(true);
+  const [smoother, setSmoother] = useState(false);
+  return (
+    <Popover
+      trigger="Enhance"
+      align="start"
+      role="dialog"
+      data-upscale
+      className={className}
+      title="Enhance: this clip, sharper or smoother (U)"
+    >
+      <div className="flex flex-col gap-2 px-3 py-2">
+        <Checkbox on={sharper} onChange={setSharper} label="Sharper: 1080p" />
+        <Checkbox on={smoother} onChange={setSmoother} label="Smoother: 48 frames a second" />
+        <Note>About 15 s of GPU for 5 s. Film runs at 24; 48 can look like video. This clip stays.</Note>
+      </div>
+      <MenuItem
+        disabled={!sharper && !smoother}
+        onClick={() => void enhance(render, { sharper, smoother })}
+        className="text-ink"
+      >
+        Enhance
+      </MenuItem>
+      <MenuItem>Cancel</MenuItem>
+    </Popover>
+  );
+}
+
+/** A clip is saved, or made sharper and smoother; one that was is as good as it gets. */
 function ClipActions({ render, className }: { render: Render; className?: string }) {
   const space = useSpace();
+  const { video } = useCatalog().catalog;
   return (
     <>
       <BestButton render={render} className="w-12 shrink-0" />
+      {video?.enhance && !render.enhance && <EnhanceConfirm render={render} className={className} />}
       <Button className={className} onClick={() => void saveImage(space, render)} title="Save the clip (S)">
         Save
       </Button>

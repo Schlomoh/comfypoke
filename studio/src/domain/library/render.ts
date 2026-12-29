@@ -36,6 +36,10 @@ export type Clip = {
 };
 
 export type Upscale = { megapixels: number; prompt: string; denoise: number }; // prompt "" means no retouch
+/** What was done to a finished clip: 1080p, twice the frames, or both. */
+export type Enhance = { sharper: boolean; smoother: boolean };
+export const enhancedSaid = (e: Enhance) =>
+  [e.sharper && "1080p", e.smoother && "48 fps"].filter(Boolean).join(" · ");
 /** How a dressing holds the body still: its fitted mesh tight, loose, or not at all. */
 export type Hold = "tight" | "loose" | "off";
 /** A dressing as recorded: the hold, the setup that dressed it, and the one that finished it (a name, or from the first
@@ -77,6 +81,7 @@ export type Render = Params & {
   source?: string; // an upscale, an edit or a draft made big: the render it was made from
   uploaded?: string; // a photo brought in from the device, by its file name: its settings are the model edits run with
   upscale?: Upscale;
+  enhance?: Enhance; // a clip made from the clip in `source`
   edit?: Edit;
   draft?: boolean; // small and quick, made to be made big (state/generate.ts rerender, or an upscale)
   batch?: string; // the renders one Generate sent: compared and picked among (features/pick)
@@ -113,6 +118,7 @@ export type JobMeta = {
   characterName?: string;
   upscaleOf?: Render;
   upscale?: Upscale;
+  enhance?: Enhance; // of the clip in `upscaleOf`
   editOf?: Render;
   edit?: Edit;
   then?: Upscale;
@@ -127,6 +133,18 @@ export type JobMeta = {
  * still image; the one it started from can still go through them. */
 export const isPicture = (r: Render) => !r.video;
 
+/** The image a clip was made from, also through a clip it was enhanced from. */
+export function pictureBehind(r: Render, all: readonly Render[]) {
+  const seen = new Set<string>();
+  let at: Render | undefined = r;
+  while (at && !isPicture(at) && !seen.has(at.id)) {
+    seen.add(at.id);
+    const { source }: Render = at;
+    at = all.find((x) => x.id === source);
+  }
+  return at && isPicture(at) ? at : undefined;
+}
+
 /** Every upscale and edit made from these renders, and from those, with the renders themselves. A render made big
  * from a draft, or a clip made from an image, is its own work and stays when that goes. */
 export function withUpscales(ids: Iterable<string>, all: readonly Render[]) {
@@ -134,7 +152,7 @@ export function withUpscales(ids: Iterable<string>, all: readonly Render[]) {
   for (let grew = true; grew;) {
     grew = false;
     for (const r of all)
-      if (r.source && (r.upscale || r.edit) && out.has(r.source) && !out.has(r.id)) {
+      if (r.source && (r.upscale || r.edit || r.enhance) && out.has(r.source) && !out.has(r.id)) {
         out.add(r.id);
         grew = true;
       }

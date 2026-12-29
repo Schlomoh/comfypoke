@@ -11,9 +11,10 @@ is marked with a stage or a role there, never by a number.
 
 The modules: models (families and files), parts (what every graph is built from), renders (a render, upscale,
 repaint, mask and face score), people (dressing and the People graphs), write (an idea sorted, its text sent the same way
-through StudioTextOutput) and video (a clip, whose MP4 leaves the same way
+through StudioTextOutput), enhance (a finished clip sharper or smoother) and video (a clip, whose MP4 leaves the same way
 through StudioVideoOutput).
 """
+from .enhance import enhance, enhanced
 from .models import FAMILIES, LOADERS, MODEL_EXTENSIONS, UPSCALE_MEGAPIXELS, VERIFIED, catalog_files, describe, guess, shipped
 from .parts import FACE_PASS, FACE_PEOPLE, FINISH, HEADSWAP_FAMILIES, HEADSWAP_LORA
 from .people import DRESS_HOLD, areas, body, faces, people
@@ -23,5 +24,5 @@ from .video import FIRST_FRAME, H3, LENGTHS, MAX_REFERENCES, MAX_STEPS, QUALITY,
 from .write import write
 
 __all__ = ["DRESS_HOLD", "FACE_PASS", "FACE_PEOPLE", "FAMILIES", "FINISH", "FIRST_FRAME", "H3", "HEADSWAP_FAMILIES", "HEADSWAP_LORA", "LENGTHS",
-           "LOADERS", "MAX_REFERENCES", "MAX_STEPS", "MODEL_EXTENSIONS", "QUALITY", "REF", "REF_TURBO", "Run", "SAMPLERS", "SCHEDULERS", "UPSCALE_MEGAPIXELS", "VERIFIED", "VIDEO_FAMILY", "animate", "areas", "body", "both_frames", "canvas", "catalog_files", "describe", "face", "faces",
+           "LOADERS", "MAX_REFERENCES", "MAX_STEPS", "MODEL_EXTENSIONS", "QUALITY", "REF", "REF_TURBO", "Run", "SAMPLERS", "SCHEDULERS", "UPSCALE_MEGAPIXELS", "VERIFIED", "VIDEO_FAMILY", "animate", "areas", "body", "both_frames", "canvas", "catalog_files", "describe", "enhance", "enhanced", "face", "faces",
            "graph", "guess", "inpaint", "mask", "people", "shipped", "upscale", "write"]

@@ -8,7 +8,14 @@ import { removeRender, useRenders } from "@/data/db/renders";
 import { lockApp, useCatalog } from "@/data/queries";
 import { errorText } from "@/domain/format";
 import { placeIn } from "@/domain/library/lineage";
-import { isPicture, withUpscales, type Render } from "@/domain/library/render";
+import {
+  enhancedSaid,
+  isPicture,
+  pictureBehind,
+  withUpscales,
+  type Enhance,
+  type Render,
+} from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
 import { EMPTY, fromSize, legacyUnet, phrase, startOf, type Recipe } from "@/domain/recipe/recipe";
 import {
@@ -65,7 +72,7 @@ export function useImageActions() {
   const setRecipe = useSetAtom(recipeAtom);
   const setTab = useSetAtom(tabAtom);
   const { catalog } = useCatalog();
-  const { upscale } = useJobs();
+  const { upscale, enhance: startEnhance } = useJobs();
 
   /** Loads a render's settings back into the editor. A render from before recipes were kept comes back as its prompt, verbatim, in the scene's Extra row. */
   const reuse = (r: Render) => {
@@ -140,7 +147,7 @@ export function useImageActions() {
 
   /** Puts a render on the stage with the Edit tab open beside it; for a clip, the image it was made from. */
   const edit = (clicked: Render) => {
-    const r = isPicture(clicked) ? clicked : store.get(rendersAtom)?.find((x) => x.id === clicked.source);
+    const r = isPicture(clicked) ? clicked : pictureBehind(clicked, store.get(rendersAtom) ?? []);
     if (!r) return notify("A clip cannot be edited, and there is no image behind this one.");
     store.set(focusAtom, r.id);
     store.set(viewerAtom, null);
@@ -151,7 +158,7 @@ export function useImageActions() {
   const upscaleMany = async (chosen: Render[]) => {
     const rs = chosen.filter(isPicture);
     const clips = chosen.length - rs.length;
-    if (!rs.length) return notify("Clips cannot be upscaled.");
+    if (!rs.length) return notify("A clip is enhanced on its own, from its Enhance button.");
     const recipe = store.get(recipeAtom);
     const u = upscaleOf(recipe);
     notify(
@@ -170,6 +177,17 @@ export function useImageActions() {
     }
   };
 
+  /** Makes a clip sharper, smoother or both, as a clip of its own. */
+  const enhance = async (r: Render, e: Enhance) => {
+    notify(`Enhancing the clip: ${enhancedSaid(e)}`);
+    try {
+      await startEnhance(r, e, store.get(recipeAtom).stopAfter);
+    } catch (err) {
+      if (err instanceof Locked) lockApp();
+      else notify(`Could not enhance it: ${errorText(err)}`, { bad: true });
+    }
+  };
+
   /** Deletes renders and every upscale made from them, after asking once. The ids deleted, or null when not confirmed. */
   const removeMany = async (rs: Render[]) => {
     const ids = withUpscales(
@@ -180,7 +198,7 @@ export function useImageActions() {
     const word = rs.every((r) => r.video) ? "clip" : "image";
     const what = rs.length === 1 ? `this ${word}` : `${rs.length} ${word}s`;
     const also = extra
-      ? ` and ${extra} upscale${extra > 1 ? "s" : ""} made from ${rs.length === 1 ? "it" : "them"}`
+      ? ` and ${extra} ${extra > 1 ? "others" : "other"} made from ${rs.length === 1 ? "it" : "them"}`
       : "";
     if (!confirm(`Delete ${what}${also} from this device?`)) return null;
     for (const id of ids) await removeRender(id);
@@ -227,5 +245,5 @@ export function useImageActions() {
     store.set(viewerAtom, id);
   };
 
-  return { reuse, edit, animate, refer, upscaleMany, removeMany, remove, step, open };
+  return { reuse, edit, animate, refer, upscaleMany, enhance, removeMany, remove, step, open };
 }

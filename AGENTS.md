@@ -32,7 +32,7 @@ explains where things are and how to change them without breaking the deployment
   which each deploy mints on the laptop (private half in the Worker's Secret only). `Worker.run`
   opens the prompt's images before ComfyUI sees them and seals every image frame before it leaves,
   so the studio holds ciphertext and no key. A new graph that carries an image must carry it in a
-  `StudioImageBase64` node, the only one the worker opens, and output only through
+  `StudioImageBase64` node (a clip, in `StudioVideoBase64`), the only ones the worker opens, and output only through
   `SaveImageWebsocket` or, for a clip, `StudioVideoOutput`, or for a text `StudioTextOutput`: the worker refuses a keyed graph with any other output node, and passes back
   only the message types the studio reads. The GUI's prompts carry no key and are not encrypted.
 - Custom nodes in `comfy_nodes/` run inside ComfyUI in the containers. They cannot import

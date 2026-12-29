@@ -80,6 +80,11 @@ def hf_secrets() -> list:
     return [modal.Secret.from_dict({"HF_TOKEN": token})] if token else []
 
 
+NGX_DRIVER = "580.95.05"
+NGX_SHA256 = "849ef0ef8e842b9806b2cde9f11c1303d54f1a9a769467e4e5d961b2fe1182a7"
+NVIDIA_VFX = ("https://pypi.nvidia.com/nvidia-vfx/nvidia_vfx-0.2.1.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+              "#sha256=ade6f9191d43cf9d94d9e950cc11e38c3a790788f85b4565df8ceb578baf37e8")
+
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("git", "libgl1", "libglib2.0-0")
@@ -115,6 +120,17 @@ image = (
     # Security fixes over what ComfyUI's requirements resolved to: aiohttp is its web server, which faces the internet.
     # Last for the same reason.
     .uv_pip_install(*pinned("aiohttp", "multidict", "certifi"))
+    # Enhance (comfy_nodes/studio_video): NVIDIA's video upscaler, from its own index, since PyPI has only a stub that
+    # downloads it. It needs libnvidia-ngx, which Modal's hosts do not mount: from the driver package, any recent one does.
+    .apt_install("curl", "xz-utils")
+    .run_commands(
+        f"curl -fsSL -o /tmp/nv.run https://us.download.nvidia.com/XFree86/Linux-x86_64/{NGX_DRIVER}/NVIDIA-Linux-x86_64-{NGX_DRIVER}.run",
+        f"echo '{NGX_SHA256}  /tmp/nv.run' | sha256sum -c -",
+        "sh /tmp/nv.run --extract-only --target /tmp/nvx",
+        f"cp /tmp/nvx/libnvidia-ngx.so.{NGX_DRIVER} /usr/lib/x86_64-linux-gnu/ && ln -sf libnvidia-ngx.so.{NGX_DRIVER} /usr/lib/x86_64-linux-gnu/libnvidia-ngx.so.1 && ldconfig",
+        "rm -rf /tmp/nv.run /tmp/nvx",
+        f"python -m pip install --no-deps '{NVIDIA_VFX}'",
+    )
     # Mounted at container start (copy=False): editing these needs no image rebuild.
     .add_local_dir("comfy_nodes", f"{config.COMFY_DIR}/custom_nodes", copy=False)
     .add_local_python_source("comfy_modal", copy=False)

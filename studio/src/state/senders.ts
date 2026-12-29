@@ -1,0 +1,104 @@
+// Starting a job: its images sealed and sent, what the server does not know of it kept (@/data/db/pending), and the job
+// followed (`attach`, state/jobs.ts).
+import { api, type AnimateRequest, type ImageRef, type Request, type Started } from "@/data/api";
+import { addPending } from "@/data/db/pending";
+import { loadImage, loadVideo } from "@/data/db/renders";
+import type { Space } from "@/data/db/space";
+import { imageRef, withImages, type Transport } from "@/data/images";
+import type { Edit, Enhance, JobMeta, Render, Upscale } from "@/domain/library/render";
+import { retouchOf } from "@/domain/looks/setup";
+import type { FacePerson } from "@/domain/people/face";
+
+/** A person of the face pass and their face photo, when they have one. */
+export type FaceOf = { person: FacePerson; photo?: Blob };
+const CLIP_LIMIT = 30 * 2 ** 20 - 64; // what the studio takes at once (images.py), less the seal
+/** The images a clip is sent beside its start. */
+type ClipImages = { references?: Blob[]; end?: Blob };
+type Attach = (id: string, retry?: boolean, source?: string) => void;
+
+export function createSenders(space: Space, attach: Attach) {
+  /** A render; `face`, the photo its head swap puts on the person, goes as an image reference, as do the face photos
+   * the face pass tells `people` apart by. */
+  const generate = async (p: Request, meta: JobMeta, face?: Blob, people?: FaceOf[]) => {
+    const r = await withImages(space, async (t) =>
+      api.generate(t.wire, {
+        ...p,
+        ...(face ? { reference: await imageRef(t, face) } : {}),
+        ...(people
+          ? {
+              face_people: await Promise.all(
+                people.map(async ({ person: { text, loras, side }, photo }) => ({
+                  text,
+                  loras,
+                  side,
+                  ...(photo ? { face: await imageRef(t, photo) } : {}),
+                })),
+              ),
+            }
+          : {}),
+      }),
+    );
+    await addPending(space, r.id, meta);
+    attach(r.id);
+    return r;
+  };
+
+  /** A clip, a new work like a render: from words, from the image it starts on (`meta.from`), which it is linked to, or from `references`, in the order the script counts them. */
+  const animate = async (a: AnimateRequest, meta: JobMeta, { references = [], end }: ClipImages = {}) => {
+    const png = meta.from && (await loadImage(space, meta.from.id));
+    const r = await withImages(space, async (t) => {
+      const [image, last] = [png && (await imageRef(t, png)), end && (await imageRef(t, end))];
+      const refs = await Promise.all(references.map((b) => imageRef(t, b)));
+      return api.animate(t.wire, { ...a, image, last, references: refs.length ? refs : undefined });
+    });
+    await addPending(space, r.id, meta);
+    attach(r.id);
+    return r;
+  };
+
+  /** The image goes to the studio, which runs graphs.upscale: SeedVR2, after a retouch when there is a prompt. */
+  const upscale = async (r: Render, u: Upscale, stopAfter?: boolean): Promise<Started> => {
+    const retouch = retouchOf(r, u);
+    const png = await loadImage(space, r.id);
+    const res = await withImages(space, async (t) =>
+      api.upscale(t.wire, {
+        image: await imageRef(t, png),
+        megapixels: u.megapixels,
+        seed: r.seed,
+        retouch,
+        stop_after: stopAfter,
+      }),
+    );
+    await addPending(space, res.id, { upscaleOf: r, upscale: u });
+    attach(res.id, true, r.id);
+    return res;
+  };
+
+  /** A clip made sharper or smoother (graphs.enhance): a clip in the lineage of this one, which stays. */
+  const enhance = async (r: Render, e: Enhance, stopAfter?: boolean) => {
+    const clip = await loadVideo(space, r.id);
+    if (clip.size > CLIP_LIMIT) throw new Error("this clip is over 30 MB, more than can be sent");
+    const res = await withImages(space, async (t) =>
+      api.enhance(t.wire, {
+        ...e,
+        clip: await imageRef(t, clip, r),
+        seconds: r.video?.seconds ?? 0,
+        stop_after: stopAfter,
+      }),
+    );
+    await addPending(space, res.id, { upscaleOf: r, enhance: e });
+    attach(res.id, true, r.id);
+  };
+
+  /** An edit of a render (a repaint, People): `send` starts it with the render's image as sent; the result links back
+   * to it in its lineage. */
+  const edit = async (r: Render, e: Edit, send: (t: Transport, image: ImageRef) => Promise<Started>) => {
+    const png = await loadImage(space, r.id);
+    const res = await withImages(space, async (t) => send(t, await imageRef(t, png)));
+    await addPending(space, res.id, { editOf: r, edit: e });
+    attach(res.id, true, r.id);
+    return res;
+  };
+
+  return { generate, animate, upscale, enhance, edit };
+}

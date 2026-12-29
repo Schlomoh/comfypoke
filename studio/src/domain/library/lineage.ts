@@ -5,6 +5,7 @@ import type { Render } from "@/domain/library/render";
 /** What kind of step an image is in its family; null for a plain render. */
 export function kindOf(r: Render) {
   if (r.uploaded) return "photo";
+  if (r.enhance) return "enhanced";
   if (r.video) return "clip";
   if (r.edit) return r.edit.dress ? "outfit" : "edit";
   if (r.upscale) return "upscale";

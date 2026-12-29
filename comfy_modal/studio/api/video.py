@@ -26,7 +26,7 @@ def offered(checkpoints: list[str] = (), loras: list[str] = ()) -> dict | None:
     return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "first_frame": graphs.FIRST_FRAME, "both_frames": {s: graphs.both_frames(s) for s in graphs.LENGTHS},
             "models": [{"file": f, "verified": f in own, "turbo": "turbo" in f.lower(), **config.h3_modes(f)} for f in files],
             "loras": [f for f in loras if config.is_h3(f)], "samplers": list(graphs.SAMPLERS), "schedulers": list(graphs.SCHEDULERS),
-            "references": {"unet": graphs.REF, "max": graphs.MAX_REFERENCES} if _references() else None, "max_steps": graphs.MAX_STEPS, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
+            "references": {"unet": graphs.REF, "max": graphs.MAX_REFERENCES} if _references() else None, "max_steps": graphs.MAX_STEPS, "enhance": True, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
 
 
 def _run(body: dict, references: bool) -> graphs.Run:
@@ -83,3 +83,23 @@ async def animate(request: Request):
               "video": {"seconds": seconds, "turbo": run.turbo, "sampler": run.sampler, "scheduler": run.scheduler,
                         "script": script, **({"references": len(references)} if references else {}), **({"ends": True} if last else {})}}  # kept with the clip as it is (Render.video)
     return start(body, params, graphs.animate(script, w, h, seconds, seed, loras, b64, run, references, last))
+
+
+@router.post("/api/enhance")
+async def enhance(request: Request):
+    """A finished `clip` made `sharper` (1080p), `smoother` (twice the frames) or both (graphs.enhance): the clip and its
+    first frame come back as one from /api/animate does. `seconds` is only passed on, for the record."""
+    body = await images.body(request)
+    clip = str(body.get("clip") or "")
+    if not clip:
+        raise HTTPException(400, "send the clip to enhance")
+    sharper, smoother = body.get("sharper"), body.get("smoother")
+    if not isinstance(sharper, bool) or not isinstance(smoother, bool) or not (sharper or smoother):
+        raise HTTPException(400, "say whether to make it sharper, smoother or both")
+    w, h = images.png_size(body, "clip")
+    if not (64 <= w <= 2048 and 64 <= h <= 2048):
+        raise HTTPException(400, "a clip to enhance is 64 to 2048 on a side")
+    w, h = graphs.enhanced(w, h) if sharper else (w, h)
+    params = {"kind": "enhance", "unet": "enhance", "family": "enhance", "prompt": "", "negative": "", "width": w, "height": h, "steps": 1,
+              "cfg": 1.0, "seed": 0, "loras": [], "video": {"seconds": body.get("seconds")}}
+    return start(body, params, graphs.enhance(clip, w, h, sharper, smoother))

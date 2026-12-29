@@ -1,6 +1,6 @@
 // A small panel that opens from a button and stays part of the page around it: a menu of actions, or a question
 // before something costly. The Popover API's "auto" mode closes it on a tap outside, on Escape, and when another
-// opens; a tap on any button inside closes it too, after that button has done its work.
+// opens; a tap on any button inside closes it too, after that button has done its work, but for a checkbox.
 import { useId, useRef, type ReactNode } from "react";
 
 import { Button, type ButtonProps } from "@/ui/button";
@@ -47,7 +47,9 @@ export function Popover({
         }}
         // arrows and letters belong to the menu while it is open, not to the studio's shortcuts behind it
         onKeyDown={(e) => e.stopPropagation()}
-        onClick={(e) => (e.target as HTMLElement).closest("button") && pop.current?.hidePopover()}
+        onClick={(e) =>
+          (e.target as HTMLElement).closest("button:not([role=checkbox])") && pop.current?.hidePopover()
+        }
         className={cn(
           "m-0 max-h-[calc(100dvh-16px)] w-60 flex-col overflow-y-auto border border-edge bg-raised p-1 text-[13px] text-ink shadow-lg open:flex",
           panel,
