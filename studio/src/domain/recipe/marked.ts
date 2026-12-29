@@ -4,9 +4,10 @@ import type { Phrase } from "@/domain/recipe/recipe";
 const OPEN = "\u0001";
 const CLOSE = "\u0002";
 
+export const marked = (texts: string[]) => `${OPEN}${texts.join(" / ")}${CLOSE}`;
+
 /** A phrase as compose picks it, with every version when there are some. */
-export const marking = (p: Phrase) =>
-  p.versions.length ? `${OPEN}${[p.t, ...p.versions].join(" / ")}${CLOSE}` : p.t;
+export const marking = (p: Phrase) => (p.versions.length ? marked([p.t, ...p.versions]) : p.t);
 
 export const markedParts = (text: string) =>
   text

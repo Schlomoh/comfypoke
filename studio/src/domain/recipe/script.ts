@@ -3,36 +3,44 @@
 // line that ties a start image to the first frame goes before it on the server (graphs.FIRST_FRAME).
 import type { Triggers } from "@/domain/looks/loras";
 import { asWritten, cap, chosen, compose, sentences, verbatim, type Pick } from "@/domain/recipe/compose";
-import { inUse, type Recipe } from "@/domain/recipe/recipe";
+import { marked, marking } from "@/domain/recipe/marked";
+import { inUse, type Phrase, type Recipe } from "@/domain/recipe/recipe";
 
 /** What a clip holds on to of its start image, unless told otherwise. */
 export const KEEP = "its people, their faces and clothes";
 const QUIET = "Natural ambient sound that fits the scene.";
 
-/** A line of speech: "the woman, softly: I'm home". Who comes before the first colon, how after a comma; with no colon,
- * it is the person's. */
-function line(text: string) {
-  const [, said, words] = /^([^:]{1,60}):\s+(.+)$/s.exec(text.trim()) ?? [null, "the person", text.trim()];
-  const [who, ...how] = said.split(",").map((s) => s.trim());
-  return { who, how: how.filter(Boolean).join(", "), words: words.replace(/^["“](.*)["”]$/s, "$1") };
+/** A line of speech: "the woman, softly: I'm home". Who comes before the first colon and how after a comma. It has to read
+ * as somebody (the woman, she, a name in the cast), or "Listen: I'm leaving" would lose its first word; what names nobody is
+ * the person's, all of it. */
+function line(text: string, names: string[]) {
+  const [, said, words] = /^([^:"“]{1,60}):(?!\d)\s*(.+)$/s.exec(text.trim()) ?? [];
+  const somebody =
+    said &&
+    (/^(an?|the|he|she|they|both|everyone|someone)\b/i.test(said) ||
+      names.some((n) => said.split(",")[0].trim().toLowerCase() === n.trim().toLowerCase()));
+  const [who, ...how] = somebody ? said.split(",").map((x) => x.trim()) : ["the person"];
+  const rest = somebody ? words : text.trim();
+  return { who, how: how.filter(Boolean).join(", "), words: rest.replace(/^["“](.*)["”]$/s, "$1") };
 }
 
 /** Each line as H3 has it: the words untouched in their tag, and one number a speaker keeps. */
-function spoken(lines: string[], language: string) {
+function spoken({ cast, video }: Recipe, pick: Pick) {
+  const names = cast.map((c) => c.name);
   const ids: string[] = [];
-  return lines.map((text) => {
-    const { who, how, words } = line(text);
+  const say = (text: string) => {
+    const { who, how, words } = line(text, names);
     const key = who.toLowerCase();
     if (!ids.includes(key)) ids.push(key);
-    return `${cap(who)} (S${ids.indexOf(key) + 1})${how && `, ${how},`} says: <d>[${language}] ${words}</d>`;
-  });
+    return `${cap(who)} (S${ids.indexOf(key) + 1})${how && `, ${how},`} says: <d>[${video.language}] ${words}</d>`;
+  };
+  return lines(video.speech).map((p) =>
+    // the view of every version at once: each is a line of its own, put in the format before they are joined
+    pick === marking && p.versions.length ? marked([p.t, ...p.versions].map(say)) : say(pick(p)),
+  );
 }
 
-const speech = (r: Recipe, pick: Pick) =>
-  r.video.speech
-    .filter((p) => p.on && p.t.trim())
-    .map((p) => pick(p).trim())
-    .filter(Boolean);
+const lines = (ps: Phrase[]) => ps.filter((p) => p.on && p.t.trim());
 
 /** All of it after the first-frame line: what the rows say, or what was written by hand in their place. */
 export function script(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
@@ -42,7 +50,7 @@ export function script(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
   const scene = video.start
     ? [`The scene shown in <Picture 1> continues${keep && `, keeping ${keep}`}.`]
     : [];
-  const seen = [...scene, compose(r, triggers, pick), ...spoken(speech(r, pick), video.language)];
+  const seen = [...scene, compose(r, triggers, pick), ...spoken(r, pick)];
   const music = chosen(video.music, pick).filter(Boolean).join(", ");
   return [
     `integrated_multimodal_description: [Shot 1] ${seen.filter(Boolean).join(" ")}`,
@@ -53,13 +61,15 @@ export function script(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
 
 /** The same in short, for the library to show and search: what happens and what is said. */
 export function gist(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
-  if (inUse(r).rows) return [compose(r, triggers, pick), ...speech(r, pick)].filter(Boolean).join(" ");
+  if (inUse(r).rows)
+    return [compose(r, triggers, pick), ...lines(r.video.speech).map((p) => pick(p).trim())]
+      .filter(Boolean)
+      .join(" ");
   const field =
     /integrated_multimodal_description:\s*(.*?)\s*(?=\n\s*(?:overall_soundscape|non_diegetic_music):|$)/s;
   const written = r.video.written ?? "";
-  return (field.exec(written)?.[1] ?? written)
-    .replace(/The scene shown in <Picture 1>[^.]*\.\s*|<\/?d>|\[Shot \d+\]\s*/g, "")
-    .trim();
+  const own = /The scene shown in <Picture 1> continues(, keeping [^.]*)?\.\s*|<\/?d>|\[Shot \d+\]\s*/g;
+  return (field.exec(written)?.[1] ?? written).replace(own, "").trim() || written.trim();
 }
 
 /** The trigger words a prompt written by hand does not have. */

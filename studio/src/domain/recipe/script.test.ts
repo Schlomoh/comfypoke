@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
 import { plan, runCount } from "@/domain/recipe/batch";
 import { clipBlocked } from "@/domain/recipe/clip";
 import { H3 } from "@/domain/recipe/h3.fixture";
 import { marking, markedParts } from "@/domain/recipe/marked";
 import { EMPTY, phrase, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
+import { animated, clipReused, unanimated } from "@/domain/recipe/restore";
 import { gist, script, untold } from "@/domain/recipe/script";
 
 const NONE = { lead: [], of: {} };
@@ -48,6 +50,8 @@ describe("what H3 reads", () => {
   });
 });
 
+const own = (words: string) => `The person (S1) says: <d>[English] ${words}</d>`;
+
 describe("speech", () => {
   it("puts who, how and the words where H3 looks for them, the words untouched", () => {
     expect(said(["the woman, softly: I get off at the next station."])).toBe(
@@ -63,6 +67,32 @@ describe("speech", () => {
   });
   it("is the person's when nobody is named, and a time is no name", () => {
     expect(said(["It's 10:30 already!"])).toBe("The person (S1) says: <d>[English] It's 10:30 already!</d>");
+  });
+  it("takes nobody for a speaker who does not read as one", () => {
+    for (const words of [
+      "I have one rule: never look back.",
+      "Listen: I am leaving.",
+      "The train is at 10:30.",
+    ])
+      expect(said([words])).toBe(own(words));
+    expect(said(['"Wait: stop!"'])).toBe(own("Wait: stop!"));
+    expect(said(["the woman:Hi there"])).toBe("The woman (S1) says: <d>[English] Hi there</d>");
+  });
+  it("knows the people of the cast by name", () => {
+    const r = clip({ start: "img", keep: "", speech: [phrase("Mia, softly: Hi.")] });
+    const mia = { ...r, cast: [{ ...EMPTY.cast[0], name: "Mia" }] };
+    expect(script(mia, NONE)).toContain("Mia (S1), softly, says: <d>[English] Hi.</d>");
+  });
+  it("shows a line's versions as they are sent", () => {
+    const r = clip({
+      start: "img",
+      speech: [phrase('the woman: "Hi."', ['the woman: "Hey."']), phrase("the woman: Bye.")],
+    });
+    const shown = markedParts(script(r, NONE, marking))
+      .map((p) => p.text)
+      .join("");
+    for (const { script: sent } of plan(r, NONE))
+      for (const l of sent?.match(/The woman \(S\d\).*?<\/d>/g) ?? []) expect(shown).toContain(l);
   });
   it("is enough for a clip, and in the library's words", () => {
     const r = clip({ start: "img", speech: [phrase("the man: Hello.")] });
@@ -93,6 +123,35 @@ describe("a prompt written by hand", () => {
     ).toBeNull();
     expect(clipBlocked({ ...r, video: { ...r.video, written: " " } }, H3, "image")).not.toBeNull();
   });
+  it("may be one sentence on the picture", () => {
+    const one = "[Shot 1] The scene shown in <Picture 1> continues as she turns around and waves.";
+    const its = clip({
+      start: "img",
+      written: `integrated_multimodal_description: ${one}\n\nnon_diegetic_music: N/A`,
+    });
+    expect(clipBlocked(its, H3, "image")).toBeNull();
+    expect(gist(its, NONE)).toBe("The scene shown in <Picture 1> continues as she turns around and waves.");
+    const bare = clip({
+      written: "integrated_multimodal_description: [Shot 1] The scene shown in <Picture 1> continues.",
+    });
+    expect(gist(bare, NONE)).not.toBe("");
+  });
+  it("is put away by Animate, and back with its Undo", () => {
+    const now = animated(r, "new");
+    expect(now.video.written).toBeNull();
+    expect(unanimated(now, r).video.written).toBe(mine);
+    const since = { ...now, video: { ...now.video, written: "since" } };
+    expect(unanimated(since, r).video.written).toBe("since");
+  });
+  it("read no people and no scene, so Reuse leaves those of now", () => {
+    const made = {
+      id: "c",
+      seed: 1,
+      recipe: { ...r, video: { ...r.video, start: null } },
+    } as unknown as Render;
+    const now: Recipe = { ...EMPTY, scene: { ...EMPTY.scene, where: [phrase("a beach")] } };
+    expect(clipReused(now, made)).toMatchObject({ scene: now.scene, video: { written: mine } });
+  });
   it("tells which trigger words it lacks", () => {
     expect(untold("GRAINY film of a dog", { lead: ["grainy"], of: { mia: ["mi4"] } })).toEqual(["mi4"]);
   });
@@ -116,7 +175,12 @@ describe("versions", () => {
       music: [phrase("piano", ["drums"])],
     });
     expect(runCount(r)).toBe(4);
-    expect(new Set(plan(r, NONE).map((x) => x.script)).size).toBe(4);
+    const runs = plan(r, NONE);
+    expect(new Set(runs.map((x) => x.script)).size).toBe(4);
+    for (const run of runs) {
+      expect(runCount(run.recipe)).toBe(1); // Reuse of one brings back that one
+      expect(script(run.recipe, NONE)).toBe(run.script);
+    }
     expect(markedParts(script(r, NONE, marking)).some((p) => p.varied && p.text === "piano / drums")).toBe(
       true,
     );

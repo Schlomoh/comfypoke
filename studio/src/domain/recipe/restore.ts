@@ -1,7 +1,7 @@
 // Putting settings back into the recipe being edited: a render's, for Reuse, and those Animate replaced, for its Undo.
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import type { Recipe } from "@/domain/recipe/recipe";
+import { inUse, type Recipe } from "@/domain/recipe/recipe";
 
 /** The recipe with what a clip was made with. Only the rows it read come back: from an image, the people and the scene
  * written now stay; the image settings always do. */
@@ -11,7 +11,7 @@ export function clipReused(now: Recipe, clip: Render): Recipe {
     ...now,
     mode: "video",
     video: { ...video, seed: clip.seed, count: 1 },
-    ...(video.start ? {} : { cast, scene, together }),
+    ...(inUse({ ...now, mode: "video", video }).picture ? { cast, scene, together } : {}),
   };
 }
 
@@ -23,10 +23,11 @@ export const imageReused = (now: Recipe, image: Recipe): Recipe => ({
   album: now.album,
 });
 
+/** The next clip started from an image: what was written by hand was for another. */
 export const animated = (now: Recipe, start: string): Recipe => ({
   ...now,
   mode: "video",
-  video: { ...now.video, start },
+  video: { ...now.video, start, written: null },
 });
 
 /** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
@@ -39,5 +40,14 @@ export function unanimated(now: Recipe, before: Recipe): Recipe {
     if (l.from) loras.splice(at++, 0, l);
     else if (here !== -1) at = here + 1;
   }
-  return { ...now, mode: before.mode, video: { ...now.video, start: before.video.start, loras } };
+  return {
+    ...now,
+    mode: before.mode,
+    video: {
+      ...now.video,
+      start: before.video.start,
+      written: now.video.written ?? before.video.written,
+      loras,
+    },
+  };
 }

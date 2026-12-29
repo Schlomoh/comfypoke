@@ -26,7 +26,10 @@ function Field({ text }: { text: string }) {
   );
 }
 
-function ByHand({ text, put }: { text: string; put: (written: string | null) => void }) {
+type ByHandProps = { text: string; fromImage: boolean; put: (written: string | null) => void };
+
+function ByHand({ text, fromImage, put }: ByHandProps) {
+  const pictured = text.includes("<Picture 1>");
   const missing = untold(text, useTriggers());
   return (
     <>
@@ -37,6 +40,13 @@ function ByHand({ text, put }: { text: string; put: (written: string | null) => 
         aria-label="The prompt, by hand"
         className="font-mono text-xs leading-relaxed"
       />
+      {pictured !== fromImage && (
+        <Note tone="warn">
+          {fromImage
+            ? "It does not mention <Picture 1>, the image the clip starts from."
+            : "It speaks of <Picture 1>, and the clip starts from no image."}
+        </Note>
+      )}
       {missing.length > 0 && (
         <Note tone="warn">Not in it: {missing.join(", ")}, the trigger words of LoRAs that are on.</Note>
       )}
@@ -97,7 +107,7 @@ export function ClipPrompt() {
             ))}
         </p>
       ) : (
-        <ByHand text={written} put={put} />
+        <ByHand text={written} fromImage={fromImage} put={put} />
       )}
     </section>
   );
