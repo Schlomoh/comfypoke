@@ -58,8 +58,8 @@ function FaceOnly({ of, owner }: { of: Reference; owner: Person }) {
       <FaceCrop
         from={open ? from : null}
         onClose={() => setOpen(false)}
-        onCut={async (photo, frame) => {
-          const face = await addFace(space, photo, frame);
+        onCut={async (cut) => {
+          const face = await addFace(space, cut);
           setRecipe((r) => {
             const next = withPerson(r, owner.id, (p) => ({ ...p, face }));
             return { ...next, video: { ...next.video, refs: next.video.refs.filter((x) => x.id !== of.id) } };

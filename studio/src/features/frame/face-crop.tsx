@@ -1,10 +1,10 @@
 // Cutting a face out of a picture, for a face photo: a square to set by hand, or around a face the app knows or is asked to
-// find. Only what is in it is kept (data/db/faces.ts).
+// find. Only what is in it is kept (data/db/faces.ts); looking for faces sends the whole picture, sealed, as every look does.
 import { useStore } from "jotai";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, Locked } from "@/data/api";
-import { shrink } from "@/data/db/faces";
+import { cutFace, shrink } from "@/data/db/faces";
 import { loadImage, useObjectUrl } from "@/data/db/renders";
 import { useSpace, type Space } from "@/data/db/space";
 import { imageRef, withImages } from "@/data/images";
@@ -64,41 +64,62 @@ function Body({ from, opened, onCut, onClose }: Props & { from: FaceSource; open
     return known?.length ? known : null;
   });
   const [frame, setFrame] = useState<Frame>(() => (faces ? aroundFace(faces[0], size) : centered(size, 1)));
-  const [busy, setBusy] = useState(false);
+  const [cutting, setCutting] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const touched = useRef(false); // set by hand since the look for faces started
+  const live = useRef(true); // closed meanwhile, nothing more happens
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const byHand = (f: Frame) => {
+    touched.current = true;
+    setFrame(f);
+  };
   const awake = !!gpu?.booted && (gpu.state === "warm" || gpu.state === "busy");
 
   const look = async () => {
-    setBusy(true);
+    setLooking(true);
+    touched.current = false;
     try {
       const found = await find(space, opened);
+      if (!live.current) return;
       if (!found.length) return notify("No face found: set the frame by hand.");
       setFaces(found);
-      setFrame(aroundFace(found[0], size));
+      if (!touched.current) setFrame(aroundFace(found[0], size));
     } catch (e) {
       if (e instanceof Locked) lockApp();
-      else notify(`Could not look for faces: ${errorText(e)}`, { bad: true });
+      else if (live.current) notify(`Could not look for faces: ${errorText(e)}`, { bad: true });
     } finally {
-      setBusy(false);
+      setLooking(false);
     }
   };
   const use = async () => {
-    setBusy(true);
+    setCutting(true);
     try {
-      await onCut(photo, frame);
+      const cut = await cutFace(photo, frame);
+      if (!live.current) return;
       onClose();
+      await onCut(cut);
     } catch (e) {
       notify(`Could not cut it out: ${errorText(e)}`, { bad: true });
-      setBusy(false);
+      setCutting(false);
     }
   };
   return (
     <>
-      {url && <FrameView src={url} size={size} frame={frame} onFrame={setFrame} />}
+      {url && <FrameView src={url} size={size} frame={frame} onFrame={byHand} />}
       <div className="flex shrink-0 flex-col gap-2.5 border-t border-line bg-panel px-4 py-3">
         {frame.w < SMALL ? (
-          <Note tone="warn">Only {Math.round(frame.w)} pixels wide: little to know a face by.</Note>
+          <Note tone="warn" className="min-h-8">
+            Only {Math.round(frame.w)} pixels wide: little to know a face by.
+          </Note>
         ) : (
-          <Note>Leave room for the hair, chin and neck. Only what is in the frame is kept and sent.</Note>
+          <Note className="min-h-8">
+            Leave room for the hair, chin and neck. Only what is in the frame is kept.
+          </Note>
         )}
         <div className="flex flex-wrap gap-2">
           {faces && faces.length > 1
@@ -109,11 +130,15 @@ function Body({ from, opened, onCut, onClose }: Props & { from: FaceSource; open
               ))
             : !faces &&
               awake && (
-                <Button disabled={busy} onClick={() => void look()}>
-                  {busy ? "Looking…" : "Find the face"}
+                <Button
+                  disabled={looking}
+                  onClick={() => void look()}
+                  title="Sends the whole picture to the GPU, encrypted, to look at once"
+                >
+                  {looking ? "Looking…" : "Find the face"}
                 </Button>
               )}
-          <Button variant="primary" disabled={busy} onClick={() => void use()} className="ml-auto w-32">
+          <Button variant="primary" disabled={cutting} onClick={() => void use()} className="ml-auto w-32">
             Use this
           </Button>
         </div>
@@ -122,18 +147,18 @@ function Body({ from, opened, onCut, onClose }: Props & { from: FaceSource; open
   );
 }
 
-type Props = { onCut: (photo: Blob, frame: Frame) => Promise<void>; onClose: () => void };
+type Props = { onCut: (cut: Blob) => Promise<void>; onClose: () => void };
 
 /** Open while there is something to cut from. */
 export function FaceCrop({ from, ...props }: Props & { from: FaceSource | null }) {
   const space = useSpace();
-  const [opened, setOpened] = useState<{ from: FaceSource; it?: Opened; why?: string }>();
+  const [opened, setOpened] = useState<{ from: FaceSource; id: string; it?: Opened; why?: string }>();
   useEffect(() => {
     if (!from) return;
     let live = true;
     open(space, from).then(
-      (it) => live && setOpened({ from, it }),
-      (e: unknown) => live && setOpened({ from, why: errorText(e) }),
+      (it) => live && setOpened({ from, id: crypto.randomUUID(), it }),
+      (e: unknown) => live && setOpened({ from, id: "", why: errorText(e) }),
     );
     return () => {
       live = false;
@@ -155,7 +180,7 @@ export function FaceCrop({ from, ...props }: Props & { from: FaceSource | null }
         <Button onClick={props.onClose}>Cancel</Button>
       </div>
       {from && now?.it ? (
-        <Body from={from} opened={now.it} {...props} />
+        <Body key={now.id} from={from} opened={now.it} {...props} />
       ) : (
         <Note tone={now?.why ? "bad" : undefined} className="p-4">
           {now?.why ? `Could not read that photo: ${now.why}` : "Opening…"}

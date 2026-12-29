@@ -22,6 +22,12 @@ describe("a frame over a picture", () => {
     // the lower right corner pulled: the upper left stays
     expect(resized(f, 1.5, { x: 0, y: 0 }, size)).toEqual({ x: 200, y: 200, w: 300, h: 600 });
   });
+  it("stops a corner at the picture's edge, the one across from it still", () => {
+    const f = { x: 500, y: 500, w: 300, h: 300 };
+    expect(resized(f, 2, { x: 0, y: 0 }, size)).toEqual({ x: 500, y: 500, w: 400, h: 400 });
+    expect(resized(f, 9, { x: 1, y: 1 }, size)).toEqual({ x: 0, y: 0, w: 800, h: 800 });
+    expect(resized({ ...f, y: 850 }, 2, { x: 1, y: 0 }, size)).toEqual({ x: 450, y: 850, w: 350, h: 350 });
+  });
   it("is never larger than the picture, nor too small to hold", () => {
     const f = { x: 200, y: 200, w: 200, h: 200 };
     expect(resized(f, 100, middle, size)).toEqual({ x: 0, y: 0, w: 900, h: 900 });

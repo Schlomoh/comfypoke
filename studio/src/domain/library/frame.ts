@@ -22,10 +22,17 @@ export function centered({ width, height }: Size, ratio: number): Frame {
 export const moved = (f: Frame, dx: number, dy: number, size: Size) =>
   inside({ ...f, x: f.x + dx, y: f.y + dy }, size);
 
+/** How long a side can get while the point `at` of it is held still at a corner; the picture's whole side from the middle. */
+function room(at: number, start: number, length: number, whole: number) {
+  if (at === 0) return whole - start;
+  return at === 1 ? start + length : whole;
+}
+
 /** The frame `by` times as large, its shape kept and the point `at` (fractions of it) held still: the middle for a pinch, the
  * opposite corner for a corner. Never under SMALLEST pixels wide, nor larger than the picture. */
 export function resized(f: Frame, by: number, at: { x: number; y: number }, size: Size): Frame {
-  const most = Math.min(size.width, (size.height * f.w) / f.h);
+  const high = room(at.y, f.y, f.h, size.height);
+  const most = Math.min(room(at.x, f.x, f.w, size.width), (high * f.w) / f.h);
   const w = clamp(f.w * by, Math.min(SMALLEST, most), most);
   const h = (w * f.h) / f.w;
   return inside({ x: f.x + (f.w - w) * at.x, y: f.y + (f.h - h) * at.y, w, h }, size);

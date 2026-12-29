@@ -10,7 +10,6 @@ import { useSaved } from "@/data/db/saved";
 import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
 import { errorText } from "@/domain/format";
-import type { Frame } from "@/domain/library/frame";
 import { resolve } from "@/domain/looks/catalog";
 import { faceFor, withPerson } from "@/domain/people/cast";
 import { inUse, type Person, type Recipe } from "@/domain/recipe/recipe";
@@ -56,9 +55,9 @@ export function FaceRow({ person }: { person: Person }) {
   const url = useObjectUrl(useFace(person.face));
   const set = (face: string | null) => setRecipe((r) => withPerson(r, person.id, (p) => ({ ...p, face })));
 
-  const cut = async (photo: Blob, frame: Frame) => {
+  const keep = async (cut: Blob) => {
     const was = person.face;
-    set(await addFace(space, photo, frame));
+    set(await addFace(space, cut));
     setChoosing(false);
     if (was) await dropFace(was, others());
   };
@@ -122,7 +121,7 @@ export function FaceRow({ person }: { person: Person }) {
           onPhoto={(photo) => setFrom({ photo })}
         />
       )}
-      <FaceCrop from={from} onCut={cut} onClose={() => setFrom(null)} />
+      <FaceCrop from={from} onCut={keep} onClose={() => setFrom(null)} />
       {text && <Note>{text}</Note>}
     </div>
   );

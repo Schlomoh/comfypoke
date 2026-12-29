@@ -20,13 +20,16 @@ export async function shrink(file: Blob, longSide = LONG_SIDE, frame?: Frame) {
   return canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
 }
 
-/** Keeps what is in the frame of a photo, and nothing else of it. */
-export async function addFace(space: Space, file: Blob, frame: Frame) {
+/** What is in the frame of a photo, as a face photo is kept. */
+export const cutFace = (photo: Blob, frame: Frame) => shrink(photo, LONG_SIDE, frame);
+
+/** Keeps a face, cut out already (cutFace). */
+export async function addFace(space: Space, cut: Blob) {
   const id = crypto.randomUUID();
   await db.faces.put({
     id,
     ws: space.id,
-    sealed: await sealBlob(space.key, await shrink(file, LONG_SIDE, frame)),
+    sealed: await sealBlob(space.key, cut),
   });
   return id;
 }
