@@ -121,14 +121,15 @@ export function useImageActions() {
   /** Makes a render a reference of the next clip, in Video mode, where what it is for is said. */
   const refer = (r: Render) => {
     const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
-    setRecipe((x) => referring(x, r.id));
+    const id = crypto.randomUUID();
+    setRecipe((x) => referring(x, r.id, id));
     store.set(viewerAtom, null);
     setTab("prompt");
     notify("The next clip takes from this image: say what", {
       action: {
         label: "Undo",
         run: () => {
-          setRecipe((x) => unreferred(x, before, r.id));
+          setRecipe((x) => unreferred(x, before, id));
           setTab(tab);
         },
       },
