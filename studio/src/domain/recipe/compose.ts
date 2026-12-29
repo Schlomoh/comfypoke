@@ -9,7 +9,7 @@ export const cap = (s: string) => s && s[0].toUpperCase() + s.slice(1);
 const COUNT = ["", "one", "two", "three", "four", "five"];
 const ORDINAL = ["first", "second", "third", "fourth", "fifth"];
 const GENDER_WORD = /\b(woman|women|man|men|person|people|girl|boy|lady|guy|female|male)\b/i;
-const and = (xs: string[]) =>
+export const and = (xs: string[]) =>
   xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
 const article = (s: string) =>
   /^(a|an|the|one|two)\b/i.test(s) ? s : (/^[aeiou]/i.test(s) ? "an " : "a ") + s;
@@ -31,8 +31,17 @@ function headcount(people: Person[]) {
   return cap(and(by.map(([g, n]) => (n === 1 ? article(noun(g)) : `${COUNT[n]} ${nouns(g)}`)))) + ".";
 }
 
+/** What reference images show, by the names H3 has for them (references.ts), to say of people and scene in passing. */
+export type Labels = {
+  person: Record<string, string>; // by id in the cast, as is what they wear
+  wear: Record<string, string>;
+  place: string | null;
+  objects: string[];
+};
+export const NO_LABELS: Labels = { person: {}, wear: {}, place: null, objects: [] };
+
 /** How the prompt tells one person from the others: the man, the woman on the left, the second woman. */
-function reference(p: Person, people: Person[]) {
+export function reference(p: Person, people: Person[]) {
   const same = people.filter((c) => c.gender === p.gender);
   const n = noun(p.gender);
   if (same.length === 1) return `the ${n}`;
@@ -87,34 +96,49 @@ export const sentences = (ps: Phrase[], pick: Pick) =>
  * own trigger words lead it; a character's start that person's description. A clip's says what moves after the picture, or
  * instead of it when it starts from an image, where every trigger word leads as nobody is described; what else H3 reads is
  * put around it in script.ts. */
-export function compose(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
+export function compose(r: Recipe, triggers: Triggers, pick: Pick = asWritten, labels: Labels = NO_LABELS) {
   const uses = inUse(r);
   const words = [...triggers.lead, ...Object.values(triggers.of).flat()];
-  const picture = uses.picture ? pictureOf(r, triggers, pick) : words.map((t) => verbatim(t) + ".").join(" ");
+  const picture = uses.picture
+    ? pictureOf(r, triggers, pick, labels)
+    : words.map((t) => verbatim(t) + ".").join(" ");
   const motion = uses.rows ? sentences(r.video.motion, pick) : [];
   return [picture, ...motion].filter(Boolean).join(" ");
 }
 
-function pictureOf(r: Recipe, triggers: Triggers, pick: Pick) {
-  const on = (ps: Phrase[]) => chosen(ps, pick);
-  // only people with something written, or something to do with another, count: a tab just added is nobody yet
+/** The people the prompt describes: those with something written, or something to do with another; a tab just added is
+ * nobody yet. A person or an outfit a reference shows is enough. */
+export function describedIn(r: Recipe, pick: Pick, labels: Labels = NO_LABELS) {
+  const on = (ps: Phrase[]) => chosen(ps, pick).length > 0;
   const here = new Set(r.cast.map((c) => c.id));
-  const acts = r.together.filter((i) => here.has(i.from) && here.has(i.to) && on([i]).length);
+  const acts = r.together.filter((i) => here.has(i.from) && here.has(i.to) && on([i]));
   const described = r.cast.filter(
     (c) =>
-      PERSON_ROWS.some((row) => on(c[row.id]).length) || acts.some((i) => i.from === c.id || i.to === c.id),
+      labels.person[c.id] ||
+      labels.wear[c.id] ||
+      PERSON_ROWS.some((row) => on(c[row.id])) ||
+      acts.some((i) => i.from === c.id || i.to === c.id),
   );
+  return { acts, described };
+}
+
+function pictureOf(r: Recipe, triggers: Triggers, pick: Pick, labels: Labels) {
+  const on = (ps: Phrase[]) => chosen(ps, pick);
+  const { acts, described } = describedIn(r, pick, labels);
   const many = described.length > 1;
   const people = described.map((c) => {
     const own = c.savedId ? (triggers.of[c.savedId] ?? []).map(verbatim) : [];
     const doing = on(c.doing).filter(Boolean); // a version of only punctuation says nothing
-    const body = [person(c.gender, [...own, ...on(c.who)], on(c.look), on(c.wear)), ...doing].join(", ");
+    const outfit = labels.wear[c.id] ? [`the outfit of ${labels.wear[c.id]}`] : [];
+    const said = person(c.gender, [...own, ...on(c.who)], on(c.look), [...outfit, ...on(c.wear)]);
+    const as = labels.person[c.id];
+    const body = `${as ? `${as}, ` : ""}${article([said, ...doing].join(", "))}`;
     const where = many ? place(c) : "";
-    return cap(where ? `${where}, ${article(body)}` : article(body)) + ".";
+    return cap(where ? `${where}, ${body}` : body) + ".";
   });
   const ref = (id: string) => {
     const p = described.find((c) => c.id === id);
-    return p && reference(p, described);
+    return p && (labels.person[id] ?? reference(p, described));
   };
   const together = acts.flatMap((i) => {
     const [a, b, [t]] = [ref(i.from), ref(i.to), on([i])];
@@ -122,7 +146,8 @@ function pictureOf(r: Recipe, triggers: Triggers, pick: Pick) {
   });
   const where = on(r.scene.where).join(", ");
   const scene = [
-    where && `In ${article(where)}.`,
+    labels.place ? `In ${labels.place}${where && `, ${article(where)}`}.` : where && `In ${article(where)}.`,
+    ...labels.objects.map((o) => `${o} is in the scene.`),
     ...[on(r.scene.shot), on(r.scene.style)]
       .map((x) => x.join(", "))
       .filter(Boolean)

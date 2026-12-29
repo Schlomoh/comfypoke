@@ -8,10 +8,10 @@ import { useSpace, type Space } from "@/data/db/space";
 
 const LONG_SIDE = 768; // the server scales it to 384 square anyway; this keeps a crop's detail and the request small
 
-/** A photo as stored: upright, at most LONG_SIDE on its long side, JPEG. */
-async function shrink(file: Blob) {
+/** A photo as a JPEG, upright and at most `longSide` on its long side. */
+export async function shrink(file: Blob, longSide = LONG_SIDE) {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, LONG_SIDE / Math.max(bmp.width, bmp.height));
+  const scale = Math.min(1, longSide / Math.max(bmp.width, bmp.height));
   const canvas = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
   canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();

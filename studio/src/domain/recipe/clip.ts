@@ -1,7 +1,9 @@
 // A clip before it is made: the size it gets, how long it takes, how many go out at once.
 import type { VideoModel } from "@/domain/looks/catalog";
 import { runCount } from "@/domain/recipe/batch";
+import { asWritten } from "@/domain/recipe/compose";
 import { ASPECTS, inUse, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
+import { subjects } from "@/domain/recipe/references";
 import { gist } from "@/domain/recipe/script";
 
 type Size = { width: number; height: number };
@@ -22,8 +24,15 @@ export function clipShape(aspect: string) {
 }
 
 /** Whether a checkpoint has a turbo merged in, by its name: it runs in few steps, and a second turbo would spoil it. */
-const merged = ({ unet }: VideoSettings, video: VideoModel) =>
-  !!video.models.find((m) => m.file === unet)?.turbo;
+const merged = (v: VideoSettings, video: VideoModel) =>
+  !!video.models.find((m) => m.file === checkpointOf(v, video))?.turbo;
+
+/** The checkpoint a clip runs on: from references H3 needs another, picked apart. */
+export const checkpointOf = (v: VideoSettings, video: VideoModel) =>
+  v.referenced ? (v.refUnet ?? video.references?.unet ?? "") : (v.unet ?? video.unet);
+/** The checkpoints that can make this clip. */
+export const checkpointsFor = (v: VideoSettings, video: VideoModel) =>
+  video.models.filter((m) => (v.referenced ? m.references : m.frames));
 
 /** What a clip is sampled with: the settings, and where one is not set what suits the checkpoint and the rest. */
 export function sampling(v: VideoSettings, video: VideoModel) {
@@ -31,7 +40,7 @@ export function sampling(v: VideoSettings, video: VideoModel) {
   const turbo = v.turbo ?? !has;
   const usual = video.qualities.find((q) => q.turbo === (turbo || has))?.steps ?? 8;
   return {
-    unet: v.unet ?? video.unet,
+    unet: checkpointOf(v, video),
     turbo,
     steps: Math.min(v.steps ?? usual, video.max_steps),
     sampler: v.sampler ?? video.samplers[0],
@@ -41,9 +50,19 @@ export function sampling(v: VideoSettings, video: VideoModel) {
 
 /** The settings with another checkpoint. What was set by hand stays, but for a turbo LoRA over a merged-in one. */
 export function withCheckpoint(v: VideoSettings, video: VideoModel, file: string): VideoSettings {
-  const next = { ...v, unet: file === video.unet ? null : file };
-  return v.turbo && merged(next, video) ? { ...next, turbo: null } : next;
+  return oneTurbo(
+    v.referenced
+      ? { ...v, refUnet: file === video.references?.unet ? null : file }
+      : { ...v, unet: file === video.unet ? null : file },
+    video,
+  );
 }
+const oneTurbo = (v: VideoSettings, video: VideoModel) =>
+  v.turbo && merged(v, video) ? { ...v, turbo: null } : v;
+
+/** The settings with the clip made from references, or not: its checkpoint changes with that. */
+export const withReferences = (v: VideoSettings, video: VideoModel, referenced: boolean) =>
+  oneTurbo({ ...v, referenced }, video);
 
 type Quality = VideoModel["qualities"][number];
 /** The steps and turbo of a preset, as this checkpoint has them. */
@@ -62,15 +81,28 @@ export function qualityOf(v: VideoSettings, video: VideoModel) {
 export const firstGuess = (seconds: number, steps: number, { width, height }: Size) =>
   63 * ((seconds / 5) * ((width * height) / 768 ** 2)) ** 1.3 * (steps / 8) ** 1.04;
 
-/** Why these clips cannot be sent, in a few words, or null when they can. `start`: how its start image is doing. */
-export function clipBlocked(r: Recipe, video: VideoModel, start: "none" | "image" | "loading" | "gone") {
+/** Why a clip cannot take what it should from its references. */
+function unreferenced(r: Recipe, video: VideoModel, images: Images) {
+  if (!video.references) return "this deploy has no model for references";
+  if (images === "gone") return "a reference was deleted: take it out";
+  const n = subjects(r, asWritten).pictures.length;
+  if (!n) return "add a reference, or a face photo to a person";
+  return n > video.references.max ? `${n} references: at most ${video.references.max}` : null;
+}
+type Images = "none" | "image" | "loading" | "gone";
+
+/** Why these clips cannot be sent, in a few words, or null when they can. `images`: how its start image, or the images of
+ * its references, are doing. */
+export function clipBlocked(r: Recipe, video: VideoModel, start: Images) {
   const runs = runCount(r);
   if (start === "loading") return "loading…";
+  const why = r.video.referenced && unreferenced(r, video, start);
+  if (why) return why;
   if (start === "gone") return "its start image was deleted: pick another";
   const says = [...r.video.motion, ...r.video.speech].some((p) => p.on && p.t.trim());
   if (inUse(r).rows && start === "image" && !says) return "say what moves";
   if (!gist(r, { lead: [], of: {} })) return "add a phrase to generate";
-  if (video.models.every((m) => m.file !== (r.video.unet ?? video.unet)))
+  if (video.models.every((m) => m.file !== checkpointOf(r.video, video)))
     return "its model is no longer on the volume";
   if (runs > MAX_CLIPS) return `${runs} clips: at most ${MAX_CLIPS} at once, take out versions or seeds`;
   return null;

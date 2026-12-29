@@ -5,7 +5,7 @@ import { useAtom } from "jotai";
 import { useCatalog } from "@/data/queries";
 import { modelName, shortName, typedNumber } from "@/domain/format";
 import type { VideoModel } from "@/domain/looks/catalog";
-import { sampling, withCheckpoint } from "@/domain/recipe/clip";
+import { checkpointOf, checkpointsFor, sampling, withCheckpoint } from "@/domain/recipe/clip";
 import type { VideoSettings } from "@/domain/recipe/recipe";
 import { Loras } from "@/features/model/loras";
 import { recipeAtom } from "@/state/studio";
@@ -25,9 +25,10 @@ const option = ({ file }: File) => (
 );
 
 function Checkpoint({ video, offered, put }: Props) {
-  const file = video.unet ?? offered.unet;
+  const file = checkpointOf(video, offered);
   const model = offered.models.find((m) => m.file === file);
-  const others = offered.models.filter((m) => !m.verified);
+  const fitting = checkpointsFor(video, offered);
+  const others = fitting.filter((m) => !m.verified);
   return (
     <Section
       title="Model"
@@ -38,9 +39,12 @@ function Checkpoint({ video, offered, put }: Props) {
     >
       <Select mono value={file} onChange={(e) => put(withCheckpoint(video, offered, e.target.value))}>
         {!model && <option value={file}>{shortName(file)} (not on the volume)</option>}
-        <optgroup label="Verified">{offered.models.filter((m) => m.verified).map(option)}</optgroup>
+        <optgroup label="Verified">{fitting.filter((m) => m.verified).map(option)}</optgroup>
         {others.length > 0 && <optgroup label="Unverified, at your own risk">{others.map(option)}</optgroup>}
       </Select>
+      {video.referenced && (
+        <Note>For clips from references. One from words or an image runs on its own checkpoint.</Note>
+      )}
       {model && !model.verified && (
         <Note tone="warn">
           Not tested in the studio.{" "}

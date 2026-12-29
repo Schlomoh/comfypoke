@@ -139,5 +139,8 @@ the app lives and why it works the way it does.
   treat it like any other; its MP4 is in the `videos` table. Both arrive sealed in one job, and both must be there to save it.
 - What needs a still image (Edit, Upscale, the face match) asks `isPicture` first. A clip links to the image it started from,
   and stays when that is deleted.
+- "Starts from" is words, an image (its first frame) or references: `video.referenced` with `video.refs`, and everyone in the
+  cast with a face photo. `domain/recipe/references.ts` numbers the images; its order is the order they are sent in
+  (`state/generate-clip.ts`), so nothing else may count them. Each way keeps its own checkpoint (`checkpointOf`).
 - Clips play through `features/stage/render-view.tsx` wherever a render is shown large. `ui/use-player.ts` decides when: never
   while the images are hidden (H) or another view plays the same one.

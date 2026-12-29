@@ -28,6 +28,7 @@ export type Clip = {
   turbo?: boolean;
   sampler?: string;
   scheduler?: string;
+  references?: number; // how many images it took something from
   // of the first clips, in place of those four: "fast" or "best", and parts of the prompt
   quality?: string;
   sound?: string;

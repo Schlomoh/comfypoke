@@ -11,7 +11,7 @@ import { placeIn } from "@/domain/library/lineage";
 import { isPicture, withUpscales, type Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
 import { EMPTY, fromSize, legacyUnet, phrase, type Recipe } from "@/domain/recipe/recipe";
-import { animated, clipReused, imageReused, unanimated } from "@/domain/recipe/restore";
+import { animated, clipReused, imageReused, referring, unanimated } from "@/domain/recipe/restore";
 import { upscaleOf } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
 import {
@@ -100,6 +100,28 @@ export function useImageActions() {
         label: "Undo",
         run: () => {
           setRecipe((x) => unanimated(x, before));
+          setTab(tab);
+        },
+      },
+    });
+  };
+
+  /** Makes a render a reference of the next clip, in Video mode, where what it is for is said. */
+  const refer = (r: Render) => {
+    const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
+    setRecipe((x) => referring(x, r.id));
+    store.set(viewerAtom, null);
+    setTab("prompt");
+    notify("The next clip takes from this image: say what", {
+      action: {
+        label: "Undo",
+        run: () => {
+          const { mode, video } = before;
+          setRecipe((x) => ({
+            ...x,
+            mode,
+            video: { ...x.video, referenced: video.referenced, refs: video.refs },
+          }));
           setTab(tab);
         },
       },
@@ -195,5 +217,5 @@ export function useImageActions() {
     store.set(viewerAtom, id);
   };
 
-  return { reuse, edit, animate, upscaleMany, removeMany, remove, step, open };
+  return { reuse, edit, animate, refer, upscaleMany, removeMany, remove, step, open };
 }

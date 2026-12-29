@@ -9,7 +9,6 @@ import pytest
 
 from comfy_modal import config, seal
 from comfy_modal.studio import graph, graphs
-from comfy_modal.studio.api import video
 from tests.samples import IMG
 from tests.test_studio_gate import SELF, client, images, jobs, runner, upload
 
@@ -158,10 +157,11 @@ def test_a_checkpoint_for_references_starts_no_clip_from_words_and_a_deploy_with
     r, s = _post({**GOOD, "unet": graphs.REF})
     assert r.status_code == 400 and "references" in r.text and not s
     without = [m for m in graphs.models.CATALOG if not m.file.endswith(graphs.REF)]
-    with mock.patch("comfy_modal.studio.api.video.CATALOG", without):
+    with mock.patch("comfy_modal.studio.api.video.CATALOG", without), mock.patch("comfy_modal.studio.api.renders._uploads", mock.AsyncMock(return_value=[])):
         r, s = _post({**GOOD, "references": [upload(64, 64)]})
-        assert r.status_code == 400 and not s and video.offered()["references"] is None
-        assert graphs.REF not in [m["file"] for m in video.offered()["models"]]
+        offered = client().get("/api/models").json()["video"]
+    assert r.status_code == 400 and not s and offered["references"] is None
+    assert graphs.REF not in [m["file"] for m in offered["models"]]
 
 
 def test_h3_reads_the_script_and_the_library_the_short_prompt():

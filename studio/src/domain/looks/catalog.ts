@@ -8,7 +8,9 @@ export type VideoModel = {
   id: string;
   label: string;
   unet: string; // the deploy's own checkpoint
-  models: { file: string; verified: boolean; turbo: boolean }[]; // turbo: its name says it has one merged in
+  // turbo: its name says it has one merged in; frames, references: what it starts a clip from
+  models: { file: string; verified: boolean; turbo: boolean; frames: boolean; references: boolean }[];
+  references: { unet: string; max: number } | null; // the deploy's own checkpoint for them; null: it has none
   loras: string[]; // the volume's LoRAs whose name says they are for it
   samplers: string[]; // the usual one first
   schedulers: string[];

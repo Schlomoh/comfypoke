@@ -61,7 +61,7 @@ function UpscaleConfirm({ render, className }: { render: Render; className?: str
 
 function More({ render }: { render: Render }) {
   const space = useSpace();
-  const { reuse, edit, upscaleMany, remove } = useImageActions();
+  const { reuse, edit, refer, upscaleMany, remove } = useImageActions();
   const { video } = useCatalog().catalog;
   const { megapixels, prompt } = useAtomValue(recipeAtom).upscale;
   const touch = prompt.trim() ? `, touched up: “${prompt.trim()}”` : "";
@@ -74,6 +74,9 @@ function More({ render }: { render: Render }) {
         <MenuItem onClick={upscale} className="sm:hidden">
           Upscale to {megapixels} MP…
         </MenuItem>
+      )}
+      {video?.references && isPicture(render) && (
+        <MenuItem onClick={() => refer(render)}>Use as reference in a clip</MenuItem>
       )}
       <MenuItem onClick={() => moveTo([render])}>Move to folder…</MenuItem>
       <MenuItem onClick={() => reuse(render)} disabled={!!render.uploaded}>

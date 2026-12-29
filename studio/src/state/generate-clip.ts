@@ -3,17 +3,23 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useState } from "react";
 
 import { Locked } from "@/data/api";
+import { loadFace, shrink } from "@/data/db/faces";
 import { useLoraNotes } from "@/data/db/lora-notes";
+import { loadImage } from "@/data/db/renders";
+import { useSpace, type Space } from "@/data/db/space";
 import { lockApp, useCatalog, useGpu } from "@/data/queries";
 import { errorText, median } from "@/domain/format";
 import { runnable, unmarked } from "@/domain/looks/loras";
 import { plan, runCount, summary } from "@/domain/recipe/batch";
 import { canvas, clipBlocked, clipShape, firstGuess, sampling } from "@/domain/recipe/clip";
+import { asWritten } from "@/domain/recipe/compose";
+import type { Recipe } from "@/domain/recipe/recipe";
+import { subjects } from "@/domain/recipe/references";
 import type { Generate } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
 import { useTriggers } from "@/state/recipe";
 import { useClipStack } from "@/state/stacks";
-import { focusAtom, recipeAtom, rendersAtom, startAtom } from "@/state/studio";
+import { clipImagesAtom, focusAtom, recipeAtom, rendersAtom, startAtom } from "@/state/studio";
 import { wide } from "@/ui/media";
 
 /** The size the next clip gets: its start image's shape, or the picked one. */
@@ -30,11 +36,13 @@ export function useClipTime() {
   const offered = useCatalog().catalog.video;
   const steps = offered ? sampling(video, offered).steps : 8;
   const { width, height } = useClipSize();
+  const { referenced } = video; // each reference is worked through in every step
   const times = (useAtomValue(rendersAtom) ?? [])
     .filter(
       (r) =>
         r.video?.seconds === seconds &&
         r.steps === steps &&
+        !!r.video.references === referenced &&
         Math.abs((r.width * r.height) / (width * height) - 1) < 0.2,
     )
     .slice(0, 15)
@@ -42,10 +50,22 @@ export function useClipTime() {
   return times.length ? median(times) : firstGuess(seconds, steps, { width, height });
 }
 
+const REFERENCE_SIDE = 1600; // H3 scales each to the clip's pixel count, a megapixel: more would only take longer to send
+
+/** The images the references are, in the order the prompt counts them. */
+const picturesOf = (space: Space, r: Recipe) =>
+  Promise.all(
+    subjects(r, asWritten).pictures.map(async (p) =>
+      "face" in p ? loadFace(space, p.face) : shrink(await loadImage(space, p.image), REFERENCE_SIDE),
+    ),
+  );
+
 export function useGenerateClip(): Omit<Generate, "rerender"> {
   const store = useStore();
   const recipe = useAtomValue(recipeAtom);
   const start = useAtomValue(startAtom);
+  const images = useAtomValue(clipImagesAtom);
+  const space = useSpace();
   const setFocus = useSetAtom(focusAtom);
   const { catalog, error: catalogError } = useCatalog();
   const { gpu } = useGpu();
@@ -64,7 +84,7 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
     if (catalogError) return "model list unavailable";
     if (!catalog.models.length) return "loading…";
     if (!catalog.video) return "this deploy has no video model";
-    return clipBlocked(recipe, catalog.video, start.state);
+    return clipBlocked(recipe, catalog.video, images);
   })();
 
   const submit = async () => {
@@ -76,6 +96,7 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
     setSending(true);
     try {
       const batch = crypto.randomUUID();
+      const references = r.video.referenced ? await picturesOf(space, r) : [];
       const active = runnable(
         loras.filter((l) => !unmarked(l, notes)),
         notes,
@@ -97,6 +118,7 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
           },
           // in its start image's stack, and so its folder
           { recipe: run.recipe, characterName, batch, from, album: from ? from.album : r.album },
+          references,
         );
         if (i === 0) setFocus(started.id);
       }
