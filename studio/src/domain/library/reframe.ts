@@ -35,10 +35,11 @@ export function framed({ w, h }: Frame): Size {
   return { width: side(w), height: side(h) };
 }
 
-type Ask = { said: string; different: string };
+export type Cut = { box: Frame; past: boolean };
+export type Ask = { said: string; different: string };
 /** What is done to a cut: drawn past the edges, sharpened when it is small, changed when something is to be different. With
  * none of it, cutting it out is all, and needs no GPU. */
-export function workOn({ box, past }: { box: Frame; past: boolean }, { different }: Ask) {
+export function workOn({ box, past }: Cut, { different }: Ask) {
   const out = framed(box);
   const work = {
     fill: past,
@@ -50,19 +51,25 @@ export function workOn({ box, past }: { box: Frame; past: boolean }, { different
   return { ...work, any: seconds > 0, seconds };
 }
 
-/** Why a frame cannot be made, in a few words, or null. */
-export function reframeBlocked(cut: { box: Frame; past: boolean }, size: Size, ask: Ask) {
-  const { x, y, w, h } = cut.box;
+/** Whether a frame is all of the picture and no more. */
+export const isWhole = ({ box, past }: Cut, size: Size) =>
+  !past && box.w >= size.width - 1 && box.h >= size.height - 1;
+
+/** Why a frame cannot be cut, in a few words, or null. */
+export function cutBlocked({ box, past }: Cut, size: Size, ask: Ask) {
+  const { x, y, w, h } = box;
   if (Math.min(w, h) < LEAST) return `${w}×${h} pixels: too small, make the frame larger`;
   if (Math.max(w, h) > LONGEST * Math.min(w, h)) return "too long: pick another shape";
   const wide = Math.min(x + w, size.width) - Math.max(x, 0);
   const high = Math.min(y + h, size.height) - Math.max(y, 0);
   if (Math.max(0, wide) * Math.max(0, high) < 0.2 * w * h) return "keep more of the picture in the frame";
-  if (!cut.past && w >= size.width - 1 && h >= size.height - 1 && !ask.different.trim())
-    return "frame a part of it, or go past its edges";
-  if ((cut.past || ask.different.trim()) && !ask.said.trim()) return "say what the picture shows";
+  if ((past || ask.different.trim()) && !ask.said.trim()) return "say what the picture shows";
   return null;
 }
+/** The same for one framed on its own, which has to come out as another picture. */
+export const reframeBlocked = (cut: Cut, size: Size, ask: Ask) =>
+  cutBlocked(cut, size, ask) ??
+  (isWhole(cut, size) && !ask.different.trim() ? "frame a part of it, or go past its edges" : null);
 
 /** What is sent as the prompt: what is different first, then what the picture shows. */
 export const wordsOf = ({ said, different }: Ask) =>

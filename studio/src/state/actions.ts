@@ -48,6 +48,7 @@ import {
   recipeAtom,
   rendersAtom,
   sequenceAtom,
+  startAtom,
   tabAtom,
   viewerAtom,
 } from "@/state/studio";
@@ -143,8 +144,7 @@ export function useImageActions() {
   const endOn = (r: Render) => {
     const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
     // a start that was deleted is none: this end then waits for another
-    const renders = store.get(rendersAtom);
-    const gone = !!renders && !renders.some((x) => x.id === before.video.start);
+    const gone = store.get(startAtom).state === "gone";
     setRecipe((x) => ending(gone ? { ...x, video: { ...x.video, start: null } } : x, r.id));
     store.set(viewerAtom, null);
     setTab("prompt");

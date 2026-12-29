@@ -33,8 +33,8 @@ export const layerAtom = atom<Layer>(null);
 export const focusAtom = atom<string | null>(null);
 /** The image or job in the full-screen viewer; null when it is closed. */
 export const viewerAtom = atom<string | null>(null);
-/** The image being framed anew (features/frame/reframe.tsx). */
-export const reframeAtom = atom<string | null>(null);
+/** The image being framed anew (features/frame/reframe.tsx); `pair`: a clip's start and end on it, to begin with. */
+export const reframeAtom = atom<{ id: string; pair?: boolean } | null>(null);
 export const infoAtom = atom(false); // the viewer's info panel
 /** One zoom for the stage and the viewer, kept across images, so two seeds compare at the same spot. */
 export const viewAtom = atom<View>(FIT);
@@ -113,16 +113,19 @@ export const bestCountAtom = atom(
 /** The words of the idea sorted last that found no place in the rows (features/prompt/scene-box.tsx). */
 export const missedAtom = atom<readonly string[]>([]);
 
-/** What a clip would start from: nothing (words alone), an image, one since deleted, or not known while the workspace's
+/** The images on their way: a job's id is that of the render it becomes. */
+export const comingAtom = atom((get) => new Set(get(jobsAtom).flatMap((j) => (j.error ? [] : [j.id]))));
+/** What a clip would start from: nothing (words alone), an image, one still being made (features/frame/reframe.tsx), one since deleted, or not known while the workspace's
  * renders are decrypted. */
-export type Start = { state: "none" | "loading" | "gone" } | { state: "image"; render: Render };
+export type Start = { state: "none" | "loading" | "coming" | "gone" } | { state: "image"; render: Render };
 export const startAtom = atom((get): Start => {
   const start = startOf(get(recipeAtom).video);
   if (!start) return { state: "none" };
   const all = get(rendersAtom);
   if (!all) return { state: "loading" };
   const render = all.find((r) => r.id === start);
-  return render ? { state: "image", render } : { state: "gone" };
+  if (render) return { state: "image", render };
+  return { state: get(comingAtom).has(start) ? "coming" : "gone" };
 });
 
 /** How the images behind the next clip are doing: its start image, or those its references take from. */
@@ -130,7 +133,8 @@ export const clipImagesAtom = atom((get) => {
   const { referenced, refs } = get(recipeAtom).video;
   if (!referenced) {
     const [{ state }, end] = [get(startAtom), endOf(get(recipeAtom).video)];
-    return state === "image" && end && !get(rendersAtom)?.some((r) => r.id === end) ? "gone" : state;
+    if (state !== "image" || !end || get(rendersAtom)?.some((r) => r.id === end)) return state;
+    return get(comingAtom).has(end) ? "coming" : "gone";
   }
   const all = get(rendersAtom);
   if (!all) return "loading";

@@ -95,13 +95,14 @@ function unreferenced(r: Recipe, video: VideoModel, images: Images) {
   if (!n) return "add a reference, or a face photo to a person";
   return n > video.references.max ? `${n} references: at most ${video.references.max}` : null;
 }
-type Images = "none" | "image" | "loading" | "gone";
+type Images = "none" | "image" | "loading" | "coming" | "gone";
 
 /** Why these clips cannot be sent, in a few words, or null when they can. `images`: how its start image, or the images of
  * its references, are doing. */
 export function clipBlocked(r: Recipe, video: VideoModel, start: Images) {
   const runs = runCount(r);
   if (start === "loading") return "loading…";
+  if (start === "coming") return "its images are still being made";
   if (video.both_frames && endWaiting(r.video)) return "pick the image it starts from";
   const why = r.video.referenced && unreferenced(r, video, start);
   if (why) return why;

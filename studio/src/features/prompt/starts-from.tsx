@@ -1,6 +1,6 @@
 // Video mode's first question: the image the clip starts from, words alone, or words and what reference images show. Set
 // from here, or by Animate or Use as reference on any image.
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
 import { useThumb } from "@/data/db/renders";
@@ -15,7 +15,15 @@ import { KEEP } from "@/domain/recipe/script";
 import { ImageSource, LibraryPicker } from "@/features/prompt/image-source";
 import { References } from "@/features/prompt/references";
 import { useClipStack } from "@/state/stacks";
-import { recipeAtom, rendersAtom, stageAtom, startAtom } from "@/state/studio";
+import {
+  comingAtom,
+  recipeAtom,
+  reframeAtom,
+  rendersAtom,
+  stageAtom,
+  startAtom,
+  type Start,
+} from "@/state/studio";
 import { Button } from "@/ui/button";
 import { LineArea } from "@/ui/field";
 import { notify } from "@/ui/notify";
@@ -62,6 +70,8 @@ function Chosen({
   const url = useThumb(render.id);
   const { people } = useClipStack();
   const { rows } = inUse(useAtomValue(recipeAtom));
+  const { video } = useCatalog().catalog;
+  const setReframe = useSetAtom(reframeAtom);
   const names = useSaved()
     .filter((s) => people.some((p) => p.savedId === s.id))
     .map((s) => s.name);
@@ -79,6 +89,14 @@ function Chosen({
           ×
         </Button>
       </div>
+      {video?.both_frames && (
+        <Button
+          onClick={() => setReframe({ id: render.id, pair: true })}
+          title="Two frames on this picture, or past its edges: where the clip starts and where it ends"
+        >
+          Frame its start and end…
+        </Button>
+      )}
       {rows && <Keeps />}
       {names.length > 0 && <Note>Shows {names.join(" and ")}, whose LoRAs for clips come along.</Note>}
     </>
@@ -86,12 +104,14 @@ function Chosen({
 }
 
 /** The image a clip ends on. Not with cuts: H3 draws one path from the first frame to the last. */
-function EndsOn({ start }: { start?: Render }) {
+function EndsOn({ start: from }: { start: Start }) {
+  const start = from.state === "image" ? from.render : undefined;
   const [recipe, setRecipe] = useAtom(recipeAtom);
   const { video } = recipe;
   const url = useThumb(video.end ?? "");
   const renders = useAtomValue(rendersAtom);
   const end = renders?.find((r) => r.id === video.end);
+  const coming = useAtomValue(comingAtom).has(video.end ?? "");
   const put = (id: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, end: id } }));
   if (laterShots(video).length) return <Note>With cuts it cannot end on an image.</Note>;
   const turn = () => {
@@ -102,7 +122,9 @@ function EndsOn({ start }: { start?: Render }) {
   };
   const says = () => {
     if (!renders) return "Opening…";
+    if (coming) return "It is still being made.";
     if (!end) return "The image it ended on was deleted.";
+    if (from.state === "coming") return "Say in Motion how it gets there. One shot: no cuts.";
     if (!start) return "Now pick what it starts from, above.";
     const cut = endCut(start, end) ? " It is cut to the shape of the first." : "";
     return `Say in Motion how it gets there. One shot: no cuts.${cut}`;
@@ -122,7 +144,10 @@ function EndsOn({ start }: { start?: Render }) {
           <div className="size-16 shrink-0 border border-line bg-panel">
             {url && <img src={url} alt="" className="size-full object-cover" />}
           </div>
-          <Note tone={start && end ? undefined : "warn"} className="min-w-0 flex-1">
+          <Note
+            tone={(start && end) || coming || from.state === "coming" ? undefined : "warn"}
+            className="min-w-0 flex-1"
+          >
             {says()}
           </Note>
           <Button variant="icon" size="square" onClick={() => put(null)} aria-label="End anywhere">
@@ -179,6 +204,7 @@ export function StartsFrom() {
         <Chosen render={start.render} onChange={() => setPicking(true)} onClear={words} />
       )}
       {start.state === "loading" && <Note>Opening…</Note>}
+      {start.state === "coming" && <Note>The image it starts from is still being made.</Note>}
       {start.state === "gone" && (
         <div className="flex items-center gap-3">
           <Note tone="warn" className="min-w-0 flex-1">
@@ -193,8 +219,8 @@ export function StartsFrom() {
           <ImageSource title="Start from" onPick={put} />
         </>
       )}
-      {(waits || (offered?.both_frames && start.state === "image")) && (
-        <EndsOn start={start.state === "image" ? start.render : undefined} />
+      {(waits || (offered?.both_frames && (start.state === "image" || start.state === "coming"))) && (
+        <EndsOn start={start} />
       )}
       <LibraryPicker
         open={picking}

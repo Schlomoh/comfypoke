@@ -1,8 +1,17 @@
 // Putting settings back into the recipe being edited: a render's, for Reuse, and those Animate replaced, for its Undo.
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import { endWaiting, inUse, withReferences, type Recipe, type Reference } from "@/domain/recipe/recipe";
+import { movesIn, sayMove, type Move } from "@/domain/recipe/camera-move";
+import {
+  endWaiting,
+  inUse,
+  phrase,
+  withReferences,
+  type Recipe,
+  type Reference,
+} from "@/domain/recipe/recipe";
 import { ofSomebody, rehomed } from "@/domain/recipe/references";
+import { sameText } from "@/domain/recipe/versions";
 
 /** The recipe with what a clip was made with. Only what it was made of comes back: from an image, the people and the scene
  * written now stay; from references they are part of it, also under a prompt by hand. The image settings always stay. */
@@ -102,6 +111,32 @@ export function unended(now: Recipe, before: Recipe): Recipe {
       written: written ?? before.video.written,
     },
   };
+}
+
+/** The next clip from one image to another, both framed out of one picture: `move` is how the camera gets there, unless one is
+ * picked already, and `different` what has changed by then. */
+export function paired(
+  now: Recipe,
+  ends: { start: string; end: string },
+  how: { move: Move | null; different: string },
+): Recipe {
+  const said = how.different.trim() && `by the end, ${how.different.trim()}`;
+  const more = [
+    ...(how.move && !movesIn(now.video.motion).length ? [sayMove(how.move)] : []),
+    ...(said && !now.video.motion.some((p) => sameText(p.t, said)) ? [said] : []),
+  ];
+  const next = ending(animated(now, ends.start), ends.end);
+  return { ...next, video: { ...next.video, motion: [...now.video.motion, ...more.map((t) => phrase(t))] } };
+}
+
+/** That undone, but for a start or an end picked since. What it put into Motion goes, the rest there stays. */
+export function unpaired(now: Recipe, before: Recipe, made: Recipe): Recipe {
+  const { start, end } = made.video;
+  if (now.video.start !== start || now.video.end !== end) return now;
+  const had = new Set(before.video.motion.map((p) => p.id));
+  const added = new Set(made.video.motion.map((p) => p.id).filter((id) => !had.has(id)));
+  const back = unended(unanimated(now, before), before);
+  return { ...back, video: { ...back.video, motion: now.video.motion.filter((p) => !added.has(p.id)) } };
 }
 
 /** Turned round, undone, unless another start or end was picked since. */

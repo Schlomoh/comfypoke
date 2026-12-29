@@ -239,6 +239,9 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   around the picture (up to twice as wide and high) and puts the picture's own pixels back in the middle. "Different" has the
   image's own model go over the result with what you say; it redraws faces too, more so with more strength. It comes back
   at about a megapixel, a few seconds of GPU each; Upscale makes it bigger. Cutting alone needs no GPU.
+- "A clip's start and end", in Reframe or from the image a clip starts from, puts two frames on one picture and makes both.
+  The next clip then goes from the one to the other, with the camera move the frames show (closer pushes in, wider pulls out,
+  beside pans) unless one is picked, and what is different at the end in Motion.
 - Upscale runs SeedVR2 7B, workflow 03's one-step restorer, to 2, 4 or 8 MP. With a touch-up
   prompt, the image's own model first redraws it lightly at its size (the words added to its
   prompt, strength 0.05 to 0.8), then SeedVR2 upscales the result. Settings are in the Model

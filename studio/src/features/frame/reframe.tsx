@@ -1,15 +1,17 @@
-// Reframe: a picture framed anew, closer or past its edges, and what is different in it.
+// Reframe: a picture framed anew, closer or past its edges, and what is different in it; or a clip's start and end framed on it
+// together.
 import { useAtom, useAtomValue } from "jotai";
 import { useMemo, useState } from "react";
 
 import { useObjectUrl } from "@/data/db/renders";
-import { useGpu } from "@/data/queries";
-import { centered, reshaped, resized, type Frame } from "@/domain/library/frame";
+import { useCatalog, useGpu } from "@/data/queries";
 import { lineage } from "@/domain/library/lineage";
-import { cutOf, framed, pictureSaid, reframeBlocked, roomOf, workOn } from "@/domain/library/reframe";
+import { asIs, pairBlocked, type End } from "@/domain/library/pair";
+import { framed, pictureSaid, reframeBlocked, workOn } from "@/domain/library/reframe";
 import type { Render } from "@/domain/library/render";
 import { FrameLayer, type Opened } from "@/features/frame/frame-layer";
 import { FrameView } from "@/features/frame/frame-view";
+import { SHAPES, useFraming } from "@/features/frame/use-framing";
 import { useReframe } from "@/state/reframe";
 import { reframeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -19,66 +21,58 @@ import { Segmented } from "@/ui/segmented";
 import { SliderRow } from "@/ui/slider";
 import { Note } from "@/ui/text";
 
-const SHAPES = [
-  { value: "own", label: "As it is" },
-  { value: "1:1", label: "1:1", ratio: 1 },
-  { value: "4:5", label: "4:5", ratio: 4 / 5 },
-  { value: "9:16", label: "9:16", ratio: 9 / 16 },
-  { value: "16:9", label: "16:9", ratio: 16 / 9 },
+const WHAT = [
+  { value: "one", label: "One picture" },
+  { value: "pair", label: "A clip's start and end" },
 ] as const;
-type Shape = (typeof SHAPES)[number]["value"];
-const MIDDLE = { x: 0.5, y: 0.5 };
+const WHICH = [
+  { value: "start", label: "Start" },
+  { value: "end", label: "End" },
+] as const;
 
-/** The frame, set by hand, in a room that ends at the picture's edges or goes past them. */
-function useFrame({ width, height }: Opened["size"]) {
-  const size = { width, height };
-  const [shape, setShape] = useState<Shape>("own");
-  const [past, setPast] = useState(false);
-  const [frame, setFrame] = useState<Frame>(() => centered(size, width / height));
-  const room = roomOf(size, past);
-  return {
-    shape,
-    past,
-    frame,
-    room,
-    setFrame,
-    cut: cutOf(frame, room, size),
-    pickShape: (to: Shape) => {
-      const picked = SHAPES.find((s) => s.value === to);
-      setShape(to);
-      setFrame(reshaped(frame, picked && "ratio" in picked ? picked.ratio : width / height, room));
-    },
-    /** Past the edges it opens a little, so that there is something to draw; back inside it is what still fits. */
-    goPast: (on: boolean) => {
-      const next = roomOf(size, on);
-      const there = { ...frame, x: frame.x - room.x + next.x, y: frame.y - room.y + next.y };
-      setPast(on);
-      setFrame(resized(there, on ? 1.4 : 1, MIDDLE, next));
-    },
-  };
-}
+type Props = { render: Render; opened: Opened; pair: boolean; onClose: () => void };
 
-function Body({ render, opened, onClose }: { render: Render; opened: Opened; onClose: () => void }) {
-  const url = useObjectUrl(opened.photo);
+function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props) {
+  const url = useObjectUrl(photo);
   const all = useAtomValue(rendersAtom);
   const { gpu } = useGpu();
-  const { make } = useReframe();
-  const f = useFrame(opened.size);
-  const [different, setDifferent] = useState("");
-  const [strength, setStrength] = useState(0.5);
+  const { video } = useCatalog().catalog;
+  const { make, makePair } = useReframe();
+  const [pair, setPair] = useState(asPair);
+  const [which, setWhich] = useState<End>(asPair ? "end" : "start");
+  const at = pair ? which : "start";
+  const f = useFraming(size, at);
   const known = useMemo(() => pictureSaid(lineage(all ?? [], render.id).chain), [all, render.id]);
   const [typed, setTyped] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const said = typed ?? known;
 
-  const { box, past } = f.cut;
-  const work = workOn(f.cut, { said, different });
-  const blocked = reframeBlocked(f.cut, opened.size, { said, different });
+  const asked = (k: End) => ({ ...f.cuts[k], ...f.takes[k], said });
+  const [start, end] = [asked("start"), asked("end")];
+  const take = pair && at === "end" ? end : start;
+  const { box, past, different } = take;
+  const work = workOn(take, take);
+  const whole = pair && asIs(take, size);
   const out = work.any ? framed(box) : { width: box.w, height: box.h };
-  const cost = gpu ? ` · $${((work.seconds * gpu.rate_per_hour) / 3600).toFixed(3)}` : "";
+  const seconds = (pair ? [start, end].filter((t) => !asIs(t, size)) : [take])
+    .map((t) => workOn(t, t).seconds)
+    .reduce((a, b) => a + b, 0);
+  const cost = gpu ? ` · $${((seconds * gpu.rate_per_hour) / 3600).toFixed(3)}` : "";
+  const blocked = pair ? pairBlocked({ start, end }, size) : reframeBlocked(take, size, take);
+  const words = (pair ? [start, end] : [take]).some((t) => t.past || t.different.trim());
+  const facts = [
+    whole ? "This picture as it is" : `${box.w}×${box.h} → ${out.width}×${out.height}`,
+    seconds ? `about ${seconds} s${pair ? " for both" : ""}${cost}` : "no GPU",
+  ].join(" · ");
+
+  const one = work.any ? "Reframe" : "Cut it out";
+
   const go = async (cutOnly = false) => {
     setBusy(true);
-    if (await make(render, opened.photo, { box, past, said, different, strength }, cutOnly)) onClose();
+    const done = pair
+      ? await makePair(render, photo, { start, end, size })
+      : await make(render, photo, take, cutOnly);
+    if (done) onClose();
     else setBusy(false);
   };
   return (
@@ -87,35 +81,44 @@ function Body({ render, opened, onClose }: { render: Render; opened: Opened; onC
         <FrameView
           src={url}
           size={f.room}
-          place={{ ...f.room, ...opened.size }}
-          frame={f.frame}
-          onFrame={f.setFrame}
+          place={{ ...f.room, ...size }}
+          frame={f.takes[at].frame}
+          other={pair ? f.takes[at === "start" ? "end" : "start"].frame : undefined}
+          onFrame={(frame) => f.put({ frame })}
         />
       )}
       <div
         data-sheet-scroll
         className="flex max-h-[55%] shrink-0 flex-col gap-2.5 overflow-y-auto overscroll-contain border-t border-line bg-panel px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
+        {video?.both_frames && (
+          <Segmented value={pair ? "pair" : "one"} options={WHAT} onChange={(v) => setPair(v === "pair")} />
+        )}
+        {pair && <Segmented value={which} options={WHICH} onChange={setWhich} title="The frame in hand" />}
         <Segmented value={f.shape} options={SHAPES} onChange={f.pickShape} title="Shape" />
         <Checkbox
           on={f.past}
           onChange={f.goPast}
           label={<span className="text-[13px]">Past the edges: the rest is drawn</span>}
         />
-        <Labeled label="Different, if anything">
-          <LineArea value={different} onText={setDifferent} placeholder="she has turned to the window" />
+        <Labeled label={pair ? `Different at the ${at}, if anything` : "Different, if anything"}>
+          <LineArea
+            value={different}
+            onText={(t) => f.put({ different: t })}
+            placeholder="she has turned to the window"
+          />
         </Labeled>
-        {work.change && (
+        {different.trim() && (
           <SliderRow
             label="Strength"
             min={0.2}
             max={0.8}
             step={0.05}
-            value={strength}
-            onValue={setStrength}
+            value={take.strength}
+            onValue={(strength) => f.put({ strength })}
           />
         )}
-        {(work.change || past) && (
+        {words && (
           <Labeled label="The picture shows">
             <Textarea
               value={said}
@@ -127,10 +130,10 @@ function Body({ render, opened, onClose }: { render: Render; opened: Opened; onC
         )}
         <Note tone={blocked ? "warn" : undefined}>
           {blocked ??
-            `${box.w}×${box.h} → ${out.width}×${out.height}${work.any ? ` · about ${work.seconds} s${cost}` : ", as it is"}${work.change ? ". A change redraws faces too: less strength keeps them." : ""}`}
+            `${facts}${different.trim() ? ". A change redraws faces too: less strength keeps them." : ""}`}
         </Note>
         <div className="flex justify-end gap-2">
-          {work.sharpen && !past && !work.change && (
+          {!pair && work.sharpen && !past && !work.change && (
             <Button
               disabled={!!blocked || busy}
               onClick={() => void go(true)}
@@ -140,7 +143,7 @@ function Body({ render, opened, onClose }: { render: Render; opened: Opened; onC
             </Button>
           )}
           <Button variant="primary" disabled={!!blocked || busy} onClick={() => void go()} className="w-32">
-            {work.any ? "Reframe" : "Cut it out"}
+            {pair ? "Make both" : one}
           </Button>
         </div>
       </div>
@@ -150,14 +153,26 @@ function Body({ render, opened, onClose }: { render: Render; opened: Opened; onC
 
 /** Open for the image in reframeAtom. */
 export function ReframeLayer() {
-  const [id, setId] = useAtom(reframeAtom);
+  const [asked, setAsked] = useAtom(reframeAtom);
+  const { video } = useCatalog().catalog;
+  const id = asked?.id;
   const render = useAtomValue(rendersAtom)?.find((r) => r.id === id);
   const there = !!render;
   const from = useMemo(() => (there && id ? { render: id } : null), [there, id]);
-  const close = () => setId(null);
+  const close = () => setAsked(null);
   return (
     <FrameLayer from={from} title="Reframe" label="Reframe this image" onClose={close}>
-      {(opened, key) => render && <Body key={key} render={render} opened={opened} onClose={close} />}
+      {(opened, key) =>
+        render && (
+          <Body
+            key={key}
+            render={render}
+            opened={opened}
+            pair={!!asked?.pair && !!video?.both_frames}
+            onClose={close}
+          />
+        )
+      }
     </FrameLayer>
   );
 }

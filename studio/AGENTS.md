@@ -76,6 +76,8 @@ the app lives and why it works the way it does.
   black past the edges with a second picture white there (`data/frame.ts`), to `/api/reframe` (`graphs/reframe.py`). `framed`
   and the 0.9 in `workOn` say again what the server does. A reframed picture (`Render.reframe`) is its own work: it stays when
   its source is deleted. No pass goes over it unless a change is asked for: a light one was enough to change the faces.
+- A clip's start and end are framed there together (`domain/library/pair.ts`, `makePair` in `state/reframe.ts`). A job's id is
+  its render's, so the recipe names both at once and `comingAtom` tells one still being made from one deleted.
 
 ## Looks and LoRAs
 
