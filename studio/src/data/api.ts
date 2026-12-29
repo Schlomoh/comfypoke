@@ -17,7 +17,8 @@ export type Request = Omit<Params, "family" | "seed" | "steps" | "cfg" | "refere
   face_people?: { text: string; loras: Lora[]; side: string; face?: ImageRef }[];
 };
 /** A clip, from an image or, with a size, from words alone (api/video.py). */
-export type AnimateRequest = Clip & {
+export type AnimateRequest = Omit<Clip, "quality" | "sound" | "keep"> & {
+  script: string;
   unet: string;
   steps: number;
   prompt: string;

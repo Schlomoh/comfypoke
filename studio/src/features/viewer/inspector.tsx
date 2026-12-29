@@ -113,9 +113,9 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
             ["Sampling", `${clip.sampler} · ${clip.scheduler}`],
           ] satisfies [string, ReactNode][])
         : ([["Quality", clip.quality]] satisfies [string, ReactNode][])),
-      ["Sound", clip.sound || "not described"],
     );
-  if (clip?.keep !== undefined) rows.push(["Keeps", clip.keep || "left to the model"]);
+  if (clip?.sound) rows.push(["Sound", clip.sound]);
+  if (clip?.keep) rows.push(["Keeps", clip.keep]);
   if (render.reference) rows.push(["Face", "swapped in from a face photo"]);
   else if (render.face_pass) rows.push(["Face", `redrawn at ${render.face_pass}`]);
   const e = render.edit;
@@ -149,6 +149,7 @@ export function Inspector({ render }: { render: Render }) {
   const albums = useAtomValue(allAlbumsAtom);
   const { moveTo } = useAlbumActions();
   const clip = !!render.video;
+  const prompt = render.video?.script ?? render.prompt; // a clip's as H3 read it
   const [bytes, setBytes] = useState<number>();
   useEffect(() => {
     (clip ? loadVideo : loadImage)(space, render.id).then(
@@ -195,15 +196,15 @@ export function Inspector({ render }: { render: Render }) {
         onCommit={(c) => edit({ characterName: c.trim() || undefined })}
       />
 
-      {render.prompt && (
+      {prompt && (
         <section className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <Heading>Prompt</Heading>
-            <Button variant="text" onClick={() => copy(render.prompt, "Prompt")}>
+            <Button variant="text" onClick={() => copy(prompt, "Prompt")}>
               copy
             </Button>
           </div>
-          <p className="font-mono leading-relaxed text-muted select-text">{render.prompt}</p>
+          <p className="font-mono leading-relaxed whitespace-pre-wrap text-muted select-text">{prompt}</p>
           {render.negative && (
             <p className="font-mono leading-relaxed text-faint select-text">Negative: {render.negative}</p>
           )}

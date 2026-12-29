@@ -5,7 +5,7 @@ import { PERSON_ROWS } from "@/domain/recipe/rows";
 
 // The prompt as deterministic sentences, as Krea 2 reads its prompt with Qwen3-VL.
 
-const cap = (s: string) => s && s[0].toUpperCase() + s.slice(1);
+export const cap = (s: string) => s && s[0].toUpperCase() + s.slice(1);
 const COUNT = ["", "one", "two", "three", "four", "five"];
 const ORDINAL = ["first", "second", "third", "fourth", "fifth"];
 const GENDER_WORD = /\b(woman|women|man|men|person|people|girl|boy|lady|guy|female|male)\b/i;
@@ -48,7 +48,7 @@ export const onto = (text: string, b: string) =>
     ? text.replace(/\btheir\b/gi, `${b}'s`).replace(/\bthem\b/gi, b)
     : `${text} ${b}`;
 
-const verbatim = (t: string) => t.trim().replace(/[\s.,;]+$/, ""); // case can matter to a LoRA
+export const verbatim = (t: string) => t.trim().replace(/[\s.,;]+$/, ""); // case can matter to a LoRA
 
 /** "woman, in her thirties with red hair, wearing a coat": the gender said once, unless a phrase says it. */
 function person(gender: Gender, who: string[], look: string[], wear: string[]) {
@@ -73,30 +73,27 @@ export function portrait(p: Person, wear?: string[], lead: string[] = []) {
   return cap(article(person(p.gender, who, look, worn))) + ".";
 }
 
-type Pick = (p: Phrase) => string;
-const asWritten: Pick = (p) => p.t;
+export type Pick = (p: Phrase) => string;
+export const asWritten: Pick = (p) => p.t;
 /** A row's phrases as sent, without what ends them. */
-const chosen = (ps: Phrase[], pick: Pick) =>
+export const chosen = (ps: Phrase[], pick: Pick) =>
   ps.filter((p) => p.on && p.t.trim()).map((p) => verbatim(pick(p)));
-const sentences = (ps: Phrase[], pick: Pick) =>
+export const sentences = (ps: Phrase[], pick: Pick) =>
   chosen(ps, pick)
     .filter(Boolean)
     .map((s) => cap(s) + ".");
 
-/** The prompt sent. pick gives the text for a phrase: its own, or one of its versions. The stack's own trigger words
- * lead it; a character's start that person's description. A clip's says what moves after the picture, or instead of it
- * when it starts from an image, where every trigger word leads as nobody is described. */
+/** The prompt as an image model reads it. pick gives the text for a phrase: its own, or one of its versions. The stack's
+ * own trigger words lead it; a character's start that person's description. A clip's says what moves after the picture, or
+ * instead of it when it starts from an image, where every trigger word leads as nobody is described; what else H3 reads is
+ * put around it in script.ts. */
 export function compose(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
   const uses = inUse(r);
   const words = [...triggers.lead, ...Object.values(triggers.of).flat()];
   const picture = uses.picture ? pictureOf(r, triggers, pick) : words.map((t) => verbatim(t) + ".").join(" ");
-  const motion = uses.clip ? sentences(r.video.motion, pick) : [];
+  const motion = uses.rows ? sentences(r.video.motion, pick) : [];
   return [picture, ...motion].filter(Boolean).join(" ");
 }
-
-/** What a clip sounds like, which the server puts in a field of its own. */
-export const soundOf = (r: Recipe, pick: Pick = asWritten) =>
-  inUse(r).clip ? sentences(r.video.sound, pick).join(" ") : "";
 
 function pictureOf(r: Recipe, triggers: Triggers, pick: Pick) {
   const on = (ps: Phrase[]) => chosen(ps, pick);

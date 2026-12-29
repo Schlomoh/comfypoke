@@ -87,13 +87,13 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
         const started = await animate(
           {
             prompt: run.prompt,
-            sound: run.sound,
+            script: run.script ?? run.prompt,
             seconds: r.video.seconds,
             ...sampling(r.video, video),
             loras: active,
             seed: run.seed,
             stop_after: r.stopAfter,
-            ...(from ? { keep: r.video.keep ?? undefined } : size),
+            ...(from ? {} : size),
           },
           // in its start image's stack, and so its folder
           { recipe: run.recipe, characterName, batch, from, album: from ? from.album : r.album },

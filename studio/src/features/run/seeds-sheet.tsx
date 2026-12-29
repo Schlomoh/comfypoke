@@ -171,8 +171,7 @@ export function SeedsSheet() {
               <summary className="flex min-h-11 cursor-pointer items-center text-muted fine:min-h-8">
                 full prompt
               </summary>
-              {run.prompt}
-              {run.sound && ` Sound: ${run.sound}`}
+              <p className="whitespace-pre-wrap">{run.script ?? run.prompt}</p>
             </details>
           </div>
         ))}

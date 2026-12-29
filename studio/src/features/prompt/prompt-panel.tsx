@@ -8,6 +8,7 @@ import { CLIP, placeholderName, type Key } from "@/domain/people/cast";
 import { inUse, newPerson } from "@/domain/recipe/recipe";
 import type { RowId } from "@/domain/recipe/rows";
 import { CastTabs } from "@/features/prompt/cast-tabs";
+import { ClipPrompt } from "@/features/prompt/clip-prompt";
 import { flash } from "@/features/prompt/flash";
 import { PromptPreview } from "@/features/prompt/prompt-preview";
 import { ClipRows, Rows } from "@/features/prompt/rows";
@@ -42,18 +43,20 @@ export function PromptPanel() {
   const clip = uses.clip && (
     <>
       <StartsFrom />
-      <ClipRows onOpen={(row, shown) => openRow(CLIP, row, shown)} />
+      {uses.rows && <ClipRows onOpen={(row, shown) => openRow(CLIP, row, shown)} />}
     </>
   );
   if (!uses.picture)
     return (
       <div>
         {clip}
-        <Note className="border-b border-line px-4 py-3">
-          The image already shows the people and the scene, so their rows are put away. They come back in
-          Image mode, or when the clip starts from words.
-        </Note>
-        <PromptPreview />
+        {uses.rows && (
+          <Note className="border-b border-line px-4 py-3">
+            The image already shows the people and the scene, so their rows are put away. They come back in
+            Image mode, or when the clip starts from words.
+          </Note>
+        )}
+        <ClipPrompt />
       </div>
     );
 
@@ -74,7 +77,7 @@ export function PromptPanel() {
           if (shown) setTimeout(() => flash(shown));
         }}
       />
-      <PromptPreview />
+      {uses.clip ? <ClipPrompt /> : <PromptPreview />}
     </div>
   );
 }

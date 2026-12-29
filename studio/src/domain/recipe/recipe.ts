@@ -54,6 +54,20 @@ export const ASPECTS = [
   { label: "3:2", w: 3, h: 2 },
   { label: "16:9", w: 16, h: 9 },
 ] as const;
+/** What H3 speaks reliably, by its makers' list. */
+export const LANGUAGES = [
+  "English",
+  "German",
+  "French",
+  "Spanish",
+  "Italian",
+  "Portuguese",
+  "Russian",
+  "Arabic",
+  "Chinese",
+  "Japanese",
+  "Korean",
+] as const;
 export const MEGAPIXELS = [0.25, 0.5, 1, 1.5, 2] as const;
 
 /** Pixels for an aspect at a megapixel count as ComfyUI counts them (1024×1024 each), sides in
@@ -104,7 +118,9 @@ export type Recipe = {
 export type VideoSettings = {
   start: string | null;
   loras: StackLora[];
-  keep: string | null; // what of that image stays as it is, in words; null is the model's own line (VideoModel.keep)
+  keep: string | null; // what of that image stays as it is, in words; null is the usual (KEEP in domain/recipe/script.ts)
+  language: string; // what is spoken in it
+  written: string | null; // the whole prompt by hand, in place of every row; null while the rows make it
   seconds: number;
   unet: string | null; // null: the deploy's own checkpoint
   turbo: boolean | null; // with the turbo LoRA, for few steps; null: unless the checkpoint has one merged in
@@ -120,7 +136,8 @@ export const CLIP_SECONDS = [5, 8, 10] as const;
 /** Which rows the next Generate reads: a clip from an image leaves the picture's out, as the image already shows them. */
 export function inUse(r: Recipe) {
   const clip = r.mode === "video"; // a recipe from before clips has neither field
-  return { clip, picture: !clip || !r.video.start };
+  const rows = clip && (r.video.written ?? null) === null; // written by hand, no row is read
+  return { clip, rows, picture: !clip || (rows && !r.video.start) };
 }
 /** The seeds of the mode it is in, and the recipe with them changed. */
 export const seedsOf = (r: Recipe) => {
@@ -161,8 +178,12 @@ export const EMPTY: Recipe = {
   video: {
     start: null,
     keep: null,
+    language: "English",
+    written: null,
     motion: [],
+    speech: [],
     sound: [],
+    music: [],
     loras: [],
     seconds: 5,
     unet: null,

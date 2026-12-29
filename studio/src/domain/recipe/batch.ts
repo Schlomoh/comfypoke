@@ -2,15 +2,16 @@
 // shared seeds the versions of one seed differ only by the phrases that vary.
 
 import type { Triggers } from "@/domain/looks/loras";
-import { compose, soundOf } from "@/domain/recipe/compose";
-import { inUse, seedsOf, withSeeds, type Recipe } from "@/domain/recipe/recipe";
+import { compose } from "@/domain/recipe/compose";
+import { inUse, seedsOf, withSeeds, type Phrase, type Recipe } from "@/domain/recipe/recipe";
+import { gist, script } from "@/domain/recipe/script";
 import { axes, collapse, combos } from "@/domain/recipe/versions";
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
 export type Planned = {
   prompt: string;
-  sound: string; // a clip's, sent apart from its prompt
+  script?: string; // a clip's: what is sent, of which `prompt` is the short of it
   seed: number | null;
   recipe: Recipe;
   changes: string[];
@@ -26,15 +27,18 @@ function seedLabel(r: Recipe, s: number, seed: number | null) {
 /** Seeds outermost, so the versions of one seed sit next to each other in the library. */
 export function plan(r: Recipe, triggers: Triggers, base = seedsOf(r).seed ?? randomSeed()): Planned[] {
   const { seed: fixed, count } = seedsOf(r);
+  const { clip } = inUse(r);
   const ax = axes(r);
   const out: Planned[] = [];
   for (let s = 0; s < count; s++)
     for (const choice of combos(r)) {
+      const pick = (p: Phrase) => choice.get(p.id) ?? p.t;
       let seed: number | null = fixed == null ? null : fixed + out.length;
       if (r.sameSeed) seed = base + s;
       out.push({
-        prompt: compose(r, triggers, (p) => choice.get(p.id) ?? p.t),
-        sound: soundOf(r, (p) => choice.get(p.id) ?? p.t),
+        ...(clip
+          ? { prompt: gist(r, triggers, pick), script: script(r, triggers, pick) }
+          : { prompt: compose(r, triggers, pick) }),
         seed,
         recipe: withSeeds(collapse(r, choice), { seed, count: 1 }), // what Reuse brings back: this render exactly
         changes: ax.map((a) => `${a.owner} · ${a.row}: ${choice.get(a.phrase.id)}`),

@@ -5,9 +5,10 @@ import { useRef, useState } from "react";
 import { addPhoto, useThumb } from "@/data/db/renders";
 import { useSaved } from "@/data/db/saved";
 import { useSpace } from "@/data/db/space";
-import { useCatalog } from "@/data/queries";
 import { describe, errorText } from "@/domain/format";
 import { isPicture, type Render } from "@/domain/library/render";
+import { inUse } from "@/domain/recipe/recipe";
+import { KEEP } from "@/domain/recipe/script";
 import { Thumb } from "@/features/library/thumb";
 import { useClipStack } from "@/state/stacks";
 import { recipeAtom, rendersAtom, stageAtom, startAtom } from "@/state/studio";
@@ -49,21 +50,20 @@ function LibraryPicker({
  * and the light" was tried with and without, on one image and seed: the clips came out all but the same. */
 function Keeps() {
   const [recipe, setRecipe] = useAtom(recipeAtom);
-  const usual = useCatalog().catalog.video?.keep ?? "";
   const { keep } = recipe.video;
   const put = (to: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, keep: to } }));
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex min-h-6 items-center justify-between">
         <Heading>Keeps</Heading>
-        {keep !== null && keep !== usual && (
+        {keep !== null && keep !== KEEP && (
           <Button variant="text" size="inline" onClick={() => put(null)}>
             reset
           </Button>
         )}
       </div>
       <LineArea
-        value={keep ?? usual}
+        value={keep ?? KEEP}
         onText={put}
         aria-label="What the clip keeps of the image"
         placeholder="nothing said: the model decides"
@@ -84,6 +84,7 @@ function Chosen({
 }) {
   const url = useThumb(render.id);
   const { people } = useClipStack();
+  const { rows } = inUse(useAtomValue(recipeAtom));
   const names = useSaved()
     .filter((s) => people.some((p) => p.savedId === s.id))
     .map((s) => s.name);
@@ -101,7 +102,7 @@ function Chosen({
           ×
         </Button>
       </div>
-      <Keeps />
+      {rows && <Keeps />}
       {names.length > 0 && <Note>Shows {names.join(" and ")}, whose LoRAs for clips come along.</Note>}
     </>
   );

@@ -15,7 +15,9 @@ export const SCENE_ROWS = [
 /** A clip's own rows, after the picture's. */
 export const CLIP_ROWS = [
   { id: "motion", label: "Motion", hint: "what moves, the camera" },
-  { id: "sound", label: "Sound", hint: "voices, noises, music" },
+  { id: "speech", label: "Speech", hint: "who: their words" },
+  { id: "sound", label: "Sound", hint: "noises, the place" },
+  { id: "music", label: "Music", hint: "a score behind it" },
 ] as const;
 export const TOGETHER = { id: "together", label: "Together", hint: "what one does with another" } as const;
 

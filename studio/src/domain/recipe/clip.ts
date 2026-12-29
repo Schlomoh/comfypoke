@@ -1,8 +1,8 @@
 // A clip before it is made: the size it gets, how long it takes, how many go out at once.
 import type { VideoModel } from "@/domain/looks/catalog";
 import { runCount } from "@/domain/recipe/batch";
-import { compose } from "@/domain/recipe/compose";
-import { ASPECTS, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
+import { ASPECTS, inUse, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
+import { gist } from "@/domain/recipe/script";
 
 type Size = { width: number; height: number };
 
@@ -67,8 +67,9 @@ export function clipBlocked(r: Recipe, video: VideoModel, start: "none" | "image
   const runs = runCount(r);
   if (start === "loading") return "loading…";
   if (start === "gone") return "its start image was deleted: pick another";
-  if (start === "image" && !r.video.motion.some((p) => p.on && p.t.trim())) return "say what moves";
-  if (!compose(r, { lead: [], of: {} })) return "add a phrase to generate";
+  const says = [...r.video.motion, ...r.video.speech].some((p) => p.on && p.t.trim());
+  if (inUse(r).rows && start === "image" && !says) return "say what moves";
+  if (!gist(r, { lead: [], of: {} })) return "add a phrase to generate";
   if (video.models.every((m) => m.file !== (r.video.unet ?? video.unet)))
     return "its model is no longer on the volume";
   if (runs > MAX_CLIPS) return `${runs} clips: at most ${MAX_CLIPS} at once, take out versions or seeds`;
