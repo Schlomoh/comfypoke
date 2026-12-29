@@ -67,7 +67,9 @@ function person(gender: Gender, who: string[], look: string[], wear: string[]) {
   return [all.join(", ") + hair, wear.length && `wearing ${and(wear)}`].filter(Boolean).join(", ");
 }
 
-const GROUP = /^(an?|two|three) (couple|pair|friends)\b/i; // says who they are without a gender
+/** Who they are, without a word for one person before it: "a young couple", "four friends", "ein Paar". */
+const GROUP =
+  /^(?:an?|the|two|three|four|five|ein|das|die|zwei|drei|vier|fünf) (?:\p{L}+ )?(?:couple|pair(?! of)|friends|sisters|brothers|siblings|twins|kids|children|paar|freunde|freundinnen|frauen|männer|schwestern|brüder|geschwister|zwillinge|kinder)(?!\p{L})/iu;
 const JOINS = /^(in|of|with|from)\b/i;
 const PLACED =
   /^(in|on|at|by|near|under|over|above|below|beneath|inside|outside|behind|beside|between|among|against|around|along|across|through|next to|im|am|auf|bei|beim|an de[rmn]|an eine[rmn]|vor|hinter|neben|zwischen|unter|über)\b/i;
@@ -167,7 +169,7 @@ function pictureOf(r: Recipe, triggers: Triggers, pick: Pick, labels: Labels) {
       ? told(c.gender, who, look, { wear, doing })
       : [person(c.gender, who, look, wear), ...doing].join(", ");
     const as = labels.person[c.id];
-    const body = `${as ? `${as}, ` : ""}${article(said)}`;
+    const body = `${as ? `${as}, ` : ""}${GROUP.test(said) ? said : article(said)}`;
     const where = placed ? place(c) : "";
     return cap(where ? `${where}, ${body}` : body) + ".";
   });

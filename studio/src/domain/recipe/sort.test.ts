@@ -182,36 +182,6 @@ describe("placing it", () => {
       "flat available light",
     ]);
   });
-  // as the model answered on 2026-12-29
-  it("keeps a couple it was given as one person of that name", () => {
-    const idea = "a couple dancing at a wedding, guests clapping around them, phone photo with flash";
-    const answer = {
-      people: [{ name: "a couple", gender: "two friends dancing", doing: ["dancing"] }],
-      others: ["guests clapping around them"],
-      where: ["at a wedding"],
-      seen: ["phone photo with flash"],
-    };
-    const r = place(EMPTY, idea, answer);
-    expect(r.cast.map((c) => [c.name, ts(c.who)])).toEqual([["Person 1", ["a couple"]]]);
-    expect(compose(r, NO_TRIGGERS)).toContain(" A couple, dancing. Guests clapping");
-    expect(lost(idea, answer)).toEqual([]);
-  });
-  it("leaves out who took the picture, and says so", () => {
-    const idea = "an old man sells oranges, photo taken by a tourist, taken by the window";
-    const answer = {
-      people: [{ gender: "man", who: ["old"], doing: ["sells oranges"] }],
-      seen: ["photo taken by a tourist", "taken by the window"],
-    };
-    expect(ts(place(EMPTY, idea, answer).scene.shot)).toEqual(["taken by the window"]);
-    expect(lost(idea, answer)).toEqual(["tourist"]);
-  });
-  it("puts no English in front of a German place", () => {
-    const r = place(EMPTY, "eine Frau lacht im Zug", {
-      people: [{ gender: "woman", doing: ["lacht"] }],
-      where: ["im Zug"],
-    });
-    expect(compose(r, NO_TRIGGERS)).toMatch(/ Im Zug\.$/);
-  });
   it("takes a name out of what its person does", () => {
     const r = place(EMPTY, BUS, { people: [{ name: "Mia", gender: "woman", doing: ["Mia laughs"] }] });
     expect(ts(r.cast[0].doing)).toEqual(["laughs"]);

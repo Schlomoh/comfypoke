@@ -8,7 +8,6 @@ import { MAX_PEOPLE, newPerson, phrase, type Person, type Phrase, type Recipe } 
 import { PERSON_ROWS } from "@/domain/recipe/rows";
 import {
   BY_PHONE,
-  BY_SOMEBODY,
   COUNTS,
   CUES,
   denied,
@@ -18,6 +17,7 @@ import {
   quiet,
   saysGender,
   several,
+  takerless,
   TAKING,
   telling,
   tokens,
@@ -65,6 +65,11 @@ const listOf = (v: unknown): string[] => {
   const all = Array.isArray(v) ? v : [v];
   return all.flatMap((x) => (typeof x === "string" && x.trim() ? [x.trim().replace(/[.;,\s]+$/, "")] : []));
 };
+/** The name an entry of the answer gives, or "". */
+const called = (x: unknown) => {
+  const name = typeof x === "object" && x !== null && "name" in x ? x.name : "";
+  return typeof name === "string" ? quiet(name) : "";
+};
 const sameName = (a: string, b: string) => quiet(a) === quiet(b);
 
 /** The model's answer read against the idea, or null when it is not one. `names`: the people it was told of. */
@@ -89,25 +94,26 @@ export function readSorted(answer: string, idea: string, names: readonly Named[]
   const phone = BY_PHONE.test(idea);
   // nobody who takes the picture, and nothing it is taken with: they would be drawn into it
   const does = (v: unknown) =>
-    own(v).filter(
-      (t) =>
-        !BY_PHONE.test(t) &&
-        !tokens(t).some((w) => w.startsWith("photog") || w === "selfie" || (phone && HELD.has(w))),
-    );
+    own(v)
+      .flatMap((t) => takerless(t) || [])
+      .filter(
+        (t) =>
+          !BY_PHONE.test(t) &&
+          !tokens(t).some((w) => w.startsWith("photog") || w === "selfie" || (phone && HELD.has(w))),
+      );
   const seen = (v: unknown) =>
     does(v).filter(
-      (t) =>
-        !BY_SOMEBODY.test(t) &&
-        !tokens(t).some((w) => HELD.has(w)) &&
-        telling(t).some((w) => !TAKING.has(w)) &&
-        !isCue(t, idea),
+      (t) => !tokens(t).some((w) => HELD.has(w)) && telling(t).some((w) => !TAKING.has(w)) && !isCue(t, idea),
     );
-  const people = (Array.isArray(of.people) ? of.people : []).flatMap((x): SortedPerson[] => {
+  const entries: unknown[] = Array.isArray(of.people) ? of.people : [];
+  const people = entries.flatMap((x): SortedPerson[] => {
     if (typeof x !== "object" || x === null) return [];
     const p = x as Record<string, unknown>;
     const told = typeof p.name === "string" ? p.name.trim() : "";
-    // the model may give "a couple" as one person of that name: who they are, not what they are called
-    const group = several(told) ? own(told) : [];
+    // the model may give "a couple" as one person of that name: who they are, not what they are called; as two of that
+    // name, they are two people already
+    const alone = entries.filter((y) => called(y) === quiet(told)).length === 1;
+    const group = several(told) && alone ? own(told) : [];
     const name =
       !several(told) && tokens(told).length && tokens(told).every((w) => all.includes(w)) ? told : "";
     const known = names.find((n) => sameName(n.name, name));
