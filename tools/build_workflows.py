@@ -14,6 +14,7 @@
     Built in the GUI, not here: this file leaves workflows/08-*.json alone.
 09  Krea 2 outfit swap: 08's shape, on Krea 2. SAM mask, crop to the mask, LanPaint, stitch back.
 10  Same as 09 with the body pinned: SAM 3D Body draws the skeleton, a pose LoRA makes Krea 2 hold it.
+11  MiniMax H3 image to video: 5 s with sound, in the image's shape. 8 steps with the turbo LoRA.
 
 Workflows are plain graphs, one node per step, so they read well in the GUI and in a diff. Edit the
 functions below (or copy one) to make your own; `Graph.add` wires a node, `Graph.write` dumps the
@@ -31,6 +32,13 @@ from workflow_graph import Graph  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 GREEN, RED, BLUE, YELLOW = ("#232", "#353"), ("#322", "#533"), ("#223", "#335"), ("#432", "#653")
 PROMPT = "a red enamel camping mug on a wooden table, morning light through a window, film photo"
+H3_PROMPT = """For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.
+
+integrated_multimodal_description: [Shot 1] Live-action, cinematic, the scene shown in <Picture 1> comes to life, keeping its subject, framing and light. The camera pushes in with small amplitude at slow speed.
+
+overall_soundscape: Quiet room tone with a soft breeze.
+
+non_diegetic_music: N/A"""
 
 
 def write(g: Graph, name: str, groups):
@@ -330,6 +338,37 @@ def build_upscale(image_file: str, megapixels: float, seed: int):
     write(g, "03-upscale-seedvr2", [("Image", [20, 10, 360, 1600], "#b58b2a"), ("SeedVR2", [400, 10, 380, 1600], "#3f789e")])
 
 
+def build_h3_video(image_file: str, seed: int):
+    """An image as a clip's first frame, with sound. H3 stretches that frame to the canvas, so the canvas is the image's
+    own shape at H3's native size (0.98 MP is 1344x768), sides in multiples of 32. The prompt's first line and its three
+    fields are the format H3 was trained on (docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md in MiniMaxAI/MiniMax-H3); for
+    text to video, leave out that line and first_frame."""
+    g = Graph()
+    add = g.add
+    img = add("LoadImage", [image_file, "image"], (40, 60), "The first frame: use the node's upload button first", YELLOW)
+    canvas = add("ImageScaleToTotalPixels", ["lanczos", 0.98, 32], (40, 420), "The canvas: 0.98 MP is native; 0.4 is a quick draft", YELLOW, image=(img, 0))
+    size = add("GetImageSize", [], (40, 580), image=(canvas, 0))
+    unet = add("UNETLoader", ["minimax_h3_fl2va_pruned_int8_convrot.safetensors", "default"], (420, 60), "MiniMax H3 (first and last frame)")
+    lora = add("LoraLoaderModelOnly", ["minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", 1.0], (420, 180),
+               "Turbo: bypass it and set 20 steps for the best motion", model=(unet, 0))
+    clip = add("CLIPLoader", ["qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "minimax", "default"], (420, 320), "Text encoder (Qwen3-VL 32B)")
+    vae = add("VAELoader", ["minimax_h3_video_vae_int8_convrot.safetensors"], (420, 460), "Video VAE")
+    audio_vae = add("VAELoader", ["minimax_h3_audio_vae_fp32.safetensors"], (420, 560), "Audio VAE")
+    cond = add("MiniMaxH3ImageToVideo", [H3_PROMPT, 1344, 768, 124], (800, 60), "What happens; length in frames at 24 fps: 124 is 5 s, 192 is 8 s, 243 is 10 s", GREEN,
+               clip=(clip, 0), vae=(vae, 0), first_frame=(canvas, 0), width=(size, 0), height=(size, 1))
+    guider = add("BasicGuider", [], (1180, 60), "No negative prompt: H3 runs without CFG", model=(lora, 0), conditioning=(cond, 0))
+    sigmas = add("BasicScheduler", ["simple", 8, 1.0], (1180, 180), "8 steps with the turbo LoRA, 20 without", model=(lora, 0))
+    sampler = add("KSamplerSelect", ["res_multistep"], (1180, 320))
+    noise = add("RandomNoise", [seed, "fixed"], (1180, 420))
+    ks = add("SamplerCustomAdvanced", [], (1180, 540), noise=(noise, 0), guider=(guider, 0), sampler=(sampler, 0), sigmas=(sigmas, 0), latent_image=(cond, 1))
+    frames = add("VAEDecode", [], (1180, 740), samples=(ks, 0), vae=(vae, 0))
+    sound = add("VAEDecodeAudio", [], (1180, 840), samples=(ks, 0), vae=(audio_vae, 0))
+    video = add("CreateVideo", [24, "auto", "sRGB", "none"], (1180, 940), images=(frames, 0), audio=(sound, 0))
+    add("SaveVideo", ["h3/clip", "mp4", "auto"], (1180, 1120), "Save", BLUE, video=(video, 0))
+    write(g, "11-minimax-h3-video", [("Image, canvas", [20, 10, 360, 1300], "#b58b2a"), ("Model", [400, 10, 360, 1300], "#3f789e"),
+                                     ("Prompt, length", [780, 10, 360, 1300], "#8A8"), ("Sample, save", [1160, 10, 380, 1300], "#653")])
+
+
 build_zimage(seed=1)
 build_klein(seed=1)
 build_krea2(seed=1)
@@ -339,3 +378,4 @@ build_krea2_edit("example.png", target="jacket", denoise=0.6, seed=1)
 build_krea2_outfit("example.png", target="clothing", outfit="a red hooded sweatshirt and black denim shorts", seed=20260912)
 build_krea2_outfit_posed("example.png", target="clothing", outfit="a red hooded sweatshirt and black denim shorts", seed=20260912)
 build_upscale("example.png", megapixels=4.0, seed=1)
+build_h3_video("example.png", seed=1)

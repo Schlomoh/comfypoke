@@ -14,9 +14,9 @@ three Modal volumes.
 
 The GUI shows the GPU worker's state, an idle countdown, a running cost estimate and the month's
 remaining Modal credits, with buttons to wake it early, keep it warm for a set time, or stop it.
-Ten workflows ship by default: Z-Image-Turbo, FLUX.2 klein and Krea 2 (Turbo and RAW) for text to
+Eleven workflows ship by default: Z-Image-Turbo, FLUX.2 klein and Krea 2 (Turbo and RAW) for text to
 image, Krea 2 style reference, masked edit and outfit swap (with and without the pose held), a
-Z-Image outfit swap with the body pinned, and a SeedVR2 upscale.
+Z-Image outfit swap with the body pinned, a SeedVR2 upscale, and MiniMax H3 image to video.
 
 ## How it works
 
@@ -48,7 +48,7 @@ uv sync                       # local tools only; the app runs on Modal
 uv tool install modal && modal setup
 python3 -c "import secrets; print(secrets.token_urlsafe(24))" > .access_key
 npm --prefix studio ci && npm --prefix studio run build   # the phone app; needs Node 22 or newer
-modal deploy modal_app.py     # the first run downloads about 80 GB of models to a volume
+modal deploy modal_app.py     # the first run downloads about 210 GB of models to a volume
 tools/sync.sh workflows       # upload the workflows in workflows/
 ```
 
@@ -127,6 +127,10 @@ it, so it doubles as a way to learn them.
   Krea 2 follow it. Worth it when the clothing keeps changing the pose underneath. Two unproven
   parts, so `09` stays as the one that works: the LoRA was trained on Turbo and `10` runs it on
   RAW, and nobody has put a pose LoRA and LanPaint together before.
+- `11` turns an image into a five-second clip with sound, on MiniMax H3, in the image's shape. Write
+  what happens after the prompt's first line, which ties the image to the first frame, and keep its
+  three fields: picture, sounds, music. It runs 8 steps with a turbo LoRA; bypass that and set 20 for
+  better motion. Read the License section first: H3's license excludes several regions.
 - The GPU badge sits in the sidebar (the chip icon) and as a small pill you can drag anywhere or
   close. Cold means nothing is billed. Poke boots the worker before you need it; measured on an
   L40S, that took about 100 seconds cold and 30 seconds when Modal still had the image cached.
@@ -376,7 +380,7 @@ list prices, compute only:
 A cold boot costs its 100 seconds like any other GPU time, about five cents.
 
 Storage for the models is free in practice: Modal's volume pricing includes 1 TiB per month at
-no charge, and the default models are about 80 GB. Modal's Starter plan is also $0 per
+no charge, and the default models are about 210 GB. Modal's Starter plan is also $0 per
 month with $30 of compute included, so the occasional-use row above sits inside the free tier.
 Check [modal.com/pricing](https://modal.com/pricing) for current rates.
 
@@ -418,4 +422,7 @@ Apache 2.0. FLUX.2 klein 9B is under Black Forest Labs' own licence and is gated
 Face: accept it at huggingface.co/black-forest-labs/FLUX.2-klein-9B and have `HF_TOKEN` set
 when you deploy, or remove those two lines from `comfy_modal/catalog.py`. Krea 2 Turbo is under
 the Krea 2 Community License (huggingface.co/Comfy-Org/Krea-2), which is not an open-source
-licence: read it before you use its output commercially.
+licence: read it before you use its output commercially. MiniMax H3 is under the MiniMax H3
+Community License (huggingface.co/MiniMaxAI/MiniMax-H3), which excludes the EU, the UK, South Korea
+and the USA, for running it and for using what it makes: unless MiniMax has granted you more,
+remove its five lines from `comfy_modal/catalog.py` there.

@@ -20,9 +20,9 @@ VERIFIED = {
 }
 
 
-# Catalog files in diffusion_models no family can run: a detector, an upscaler, and FLUX.2 klein,
+# Catalog files in diffusion_models no family can run: a detector, an upscaler, a video model, and FLUX.2 klein,
 # whose sampling (Flux2Scheduler, CFGGuider) is a graph of its own.
-NO_FAMILY = ("rt_detr", "seedvr2", "flux-2")
+NO_FAMILY = ("rt_detr", "seedvr2", "minimax_h3", "flux-2")
 
 
 # The diffusion model's loader node, by file extension. A new format is one entry here plus its

@@ -37,6 +37,9 @@ SPEC = {  # node type -> (input names, output types)
     "VAEEncodeTiled": (["pixels", "vae"], ["LATENT"]), "VAEDecodeTiled": (["samples", "vae"], ["IMAGE"]),
     "SeedVR2Preprocess": (["resized_images"], ["IMAGE"]), "SeedVR2Conditioning": (["model", "vae_conditioning"], ["CONDITIONING", "CONDITIONING"]),
     "SeedVR2PostProcessing": (["images", "original_resized_images"], ["IMAGE"]), "DifferentialDiffusion": (["model"], ["MODEL"]),
+    "GetImageSize": (["image"], ["INT", "INT", "INT"]), "BasicGuider": (["model", "conditioning"], ["GUIDER"]),
+    "MiniMaxH3ImageToVideo": (["clip", "vae", "first_frame", "last_frame"], ["CONDITIONING", "LATENT"]),
+    "VAEDecodeAudio": (["samples", "vae"], ["AUDIO"]), "CreateVideo": (["images", "audio"], ["VIDEO"]), "SaveVideo": (["video"], ["VIDEO"]),
 }
 WIDGET_NAMES = {
     "UNETLoader": ["unet_name", "weight_dtype"], "CLIPLoader": ["clip_name", "type", "device"], "VAELoader": ["vae_name"],
@@ -71,6 +74,8 @@ WIDGET_NAMES = {
                          "render_style.person_palette_falloff"],
     "VAEEncodeTiled": ["tile_size", "overlap", "temporal_size", "temporal_overlap"], "VAEDecodeTiled": ["tile_size", "overlap", "temporal_size", "temporal_overlap"],
     "SeedVR2PostProcessing": ["color_correction_method"], "DifferentialDiffusion": ["strength"],
+    "MiniMaxH3ImageToVideo": ["prompt", "width", "height", "length"], "CreateVideo": ["fps", "bit_depth", "color_space", "codec"],
+    "SaveVideo": ["filename_prefix", "format", "format.codec"],
 }
 GUI_ONLY_WIDGETS = {"control_after_generate", "upload"}  # in widgets_values but not prompt inputs
 
