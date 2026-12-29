@@ -8,7 +8,9 @@ import { useSaved } from "@/data/db/saved";
 import { useCatalog } from "@/data/queries";
 import { describe } from "@/domain/format";
 import { isPicture, type Render } from "@/domain/library/render";
-import { inUse, laterShots, withReferences } from "@/domain/recipe/recipe";
+import { endCut } from "@/domain/recipe/clip";
+import { endWaiting, inUse, laterShots, withReferences } from "@/domain/recipe/recipe";
+import { turned, unanimated } from "@/domain/recipe/restore";
 import { KEEP } from "@/domain/recipe/script";
 import { ImageSource, LibraryPicker } from "@/features/prompt/image-source";
 import { References } from "@/features/prompt/references";
@@ -16,6 +18,7 @@ import { useClipStack } from "@/state/stacks";
 import { recipeAtom, rendersAtom, stageAtom, startAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { LineArea } from "@/ui/field";
+import { notify } from "@/ui/notify";
 import { Section } from "@/ui/section";
 import { Segmented } from "@/ui/segmented";
 import { Heading, Note } from "@/ui/text";
@@ -83,24 +86,42 @@ function Chosen({
 }
 
 /** The image a clip ends on. Not with cuts: H3 draws one path from the first frame to the last. */
-function EndsOn() {
-  const [{ video }, setRecipe] = useAtom(recipeAtom);
+function EndsOn({ start }: { start?: Render }) {
+  const [recipe, setRecipe] = useAtom(recipeAtom);
+  const { video } = recipe;
   const url = useThumb(video.end ?? "");
-  const known = useAtomValue(rendersAtom)?.some((r) => r.id === video.end);
-  const put = (end: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, end } }));
-  if (laterShots(video).length) return null;
+  const end = useAtomValue(rendersAtom)?.find((r) => r.id === video.end);
+  const put = (id: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, end: id } }));
+  if (laterShots(video).length) return <Note>With cuts it cannot end on an image.</Note>;
+  const turn = () => {
+    setRecipe(turned);
+    notify("Start and end turned round", {
+      action: { label: "Undo", run: () => setRecipe((r) => unanimated(r, recipe)) },
+    });
+  };
+  const says = () => {
+    if (!end) return "The image it ended on was deleted.";
+    if (!start) return "Now pick what it starts from, above.";
+    const cut = endCut(start, end) ? " It is cut to the shape of the first." : "";
+    return `Say in Motion how it gets there. One shot: no cuts.${cut}`;
+  };
   return (
     <div className="flex flex-col gap-1.5">
-      <Heading>Ends on</Heading>
+      <div className="flex min-h-6 items-center justify-between">
+        <Heading>Ends on</Heading>
+        {start && end && (
+          <Button variant="text" size="inline" onClick={turn} title="Start on this one and end on the other">
+            ⇅ turn round
+          </Button>
+        )}
+      </div>
       {video.end ? (
         <div className="flex items-center gap-3">
           <div className="size-16 shrink-0 border border-line bg-panel">
             {url && <img src={url} alt="" className="size-full object-cover" />}
           </div>
-          <Note tone={known ? undefined : "warn"} className="min-w-0 flex-1">
-            {known
-              ? "Say in Motion how it gets there. One shot: no cuts."
-              : "The image it ended on was deleted."}
+          <Note tone={start && end ? undefined : "warn"} className="min-w-0 flex-1">
+            {says()}
           </Note>
           <Button variant="icon" size="square" onClick={() => put(null)} aria-label="End anywhere">
             ×
@@ -125,14 +146,16 @@ export function StartsFrom() {
   const [{ video }, setRecipe] = useAtom(recipeAtom);
   const offered = useCatalog().catalog.video;
   const [picking, setPicking] = useState(false);
-  const put = (id: string | null) =>
+  const put = (id: string) =>
     setRecipe((r) => ({ ...r, video: { ...withReferences(r.video, false), start: id } }));
+  const words = () =>
+    setRecipe((r) => ({ ...r, video: { ...withReferences(r.video, false), start: null, end: null } }));
   const referenced = (on: boolean) => setRecipe((r) => ({ ...r, video: withReferences(r.video, on) }));
-  const from = video.start ? "image" : "words";
+  const from = video.start || video.end ? "image" : "words";
   const choose = (to: (typeof FROM)[number]["value"]) => {
     if (to === "references") return referenced(true);
     referenced(false);
-    if (to === "words") put(null);
+    if (to === "words") words();
     else if (!video.start) {
       if (stage && isPicture(stage)) put(stage.id);
       else setPicking(true);
@@ -150,23 +173,27 @@ export function StartsFrom() {
       />
       {video.referenced && <References />}
       {start.state === "image" && (
-        <Chosen render={start.render} onChange={() => setPicking(true)} onClear={() => put(null)} />
+        <Chosen render={start.render} onChange={() => setPicking(true)} onClear={words} />
       )}
-      {start.state === "image" && offered?.both_frames && <EndsOn />}
       {start.state === "loading" && <Note>Opening…</Note>}
       {start.state === "gone" && (
         <div className="flex items-center gap-3">
           <Note tone="warn" className="min-w-0 flex-1">
             The image it started from was deleted.
           </Note>
-          <Button onClick={() => put(null)}>Use words</Button>
+          <Button onClick={words}>Use words</Button>
         </div>
       )}
       {!video.referenced && (start.state === "none" || start.state === "gone") && (
         <>
-          {start.state === "none" && <Note tone="muted">Words alone. Or pick an image:</Note>}
+          {start.state === "none" && !endWaiting(video) && (
+            <Note tone="muted">Words alone. Or pick an image:</Note>
+          )}
           <ImageSource title="Start from" onPick={put} />
         </>
+      )}
+      {offered?.both_frames && (start.state === "image" || endWaiting(video)) && (
+        <EndsOn start={start.state === "image" ? start.render : undefined} />
       )}
       <LibraryPicker
         open={picking}

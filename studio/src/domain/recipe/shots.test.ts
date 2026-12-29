@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
 
+import type { Render } from "@/domain/library/render";
 import { NO_TRIGGERS } from "@/domain/looks/loras";
 import { parseRecipe } from "@/domain/parse";
+import { clipBlocked, endCut } from "@/domain/recipe/clip";
+import { H3 } from "@/domain/recipe/h3.fixture";
 import {
   EMPTY,
   endOf,
+  endWaiting,
   newPerson,
   phrase,
   type LaterShot,
   type Recipe,
   type VideoSettings,
 } from "@/domain/recipe/recipe";
-import { animated } from "@/domain/recipe/restore";
+import { animated, clipReused, ending, turned, unanimated } from "@/domain/recipe/restore";
 import { gist, script } from "@/domain/recipe/script";
 import { cutsOf } from "@/domain/recipe/shots";
 
@@ -82,5 +86,41 @@ describe("the image it ends on", () => {
   });
   it("was for another clip once Animate picks a new start", () => {
     expect(animated(clip({ start: "a", end: "b" }), "c").video).toMatchObject({ start: "c", end: null });
+  });
+  it("can be picked before the start, which it waits for", () => {
+    const waiting = ending(clip({}), "b");
+    expect(endWaiting(waiting.video)).toBe("b");
+    expect(clipBlocked(waiting, H3, "none")).toContain("pick the image it starts from");
+    const both = animated(waiting, "a");
+    expect(both.video).toMatchObject({ start: "a", end: "b" });
+    expect(endWaiting(both.video)).toBeNull();
+    expect(clipBlocked(both, H3, "image")).toBeNull();
+  });
+  it("takes the cuts and what was written by hand out, and Undo brings them back", () => {
+    const before = clip({ start: "a", shots: [shot("x")], written: "by hand", referenced: true });
+    const after = ending(before, "b");
+    expect(after.video).toMatchObject({ start: "a", end: "b", shots: [], written: null, referenced: false });
+    expect(endOf(after.video)).toBe("b");
+    expect(unanimated(after, before).video).toEqual(before.video);
+  });
+  it("turns round with the start, and back", () => {
+    const r = clip({ start: "a", end: "b" });
+    expect(turned(r).video).toMatchObject({ start: "b", end: "a" });
+    expect(unanimated(turned(r), r).video).toEqual(r.video);
+  });
+  it("loses its edges when it has another shape than the start", () => {
+    const [tall, wide] = [
+      { width: 896, height: 1152 },
+      { width: 1152, height: 896 },
+    ];
+    expect(endCut(tall, wide)).toBe(true);
+    expect(endCut(tall, { width: 448, height: 576 })).toBe(false);
+    expect(endCut({ width: 1000, height: 1003 }, { width: 1000, height: 1003 })).toBe(false);
+  });
+  it("left over in a clip from words does not come back with Reuse", () => {
+    const made = { recipe: clip({ end: "b" }), video: { seconds: 5 }, seed: 1 } as unknown as Render;
+    expect(clipReused(clip({}), made).video.end).toBeNull();
+    const pair = { ...made, recipe: clip({ start: "a", end: "b" }) };
+    expect(clipReused(clip({}), pair).video.end).toBe("b");
   });
 });

@@ -182,6 +182,8 @@ export const startOf = (v: VideoSettings) => (v.referenced ? null : v.start);
 export const laterShots = (v: VideoSettings) => (v.shots ?? []).filter((s) => s.text.trim());
 /** The image a clip ends on, if any. H3 draws one path to it: a clip with cuts has none. */
 export const endOf = (v: VideoSettings) => (startOf(v) && !laterShots(v).length ? (v.end ?? null) : null);
+/** The image a clip is to end on while nothing is picked that it starts from: it cannot be made yet. */
+export const endWaiting = (v: VideoSettings) => (v.referenced || v.start ? null : (v.end ?? null));
 /** Which rows the next Generate reads: a clip from an image leaves the picture's out, as the image already shows them. */
 export function inUse(r: Recipe) {
   const clip = r.mode === "video"; // a recipe from before clips has neither field

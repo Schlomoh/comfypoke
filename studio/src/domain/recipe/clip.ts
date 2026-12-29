@@ -4,6 +4,7 @@ import { runCount } from "@/domain/recipe/batch";
 import { asWritten } from "@/domain/recipe/compose";
 import {
   ASPECTS,
+  endWaiting,
   inUse,
   laterShots,
   type Recipe,
@@ -24,6 +25,11 @@ const side = (v: number) => Math.max(32, Math.round(v / 32) * 32);
 export function canvas({ width, height }: Size): Size {
   const s = Math.min(768 / Math.min(width, height), Math.sqrt(AREA / (width * height)));
   return { width: side(width * s), height: side(height * s) };
+}
+/** Whether an image a clip ends on loses its edges: it is cut to the shape of the one the clip starts from. */
+export function endCut(start: Size, end: Size) {
+  const [a, b] = [canvas(start), end].map((s) => s.width / s.height);
+  return Math.min(a / b, b / a) < 0.95; // less is the rounding of a clip's sides
 }
 export function clipShape(aspect: string) {
   const { w, h } = ASPECTS.find((a) => a.label === aspect) ?? ASPECTS[0];
@@ -96,6 +102,7 @@ type Images = "none" | "image" | "loading" | "gone";
 export function clipBlocked(r: Recipe, video: VideoModel, start: Images) {
   const runs = runCount(r);
   if (start === "loading") return "loading…";
+  if (endWaiting(r.video)) return "pick the image it starts from";
   const why = r.video.referenced && unreferenced(r, video, start);
   if (why) return why;
   if (start === "gone") return "an image it starts or ends on was deleted: pick another";
