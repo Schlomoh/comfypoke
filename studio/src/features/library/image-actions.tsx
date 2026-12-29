@@ -4,7 +4,7 @@
 import { useAtomValue } from "jotai";
 
 import { useSpace } from "@/data/db/space";
-import type { Render } from "@/domain/library/render";
+import { isPicture, type Render } from "@/domain/library/render";
 import { BestButton } from "@/features/library/best-button";
 import { saveImage } from "@/features/library/files";
 import { keepOutfit, outfitOf } from "@/features/library/keep-outfit";
@@ -69,6 +69,9 @@ function More({ render }: { render: Render }) {
         Reuse settings
       </MenuItem>
       <MenuItem onClick={() => void saveImage(space, render)}>Save to device</MenuItem>
+      {render.video && render.source && (
+        <MenuItem onClick={() => edit(render)}>Edit the image it started from</MenuItem>
+      )}
       {render.draft && <MenuItem onClick={() => edit(render)}>Edit</MenuItem>}
       {outfitOf(render) && <MenuItem onClick={() => void keepOutfit(space, render)}>Keep outfit</MenuItem>}
       <MenuItem onClick={() => void remove(render)} className="text-bad">
@@ -78,10 +81,25 @@ function More({ render }: { render: Render }) {
   );
 }
 
+/** A clip has nothing to upscale or edit: saving it is what its button is for. */
+function ClipActions({ render, className }: { render: Render; className?: string }) {
+  const space = useSpace();
+  return (
+    <>
+      <BestButton render={render} className="w-12 shrink-0" />
+      <Button className={className} onClick={() => void saveImage(space, render)} title="Save the clip (S)">
+        Save
+      </Button>
+      <More render={render} />
+    </>
+  );
+}
+
 /** `fill`: the buttons share the row's width (a phone, the viewer). */
 export function ImageActions({ render, fill }: { render: Render; fill?: boolean }) {
   const { edit } = useImageActions();
   const wide = cn(fill && "min-w-0 flex-1");
+  if (!isPicture(render)) return <ClipActions render={render} className={wide} />;
   return (
     <>
       <BestButton render={render} className="w-12 shrink-0" />

@@ -4,6 +4,7 @@
 // hold, who is kept as the Prompt tab writes them, and how many takes. The bar at the bottom sends it.
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
+import { isPicture, type Render } from "@/domain/library/render";
 import { portrait } from "@/domain/recipe/compose";
 import type { Person } from "@/domain/recipe/recipe";
 import { EditLineage } from "@/features/edit/edit-lineage";
@@ -13,7 +14,9 @@ import { PeopleList } from "@/features/edit/people/people-list";
 import { peopleAtom, selectedAtom } from "@/features/edit/people/state";
 import { editAtom, optionsOpenAtom, TAKES, type EditChoice } from "@/features/edit/state";
 import { useMaskKey } from "@/features/edit/use-mask-key";
+import { useImageActions } from "@/state/actions";
 import { recipeAtom, stageAtom } from "@/state/studio";
+import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Chip, ChipRow } from "@/ui/chip";
 import { Disclosure } from "@/ui/disclosure";
@@ -117,7 +120,26 @@ function optionsSaid(c: EditChoice, name: string) {
     .join(" · ");
 }
 
+/** The stage shows a clip: its lineage, with the image it started from one tap away. */
+function ClipNote({ clip }: { clip: Render }) {
+  const { edit } = useImageActions();
+  return (
+    <div>
+      <EditLineage render={clip} />
+      <div className="flex flex-col items-start gap-3 border-b border-line px-4 py-4 text-xs text-muted">
+        <p>This is a clip, and only images can be edited.</p>
+        {clip.source && <Button onClick={() => edit(clip)}>Edit the image it started from</Button>}
+      </div>
+    </div>
+  );
+}
+
 export function EditPanel() {
+  const { render } = useAtomValue(stageAtom);
+  return render && !isPicture(render) ? <ClipNote clip={render} /> : <PicturePanel />;
+}
+
+function PicturePanel() {
   const { render, job } = useAtomValue(stageAtom);
   const recipe = useAtomValue(recipeAtom);
   const [c, setC] = useAtom(editAtom);

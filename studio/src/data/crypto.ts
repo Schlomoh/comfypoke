@@ -158,10 +158,11 @@ export async function kidOf(spki: string) {
   return [...digest.subarray(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The header of ComfyUI's binary frame for an image (event 1, then 1 for a JPEG preview or 2 for the PNG): the
+/** The header of ComfyUI's binary frame for an image (event 1, then 1 for a JPEG preview, 2 for the PNG or 3 for a clip's MP4): the
  *  worker seals each image with its frame's header as associated data (seal.seal_frame). */
-export const frameHeader = (format: "preview" | "png") =>
-  new Uint8Array([0, 0, 0, 1, 0, 0, 0, format === "png" ? 2 : 1]);
+const FORMATS = { preview: 1, png: 2, mp4: 3 } as const;
+export type FrameFormat = keyof typeof FORMATS;
+export const frameHeader = (format: FrameFormat) => new Uint8Array([0, 0, 0, 1, 0, 0, 0, FORMATS[format]]);
 
 export function toBase64(data: ArrayBuffer | Uint8Array<ArrayBuffer>) {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);

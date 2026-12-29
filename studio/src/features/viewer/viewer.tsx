@@ -11,6 +11,7 @@ import { status, type Job } from "@/domain/library/job";
 import type { Render } from "@/domain/library/render";
 import { ActivityButton } from "@/features/activity/activity-button";
 import { ImageActions } from "@/features/library/image-actions";
+import { RenderView as RenderPicture } from "@/features/stage/render-view";
 import { ZoomBar } from "@/features/stage/zoom-bar";
 import { ZoomView } from "@/features/stage/zoom-view";
 import { Inspector } from "@/features/viewer/inspector";
@@ -55,9 +56,10 @@ function RenderView({ render, onClose }: { render: Render; onClose: () => void }
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={cn("min-h-0", info ? "h-[45%] shrink-0 lg:h-auto lg:flex-1" : "flex-1")}>
           {url && (
-            <ZoomView
+            <RenderPicture
+              render={render}
+              scrub
               src={url}
-              alt={render.prompt}
               view={view}
               setView={setView}
               onSwipe={step}

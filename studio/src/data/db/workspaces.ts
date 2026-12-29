@@ -47,6 +47,7 @@ export async function deleteWorkspace(id: string) {
       db.shots,
       db.thumbs,
       db.images,
+      db.videos,
       db.chars,
       db.drafts,
       db.pending,
@@ -59,6 +60,7 @@ export async function deleteWorkspace(id: string) {
       await Promise.all([
         db.thumbs.bulkDelete(shots),
         db.images.bulkDelete(shots),
+        db.videos.bulkDelete(shots),
         db.shots.bulkDelete(shots),
       ]);
       await Promise.all([
@@ -89,12 +91,14 @@ export async function purge(inputs: boolean) {
       // storage blocked: nothing of ours is in it then
     }
   } else {
-    await db.transaction("rw", [db.shots, db.thumbs, db.images, db.pending, db.renders, db.edits], () =>
+    const tables = [db.shots, db.thumbs, db.images, db.videos, db.pending, db.renders, db.edits];
+    await db.transaction("rw", tables, () =>
       Promise.all([
         db.shots.clear(),
         db.edits.filter((e) => e.id !== e.ws).delete(), // masks and bodies are made from the images; the choices stay
         db.thumbs.clear(),
         db.images.clear(),
+        db.videos.clear(),
         db.pending.clear(),
         db.renders.clear(),
       ]),

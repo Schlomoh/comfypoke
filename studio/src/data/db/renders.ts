@@ -1,4 +1,4 @@
-// A workspace's renders: the record, a thumbnail and the full image, each sealed and stored apart so
+// A workspace's renders: the record, a thumbnail, the full image and a clip's video, each sealed and stored apart so
 // the grid never reads a full image.
 import { Dexie } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -9,17 +9,21 @@ import { db } from "@/data/db/schema";
 import { currentGeneration, images, thumbs, useSpace, useUnsealed, type Space } from "@/data/db/space";
 import { uploadedRender, type Render } from "@/domain/library/render";
 
-export async function putShot(space: Space, r: Render, image: Blob, thumb: Blob) {
-  const [sealed, t, i] = await Promise.all([
+type Pixels = { image: Blob; thumb: Blob; video?: Blob };
+
+export async function putShot(space: Space, r: Render, { image, thumb, video }: Pixels) {
+  const [sealed, t, i, v] = await Promise.all([
     sealJson(space.key, r),
     sealBlob(space.key, thumb),
     sealBlob(space.key, image),
+    video && sealBlob(space.key, video),
   ]);
-  await db.transaction("rw", [db.workspaces, db.shots, db.thumbs, db.images], async () => {
+  await db.transaction("rw", [db.workspaces, db.shots, db.thumbs, db.images, db.videos], async () => {
     if (!(await db.workspaces.get(space.id))) return; // deleted while this render was finishing
     await db.shots.put({ id: r.id, ws: space.id, createdAt: r.createdAt, sealed });
     await db.thumbs.put({ id: r.id, sealed: t });
     await db.images.put({ id: r.id, sealed: i });
+    if (v) await db.videos.put({ id: r.id, sealed: v });
   });
 }
 
@@ -50,8 +54,9 @@ async function thumbnail(blob: Blob, short = 360): Promise<Blob> {
   return canvas.convertToBlob({ type: "image/jpeg", quality: 0.82 });
 }
 
-export async function saveRender(space: Space, r: Render, image: Blob) {
-  await putShot(space, r, image, await thumbnail(image));
+/** `video`: a clip's, whose first frame `image` is. */
+export async function saveRender(space: Space, r: Render, image: Blob, video?: Blob) {
+  await putShot(space, r, { image, thumb: await thumbnail(image), video });
   // Safari clears site storage after seven days without a visit unless it grants persistence,
   // which it does for Home Screen apps; asking costs nothing elsewhere.
   navigator.storage?.persist?.().catch(() => {});
@@ -75,9 +80,8 @@ export const toggleBest = (space: Space, r: Render) =>
   updateRender(space, r.id, (s) => ({ ...s, best: !s.best }));
 
 export async function removeRender(id: string) {
-  await db.transaction("rw", [db.shots, db.thumbs, db.images, db.edits], () =>
-    Promise.all([db.shots.delete(id), db.thumbs.delete(id), db.images.delete(id), db.edits.delete(id)]),
-  );
+  const tables = [db.shots, db.thumbs, db.images, db.videos, db.edits];
+  await db.transaction("rw", tables, () => Promise.all(tables.map((t) => t.delete(id))));
 }
 
 /** This workspace's renders, newest first; undefined while they are read. */
@@ -109,6 +113,32 @@ export async function loadImage(space: Space, id: string) {
   const oldest = images.keys().next();
   if (images.size > 8 && !oldest.done) images.delete(oldest.value);
   return blob;
+}
+
+/** A clip's MP4. Not cached: it is shown in one place at a time, which holds it while it plays. */
+export async function loadVideo(space: Space, id: string) {
+  const row = await db.videos.get(id);
+  if (!row) throw new Error("This clip is no longer on this device.");
+  return unsealBlob(space.key, row.sealed, "video/mp4");
+}
+
+/** The video of a render that is a clip; undefined for an image and while it is decrypted, never another clip's. */
+export function useVideo(render: Render) {
+  const space = useSpace();
+  const [got, setGot] = useState<{ id: string; video: Blob }>();
+  const id = render.video ? render.id : undefined;
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    loadVideo(space, id).then(
+      (video) => live && setGot({ id, video }),
+      () => {}, // deleted while it loaded: its first frame stays
+    );
+    return () => {
+      live = false;
+    };
+  }, [space, id]);
+  return id && got?.id === id ? got.video : undefined;
 }
 
 /** A render's full image, keeping the previous one on screen while the next is decrypted. */

@@ -197,3 +197,17 @@ describe("backup files", () => {
     await expect(openWithPassword(bad, "whatever pw")).rejects.toThrow("not a studio library file");
   });
 });
+
+describe("a frame's format", () => {
+  it("is sealed with it: a clip does not open as an image, nor an image as a clip", async () => {
+    const { base } = await keysOf(newRaw());
+    const key = await transportKey(base, "kid");
+    const bytes = new Uint8Array([1, 2, 3]);
+    const clip = await sealWire(key, bytes, frameHeader("mp4"));
+    expect(frameHeader("mp4")).toEqual(new Uint8Array([0, 0, 0, 1, 0, 0, 0, 3])); // as comfy_modal/seal.py reads it
+    expect(new Uint8Array(await unsealWire(key, clip, frameHeader("mp4")))).toEqual(bytes);
+    await expect(unsealWire(key, clip, frameHeader("png"))).rejects.toThrow();
+    const image = await sealWire(key, bytes, frameHeader("png"));
+    await expect(unsealWire(key, image, frameHeader("mp4"))).rejects.toThrow();
+  });
+});

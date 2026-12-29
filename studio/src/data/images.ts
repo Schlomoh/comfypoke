@@ -15,6 +15,7 @@ import {
   transportKey,
   unsealWire,
   wrapFor,
+  type FrameFormat,
 } from "@/data/crypto";
 import type { Space } from "@/data/db/space";
 
@@ -91,14 +92,18 @@ export async function withImages<T>(space: Space, send: (t: Transport) => Promis
 }
 
 /** An image or preview the worker sealed (base64, as the job's events carry it), opened. */
-const open = async (space: Space, sealed: string, format: "preview" | "png") =>
+const open = async (space: Space, sealed: string, format: FrameFormat) =>
   unsealWire((await transportOf(space)).key, fromBase64(sealed), frameHeader(format));
 
 export async function openImage(space: Space, sealed: string, type = "image/png") {
   return new Blob([await open(space, sealed, "png")], { type });
 }
 
-/** The same, as base64: what data URLs and the mask code take. */
+export async function openVideo(space: Space, sealed: string) {
+  return new Blob([await open(space, sealed, "mp4")], { type: "video/mp4" });
+}
+
+/** An image, as base64: what data URLs and the mask code take. */
 export const openBase64 = async (space: Space, sealed: string) => toBase64(await open(space, sealed, "png"));
 
 /** A sealed JPEG preview, opened and handed on as a data URL; one that does not open is skipped, being only a preview. */

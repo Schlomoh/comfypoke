@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import { describe as said, extension, fileName } from "@/domain/format";
+import { kindOf } from "@/domain/library/lineage";
+import { recordOf } from "@/domain/library/record";
+import { isPicture, withUpscales, type Params, type Render } from "@/domain/library/render";
+
+const params: Params = {
+  unet: "krea2_turbo_bf16.safetensors",
+  family: "krea2",
+  prompt: "a street",
+  negative: "",
+  width: 1024,
+  height: 1024,
+  steps: 8,
+  cfg: 1,
+  seed: 7,
+  loras: [],
+};
+const image: Render = { ...params, id: "image", createdAt: 1, seconds: 5, best: true, title: "Rain" };
+const sent: Params = {
+  ...params,
+  unet: "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+  family: "h3",
+  prompt: "she turns",
+  video: { seconds: 5, quality: "fast", sound: "rain" },
+};
+const clip = recordOf(
+  { id: "clip", params: sent, seconds: 63, size: { width: 768, height: 768 } },
+  { from: image },
+);
+
+describe("a clip", () => {
+  it("is a work of its own, with what it was asked for and a link to its image", () => {
+    expect(clip).toMatchObject({
+      ...sent,
+      id: "clip",
+      source: "image",
+      width: 768,
+      height: 768,
+      seconds: 63,
+    });
+    expect(clip.best).toBeUndefined();
+    expect(clip.title).toBeUndefined();
+    expect(kindOf(clip)).toBe("clip");
+  });
+  it("is no picture to edit or upscale", () => {
+    expect(isPicture(clip)).toBe(false);
+    expect(isPicture(image)).toBe(true);
+  });
+  it("stays when its image is deleted, unlike an upscale", () => {
+    const up: Render = {
+      ...image,
+      id: "up",
+      source: "image",
+      upscale: { megapixels: 4, prompt: "", denoise: 0 },
+    };
+    expect([...withUpscales(["image"], [image, clip, up])]).toEqual(["image", "up"]);
+  });
+  it("leaves the device as an MP4 and reads by its model's name and length", () => {
+    expect(`${fileName(clip)}.${extension(clip)}`).toBe("studio-7.mp4");
+    expect(extension(image)).toBe("png");
+    expect(said(clip)).toBe("MiniMax H3 · 5 s · 768×768 · 8 st · cfg 1 · seed 7");
+  });
+});

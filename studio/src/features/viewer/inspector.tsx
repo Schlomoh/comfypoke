@@ -4,12 +4,12 @@
 import { useAtomValue } from "jotai";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { loadImage, updateRender } from "@/data/db/renders";
+import { loadImage, loadVideo, updateRender } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
-import { shortName } from "@/domain/format";
+import { extension, shortName } from "@/domain/format";
 import { byId, pathName } from "@/domain/library/albums";
 import { parameters } from "@/domain/library/png";
-import type { Render } from "@/domain/library/render";
+import { isPicture, type Render } from "@/domain/library/render";
 import { FaceMatch } from "@/features/viewer/face-match";
 import { Linked } from "@/features/viewer/linked";
 import { useAlbumActions } from "@/state/albums";
@@ -64,7 +64,8 @@ const copy = (text: string, what: string) =>
   );
 
 function facts(render: Render, bytes?: number): [string, ReactNode][] {
-  const file = bytes ? `PNG · ${(bytes / 1024 / 1024).toFixed(2)} MB` : "PNG";
+  const type = extension(render).toUpperCase();
+  const file = bytes ? `${type} · ${(bytes / 1024 / 1024).toFixed(2)} MB` : type;
   if (render.uploaded)
     // nothing rendered it: what it was made with is not a thing to show
     return [
@@ -102,6 +103,13 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
     ],
     ["File", file],
   ];
+  const clip = render.video;
+  if (clip)
+    rows.push(
+      ["Length", `${clip.seconds} s`],
+      ["Quality", clip.quality],
+      ["Sound", clip.sound || "not described"],
+    );
   if (render.reference) rows.push(["Face", "swapped in from a face photo"]);
   else if (render.face_pass) rows.push(["Face", `redrawn at ${render.face_pass}`]);
   const e = render.edit;
@@ -134,13 +142,14 @@ export function Inspector({ render }: { render: Render }) {
   const space = useSpace();
   const albums = useAtomValue(allAlbumsAtom);
   const { moveTo } = useAlbumActions();
+  const clip = !!render.video;
   const [bytes, setBytes] = useState<number>();
   useEffect(() => {
-    loadImage(space, render.id).then(
+    (clip ? loadVideo : loadImage)(space, render.id).then(
       (b) => setBytes(b.size),
       () => setBytes(undefined),
     );
-  }, [space, render.id]);
+  }, [space, render.id, clip]);
   const edit = (patch: Partial<Render>) =>
     void updateRender(space, render.id, (r) => ({ ...r, ...patch })).then(() => notify("Saved"));
   const { recipe: _, ...record } = render;
@@ -204,7 +213,7 @@ export function Inspector({ render }: { render: Render }) {
         ))}
       </dl>
 
-      <FaceMatch key={render.id} render={render} />
+      {isPicture(render) && <FaceMatch key={render.id} render={render} />}
 
       <Linked render={render} />
 
@@ -232,7 +241,9 @@ export function Inspector({ render }: { render: Render }) {
         </div>
       </details>
       <Note>
-        Saved and downloaded PNGs carry this as text chunks: "parameters" for other tools, "studio" as JSON.
+        {clip
+          ? "A saved clip carries none of this; a folder or a zip gets it as JSON beside the file."
+          : 'Saved and downloaded PNGs carry this as text chunks: "parameters" for other tools, "studio" as JSON.'}
       </Note>
     </div>
   );

@@ -19,7 +19,10 @@ export type Params = {
   reference?: boolean; // made with a face reference photo
   finish?: (Omit<Pass, "loras"> & { loras: Lora[]; denoise: number }) | null; // a second pass with another setup
   face_pass?: number | null; // the face pass's strength, when one ran
+  video?: Clip; // a clip: its MP4 is stored beside its first frame, which is the render's image
 };
+/** What a clip was asked for besides its prompt. */
+export type Clip = { seconds: number; quality: string; sound: string };
 
 export type Upscale = { megapixels: number; prompt: string; denoise: number }; // prompt "" means no retouch
 /** How a dressing holds the body still: its fitted mesh tight, loose, or not at all. */
@@ -104,13 +107,17 @@ export type JobMeta = {
   then?: Upscale;
   batch?: string;
   draft?: boolean;
-  from?: Render; // the draft a render was made big from
+  from?: Render; // the draft a render was made big from, or the image a clip starts from
   title?: string; // what the library calls it: a draft made big keeps the draft's
   album?: string; // the library folder a new render goes into; an upscale or edit goes into its source's
 };
 
+/** What can be done with a render as a picture. A clip is watched, saved and sorted, but the graphs behind these take a
+ * still image; the one it started from can still go through them. */
+export const isPicture = (r: Render) => !r.video;
+
 /** Every upscale and edit made from these renders, and from those, with the renders themselves. A render made big
- * from a draft is its own image and stays when the draft goes. */
+ * from a draft, or a clip made from an image, is its own work and stays when that goes. */
 export function withUpscales(ids: Iterable<string>, all: readonly Render[]) {
   const out = new Set(ids);
   for (let grew = true; grew;) {

@@ -1,12 +1,11 @@
-// Images on their way off the device: one saved (into the workspace's folder, the share sheet or a
+// Images and clips on their way off the device: one saved (into the workspace's folder, the share sheet or a
 // download), or many as a zip.
 import { Zip, ZipPassThrough, strToU8 } from "fflate";
 
-import { loadImage } from "@/data/db/renders";
 import type { Space } from "@/data/db/space";
+import { exported } from "@/data/export";
 import { canPickFolder, folderOf, saveToFolder } from "@/data/folder";
-import { errorText, fileName } from "@/domain/format";
-import { withMetadata } from "@/domain/library/png";
+import { errorText, extension, fileName } from "@/domain/format";
 import type { Render } from "@/domain/library/render";
 import { notify } from "@/ui/notify";
 
@@ -22,9 +21,8 @@ export async function saveImage(space: Space, r: Render) {
       ))
     )
       return notify(`Saved to ${dir.name}`);
-    const file = new File([await withMetadata(await loadImage(space, r.id), r)], `${fileName(r)}.png`, {
-      type: "image/png",
-    });
+    const blob = await exported(space, r);
+    const file = new File([blob], `${fileName(r)}.${extension(r)}`, { type: blob.type });
     if (navigator.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
       // the share sheet is how a phone puts an image into its photo library; it is its own feedback
       return navigator.share({ files: [file] }).catch(() => {});
@@ -44,7 +42,7 @@ export function download(file: Blob & { name?: string }, name = file.name ?? "do
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // iOS may take a while to start reading a large zip
 }
 
-/** The renders as one zip: the PNGs with their metadata written in (stored, not compressed again) and metadata.json beside them. */
+/** The renders as one zip: the PNGs with their metadata written in, the clips as they are (stored, not compressed again) and metadata.json beside them. */
 export async function zipRenders(space: Space, renders: Render[], onProgress: (done: number) => void) {
   const parts: Uint8Array[] = [];
   const zip = new Zip((err, chunk) => {
@@ -58,8 +56,8 @@ export async function zipRenders(space: Space, renders: Render[], onProgress: (d
   };
   const meta = [];
   for (const [i, r] of renders.entries()) {
-    const file = `${String(i + 1).padStart(4, "0")}-${fileName(r)}.png`;
-    add(file, new Uint8Array(await (await withMetadata(await loadImage(space, r.id), r)).arrayBuffer()));
+    const file = `${String(i + 1).padStart(4, "0")}-${fileName(r)}.${extension(r)}`;
+    add(file, new Uint8Array(await (await exported(space, r)).arrayBuffer()));
     const { id: _, recipe: __, ...settings } = r;
     meta.push({ file, ...settings, createdAt: new Date(r.createdAt).toISOString() });
     onProgress(i + 1);

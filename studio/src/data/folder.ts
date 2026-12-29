@@ -1,11 +1,10 @@
 // Saving straight into a folder on the computer, with the File System Access API. Chrome and Edge
 // have it (and Chrome on Android); Safari, iOS and Firefox do not, and keep the zip and the share
 // sheet. Each workspace remembers its folder; the browser asks again for write access after a restart.
-import { loadImage } from "@/data/db/renders";
 import { db } from "@/data/db/schema";
 import type { Space } from "@/data/db/space";
-import { fileName } from "@/domain/format";
-import { withMetadata } from "@/domain/library/png";
+import { exported } from "@/data/export";
+import { extension, fileName } from "@/domain/format";
 import type { Render } from "@/domain/library/render";
 import { isRecord, isText } from "@/domain/parse";
 
@@ -80,7 +79,7 @@ async function write(dir: Dir, name: string, data: Blob | string) {
 const folderName = (r: Render) =>
   r.uploaded
     ? `${fileName(r)}.png`
-    : `studio-${r.characterName ? `${r.characterName.replace(/[^\w-]+/g, "_").slice(0, 60)}-` : ""}${r.seed}-${r.id.slice(0, 8)}.png`;
+    : `studio-${r.characterName ? `${r.characterName.replace(/[^\w-]+/g, "_").slice(0, 60)}-` : ""}${r.seed}-${r.id.slice(0, 8)}.${extension(r)}`;
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -112,7 +111,7 @@ async function writeAll(space: Space, dir: Dir, renders: Render[], onProgress: (
   for (const [i, r] of renders.entries()) {
     const file = folderName(r);
     if (!(await exists(dir, file))) {
-      await write(dir, file, await withMetadata(await loadImage(space, r.id), r));
+      await write(dir, file, await exported(space, r));
       added++;
     }
     const { id: _, recipe: __, ...settings } = r;

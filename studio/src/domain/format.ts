@@ -1,5 +1,8 @@
 // How things are written on screen and in file names.
-import type { Render } from "@/domain/library/render";
+import type { Clip, Render } from "@/domain/library/render";
+
+/** Model files whose name reads badly without its packing. */
+const NAMES: Record<string, string> = { minimax_h3: "MiniMax H3" };
 
 export const shortName = (file: string) => file.replace(/\.(safetensors|gguf)$/, "");
 
@@ -8,6 +11,8 @@ const PACKING = /^(bf16|fp16|fp32|fp8|fp4|e4m3fn|e5m2|scaled|q\d(_\w+)?|gguf|pru
 
 /** A model file as a name to read: "krea2_turbo_bf16.safetensors" is "Krea2 Turbo". The file stays in the record. */
 export function modelName(file: string) {
+  const known = Object.keys(NAMES).find((k) => file.startsWith(k));
+  if (known) return NAMES[known];
   const words = shortName(file.split("/").at(-1) ?? file)
     .replace(/[_-]q\d+(_[a-z0-9]+)*$/i, "") // a GGUF quantization: Q8_0, Q4_K_M
     .split(/[_\-\s]+/)
@@ -24,6 +29,7 @@ type Described = {
   steps?: number;
   cfg?: number;
   uploaded?: string;
+  video?: Clip;
 };
 // unet, steps and cfg are missing on renders saved before the model panel existed
 export const describe = (p: Described) =>
@@ -31,6 +37,7 @@ export const describe = (p: Described) =>
     ? `photo · ${p.width}×${p.height}`
     : [
         p.unet ? modelName(p.unet) : p.model,
+        p.video && `${p.video.seconds} s`,
         `${p.width}×${p.height}`,
         p.steps && `${p.steps} st`,
         p.cfg && `cfg ${p.cfg}`,
@@ -49,6 +56,9 @@ export const fileName = (r: Render) =>
   r.uploaded
     ? `photo-${safe(r.uploaded.replace(/\.[^.]+$/, ""))}-${r.id.slice(0, 8)}${r.upscale ? "-up" : ""}`
     : `studio-${r.characterName ? `${safe(r.characterName)}-` : ""}${r.seed}${r.upscale ? "-up" : ""}`;
+
+/** The file type a render leaves the device as. */
+export const extension = (r: Render) => (r.video ? "mp4" : "png");
 
 /** The middle value: a cold boot skews a mean, not a median. */
 export const median = (xs: readonly number[]) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)];

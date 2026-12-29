@@ -7,7 +7,7 @@ import { useImage, useObjectUrl } from "@/data/db/renders";
 import { useGpu } from "@/data/queries";
 import { describe } from "@/domain/format";
 import { progress, running, status, type Job } from "@/domain/library/job";
-import type { Render } from "@/domain/library/render";
+import { isPicture, type Render } from "@/domain/library/render";
 import { blank } from "@/domain/recipe/example";
 import { size } from "@/domain/recipe/recipe";
 import { FIT } from "@/domain/view";
@@ -19,8 +19,8 @@ import { download } from "@/features/library/files";
 import { ImageActions } from "@/features/library/image-actions";
 import { ExampleButton } from "@/features/prompt/example-button";
 import { CompareBar, CompareGrid, CompareToggle } from "@/features/stage/compare";
+import { RenderView } from "@/features/stage/render-view";
 import { ZoomBar } from "@/features/stage/zoom-bar";
-import { ZoomView } from "@/features/stage/zoom-view";
 import { useImageActions } from "@/state/actions";
 import { useJobs } from "@/state/jobs";
 import {
@@ -32,6 +32,7 @@ import {
   stripTab,
   tabAtom,
   viewAtom,
+  viewerAtom,
 } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { cn } from "@/ui/cn";
@@ -68,20 +69,22 @@ function Canvas({ job, render, loading }: { job?: Job; render?: Render; loading:
   const recipe = useAtomValue(recipeAtom);
   const url = useObjectUrl(useImage(render?.id));
   const tab = useAtomValue(tabAtom);
-  const editing = tab === "edit";
+  const editing = tab === "edit" && !!render && isPicture(render);
   const strip = stripTab(tab);
+  const covered = useAtomValue(viewerAtom) !== null; // the viewer plays the clip then
   // held "before": the image it was made from, with this one's mask over it
   const peekOn = useAtomValue(peekAtom);
-  const peek = editing && !!render && peekOn === render.id;
+  const peek = editing && peekOn === render.id;
   const before = useObjectUrl(useImage(peek ? render?.source : undefined));
   const comparing = useComparing();
   if (comparing && render) return <CompareGrid shown={render.id} />;
   if (!job && render && url && editing) return <EditCanvas render={render} url={(peek && before) || url} />;
   if (!job && render && url)
     return (
-      <ZoomView
+      <RenderView
+        render={render}
+        held={covered}
         src={url}
-        alt={render.prompt}
         view={view}
         setView={setView}
         onSwipe={step}
@@ -126,15 +129,24 @@ function Empty({ strip }: { strip: boolean }) {
 
 function FailedBar({ job }: { job: Job }) {
   const { dismiss } = useJobs();
-  const image = job.image;
+  const file = job.file;
   return (
     <>
       <span className="text-bad" role="alert">
         FAILED
       </span>
       <span className="line-clamp-3 min-w-0 flex-1 break-words text-muted">{job.error}</span>
-      {image && (
-        <Button onClick={() => download(image, `studio-${job.params?.seed ?? job.id}.png`)}>Download</Button>
+      {file && (
+        <Button
+          onClick={() =>
+            download(
+              file,
+              `studio-${job.params?.seed ?? job.id}.${file.type === "video/mp4" ? "mp4" : "png"}`,
+            )
+          }
+        >
+          Download
+        </Button>
       )}
       <Button onClick={() => dismiss(job.id)}>Dismiss</Button>
     </>
@@ -184,7 +196,8 @@ function Bar({ job, render, loading }: { job?: Job; render?: Render; loading: bo
   if (comparing) return <CompareBar />;
   if (job?.error) return <FailedBar job={job} />;
   if (job) return <RunningBar job={job} />;
-  if (render && editing) return <MaskTools render={render} maskKey={key} steps={steps} />;
+  if (render && editing && isPicture(render))
+    return <MaskTools render={render} maskKey={key} steps={steps} />;
   if (render) return <RenderBar render={render} />;
   return <span className="text-faint">{loading ? "" : "Ready"}</span>;
 }

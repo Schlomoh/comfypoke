@@ -4,7 +4,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { updateRender } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
 import { errorText } from "@/domain/format";
-import type { Render } from "@/domain/library/render";
+import { isPicture, type Render } from "@/domain/library/render";
 import type { Recipe } from "@/domain/recipe/recipe";
 import { download } from "@/features/library/files";
 import { LOOKBOOK_MAX, lookbook } from "@/features/library/lookbook";
@@ -91,7 +91,7 @@ export function SelectionBar({
             void upscaleMany(chosen);
             setPicked(null);
           }}
-          disabled={none}
+          disabled={!chosen.some(isPicture)}
           title={label}
         >
           Upscale
