@@ -2,7 +2,14 @@
 import type { VideoModel } from "@/domain/looks/catalog";
 import { runCount } from "@/domain/recipe/batch";
 import { asWritten } from "@/domain/recipe/compose";
-import { ASPECTS, inUse, type Recipe, type VideoSettings, turboAfter } from "@/domain/recipe/recipe";
+import {
+  ASPECTS,
+  inUse,
+  laterShots,
+  type Recipe,
+  type VideoSettings,
+  turboAfter,
+} from "@/domain/recipe/recipe";
 import { ofSomebody, subjects, whose } from "@/domain/recipe/references";
 import { gist } from "@/domain/recipe/script";
 
@@ -91,8 +98,9 @@ export function clipBlocked(r: Recipe, video: VideoModel, start: Images) {
   if (start === "loading") return "loading…";
   const why = r.video.referenced && unreferenced(r, video, start);
   if (why) return why;
-  if (start === "gone") return "its start image was deleted: pick another";
-  const says = [...r.video.motion, ...r.video.speech].some((p) => p.on && p.t.trim());
+  if (start === "gone") return "an image it starts or ends on was deleted: pick another";
+  const says =
+    [...r.video.motion, ...r.video.speech].some((p) => p.on && p.t.trim()) || laterShots(r.video).length > 0;
   if (inUse(r).rows && start === "image" && !says) return "say what moves";
   if (!gist(r, { lead: [], of: {} })) return "add a phrase to generate";
   const file = checkpointOf(r.video, video);

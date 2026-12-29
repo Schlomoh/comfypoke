@@ -12,7 +12,7 @@ const ORDINAL = ["first", "second", "third", "fourth", "fifth"];
 const GENDER_WORD = /\b(woman|women|man|men|person|people|girl|boy|lady|guy|female|male)\b/i;
 export const and = (xs: string[]) =>
   xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
-const article = (s: string) =>
+export const article = (s: string) =>
   /^(a|an|the|one|two)\b/i.test(s) ? s : (/^[aeiou]/i.test(s) ? "an " : "a ") + s;
 
 export function place(p: Person) {

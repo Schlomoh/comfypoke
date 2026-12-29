@@ -27,6 +27,7 @@ export type AnimateRequest = Omit<Clip, "quality" | "sound" | "keep" | "referenc
   loras: Lora[];
   seed?: number | null;
   image?: ImageRef;
+  last?: ImageRef; // the image it ends on, beside `image`
   references?: ImageRef[]; // in place of `image`: what the script calls <Picture 1> and on
   width?: number;
   height?: number;

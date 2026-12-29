@@ -7,10 +7,12 @@ import {
   LANGUAGES,
   EMPTY,
   FACE_PASS,
+  LATER_SHOTS,
   legacyUnet,
   MAX_PEOPLE,
   MEGAPIXELS,
   phrase,
+  SHOT_SECONDS,
   SIDES,
   USES,
   type Interaction,
@@ -150,6 +152,16 @@ function cleanVideo(raw: unknown): VideoSettings {
     referenced: v.referenced === true,
     refs: cleanRefs(v.refs),
     refUnet: isText(v.refUnet) && v.refUnet ? v.refUnet : null,
+    end: isText(v.end) && v.end ? v.end : null,
+    shots: list(v.shots)
+      .filter(isRecord)
+      .slice(0, LATER_SHOTS)
+      .map((s) => ({
+        id: isText(s.id) ? s.id : crypto.randomUUID(),
+        text: isText(s.text) ? s.text : "",
+        view: isText(s.view) ? s.view : null,
+        seconds: SHOT_SECONDS.find((n) => n === s.seconds) ?? 3,
+      })),
     keep: isText(v.keep) ? v.keep : null,
     motion: cleanPhrases(v.motion),
     speech: cleanPhrases(v.speech),

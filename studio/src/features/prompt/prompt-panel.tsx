@@ -13,6 +13,7 @@ import { flash } from "@/features/prompt/flash";
 import { PromptPreview } from "@/features/prompt/prompt-preview";
 import { ClipRows, Rows } from "@/features/prompt/rows";
 import { SceneBox } from "@/features/prompt/scene-box";
+import { Shots } from "@/features/prompt/shots";
 import { StartsFrom } from "@/features/prompt/starts-from";
 import { castTabAtom, openAtom } from "@/features/prompt/state";
 import { recipeAtom } from "@/state/studio";
@@ -45,6 +46,7 @@ export function PromptPanel() {
     <>
       <StartsFrom />
       {uses.rows && <ClipRows onOpen={(row, shown) => openRow(CLIP, row, shown)} />}
+      {uses.rows && <Shots />}
     </>
   );
   if (!uses.picture)

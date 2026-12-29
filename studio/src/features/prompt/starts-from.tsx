@@ -8,12 +8,12 @@ import { useSaved } from "@/data/db/saved";
 import { useCatalog } from "@/data/queries";
 import { describe } from "@/domain/format";
 import { isPicture, type Render } from "@/domain/library/render";
-import { inUse, withReferences } from "@/domain/recipe/recipe";
+import { inUse, laterShots, withReferences } from "@/domain/recipe/recipe";
 import { KEEP } from "@/domain/recipe/script";
 import { ImageSource, LibraryPicker } from "@/features/prompt/image-source";
 import { References } from "@/features/prompt/references";
 import { useClipStack } from "@/state/stacks";
-import { recipeAtom, stageAtom, startAtom } from "@/state/studio";
+import { recipeAtom, rendersAtom, stageAtom, startAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { LineArea } from "@/ui/field";
 import { Section } from "@/ui/section";
@@ -82,6 +82,37 @@ function Chosen({
   );
 }
 
+/** The image a clip ends on. Not with cuts: H3 draws one path from the first frame to the last. */
+function EndsOn() {
+  const [{ video }, setRecipe] = useAtom(recipeAtom);
+  const url = useThumb(video.end ?? "");
+  const known = useAtomValue(rendersAtom)?.some((r) => r.id === video.end);
+  const put = (end: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, end } }));
+  if (laterShots(video).length) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Heading>Ends on</Heading>
+      {video.end ? (
+        <div className="flex items-center gap-3">
+          <div className="size-16 shrink-0 border border-line bg-panel">
+            {url && <img src={url} alt="" className="size-full object-cover" />}
+          </div>
+          <Note tone={known ? undefined : "warn"} className="min-w-0 flex-1">
+            {known
+              ? "Say in Motion how it gets there. One shot: no cuts."
+              : "The image it ended on was deleted."}
+          </Note>
+          <Button variant="icon" size="square" onClick={() => put(null)} aria-label="End anywhere">
+            ×
+          </Button>
+        </div>
+      ) : (
+        <ImageSource title="End on" onPick={put} />
+      )}
+    </div>
+  );
+}
+
 const FROM = [
   { value: "words", label: "Words" },
   { value: "image", label: "Image" },
@@ -121,6 +152,7 @@ export function StartsFrom() {
       {start.state === "image" && (
         <Chosen render={start.render} onChange={() => setPicking(true)} onClear={() => put(null)} />
       )}
+      {start.state === "image" && offered?.both_frames && <EndsOn />}
       {start.state === "loading" && <Note>Opening…</Note>}
       {start.state === "gone" && (
         <div className="flex items-center gap-3">

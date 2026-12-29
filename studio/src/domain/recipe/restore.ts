@@ -65,7 +65,7 @@ export const reused = (r: Recipe, x: Reference, use: Reference["use"]): Referenc
 export const animated = (now: Recipe, start: string): Recipe => ({
   ...now,
   mode: "video",
-  video: { ...withReferences(now.video, false), start, written: null },
+  video: { ...withReferences(now.video, false), start, end: null, written: null },
 });
 
 /** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
@@ -84,6 +84,7 @@ export function unanimated(now: Recipe, before: Recipe): Recipe {
     video: {
       ...withReferences(now.video, before.video.referenced),
       start: before.video.start,
+      end: before.video.end,
       written: now.video.written ?? before.video.written,
       loras,
     },
