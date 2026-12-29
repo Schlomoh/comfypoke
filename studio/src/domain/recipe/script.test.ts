@@ -84,7 +84,7 @@ describe("speech", () => {
       speech: [phrase("Mia, softly: Hi."), phrase("she: Yes."), phrase('"Listen: no."')],
     });
     expect(spokenNames(r)).toEqual(["Mia, softly"]);
-    const versions = [phrase("the woman: Hi.", ["Leo: Hey."]), phrase("Leo: Bye.")];
+    const versions = [phrase("the woman: Hi.", ["Leo: Hey."]), phrase("she: Bye.", ["Leo: Bye."])];
     expect(spokenNames(clip({ speech: versions }))).toEqual(["Leo"]); // each version is a clip that would speak it
     const mia = { ...r, cast: [{ ...EMPTY.cast[0], name: "Mia" }] };
     expect(script(mia, NONE)).toBe(script(r, NONE));
