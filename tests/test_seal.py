@@ -79,8 +79,8 @@ def test_keyed_graphs_may_hold_only_the_studios_node_classes():
         assert seal.unlisted(g) == [], name
     added = set(re.findall(r'\.add\("(\w+)"', "".join(p.read_text() for p in (Path(__file__).parents[1] / "comfy_modal" / "studio" / "graphs").glob("*.py"))))
     assert added <= seal.SEALED_CLASSES, added - seal.SEALED_CLASSES  # graphs a sample may not reach yet
-    g = {**samples()["render krea2"], "99": {"class_type": "ImageScale", "inputs": {}}}
-    assert seal.unlisted(g) == ["ImageScale"]
+    g = {**samples()["render krea2"], "99": {"class_type": "ImageCrop", "inputs": {}}}
+    assert seal.unlisted(g) == ["ImageCrop"]
     assert seal.unlisted({"1": {"class_type": "SaveImage"}, "2": {"class_type": "PreviewImage"}}) == ["PreviewImage", "SaveImage"]
 
 

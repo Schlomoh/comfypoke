@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 from urllib.parse import urlsplit
 
@@ -28,7 +29,7 @@ MAX_BODY = config.STUDIO_MAX_BODY_MB * 2**20
 # Script from this origin only, nothing sent anywhere else, never framed. fetch() of a data: URL turns a mask's base64
 # into a Blob (features/edit/mask.ts); style-src keeps 'unsafe-inline' for the style attributes React writes.
 HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
                                "connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; "
                                "form-action 'self'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -70,11 +71,26 @@ async def read(request: Request, cap: int) -> bytes:
     return bytes(data)
 
 
+def _whole(text: str) -> int:
+    n = int(text)
+    if abs(n) > 2**64:  # past every field, and past what a float can hold
+        raise ValueError("a number is out of range")
+    return n
+
+
+def _real(text: str) -> float:
+    n = float(text)  # also NaN and Infinity, which json would take
+    if not math.isfinite(n):
+        raise ValueError("a number is out of range")
+    return n
+
+
 async def json_body(request: Request, cap: int = MAX_BODY) -> dict:
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "send the body as application/json")
     try:
-        body = json.loads(await read(request, cap))
+        body = json.loads(await read(request, cap), parse_int=_whole, parse_float=_real, parse_constant=_real)
+        json.dumps(body, ensure_ascii=False).encode()  # half a character pair ("\\ud800"): no answer could repeat it
     except (ValueError, RecursionError):  # RecursionError: nested past Python's limit
         raise HTTPException(400, "the body is not JSON")
     if not isinstance(body, dict):

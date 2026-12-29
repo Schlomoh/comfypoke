@@ -33,7 +33,7 @@ explains where things are and how to change them without breaking the deployment
   opens the prompt's images before ComfyUI sees them and seals every image frame before it leaves,
   so the studio holds ciphertext and no key. A new graph that carries an image must carry it in a
   `StudioImageBase64` node, the only one the worker opens, and output only through
-  `SaveImageWebsocket`: the worker refuses a keyed graph with any other output node, and passes back
+  `SaveImageWebsocket` or, for a clip, `StudioVideoOutput`: the worker refuses a keyed graph with any other output node, and passes back
   only the message types the studio reads. The GUI's prompts carry no key and are not encrypted.
 - Custom nodes in `comfy_nodes/` run inside ComfyUI in the containers. They cannot import
   `comfy_modal`, so everything they need arrives through environment variables. The contract is
@@ -79,9 +79,9 @@ explains where things are and how to change them without breaking the deployment
   running server with `GET /api/object_info/<NodeType>`. A wrong order does not error: the GUI shows
   the values under the wrong widgets and the API prompt sends them to the wrong inputs.
 - Studio: its graphs are `comfy_modal/studio/graphs/` (`models.py` the families and files, `parts.py` what every graph is
-  built from, `renders.py` and `people.py` the graphs), built with `comfy_modal/studio/graph.py`: `G.add` hands out node ids,
+  built from, `renders.py`, `people.py` and `video.py` the graphs), built with `comfy_modal/studio/graph.py`: `G.add` hands out node ids,
   so no id means anything. A node the studio watches carries a `stage` (what the phone shows while it runs) or a
-  `role` (`sampler`, `dresser`, `swapper`, `upscaler`, `output`) in its `_meta`; the API and the mock read those
+  `role` (`sampler`, `dresser`, `swapper`, `upscaler`, `output`, `clip`) in its `_meta`; the API and the mock read those
   back. A model family (encoder, VAE, sampling) is one entry in `FAMILIES`; a file tested with the studio goes in
   `VERIFIED` with its settings; a model file format is one entry in `LOADERS` plus its node pack.
 - Tests: `uv run pytest -q tests` builds every graph (`tests/samples.py`) and checks it against ComfyUI's node

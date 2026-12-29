@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from ... import config
 from .. import graphs
-from . import images, inputs
+from . import images, inputs, video
 from .runner import start
 
 router = APIRouter()
@@ -25,7 +25,7 @@ async def models():
     files = dict.fromkeys([*graphs.VERIFIED, *graphs.catalog_files(), *await _uploads("diffusion_models", graphs.MODEL_EXTENSIONS)])
     listed = sorted((graphs.describe(f) for f in files), key=lambda m: (not m["verified"], m["file"].lower()))
     return {"models": listed, "families": [{"id": k, **{x: f[x] for x in ("label", "steps", "cfg")}} for k, f in graphs.FAMILIES.items()],
-            "loras": await _uploads("loras")}
+            "loras": await _uploads("loras"), "video": video.offered()}
 
 
 @router.post("/api/generate")
@@ -102,10 +102,10 @@ async def inpaint(request: Request):
         raise HTTPException(400, f"malformed image, mask or number: {e}")
     if (mw, mh) != (w, h):
         raise HTTPException(400, f"the mask is {mw}×{mh} and the image {w}×{h}; they must match")
-    text = str(body.get("prompt", "")).strip()
+    text = inputs.text(body, "prompt")
     if not text:
         raise HTTPException(400, "say what goes inside the mask")
-    target = str(body.get("target", "")).strip()[:200]
+    target = inputs.text(body, "target")[:200]
     dresser = inputs.model_pass(body.get("dresser"), text, seed, "the repaint")
     if dresser["family"] != "zimage":
         raise HTTPException(400, "a repaint is drawn by a Z-Image model: its controlnet inpaints")

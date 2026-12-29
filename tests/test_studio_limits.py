@@ -1,13 +1,14 @@
 """comfy_modal/studio/api: bodies, jobs and the image cache stay inside the one container's memory, bad input is a
 400 rather than a 500, and no key means no API (security review S6, S9, S10, S15)."""
 import asyncio
+import json
 from unittest import mock
 
 import pytest
 from fastapi import HTTPException
 
 from comfy_modal import config
-from tests.test_studio_gate import SELF, client, gate, images, inputs, jobs, runner
+from tests.test_studio_gate import SELF, client, gate, images, inputs, jobs, runner, upload
 
 GOOD = {"unet": "z_image_turbo_bf16.safetensors", "prompt": "a cat"}
 
@@ -62,6 +63,44 @@ def test_bad_render_input_is_a_400(bad):
     with pytest.raises(HTTPException) as e:
         inputs.params({**GOOD, **bad})
     assert e.value.status_code == 400
+
+
+HALF, HUGE = "\ud800", 10**400
+
+
+def _start(route, bad):
+    """The answer of a route to a body that is fine but for `bad`, and how many jobs it started."""
+    ref = upload(1024, 1024)
+    body = {**GOOD, "key": {"key": "k", "kid": images.TRANSPORT_KID}, "image": ref, "mask": ref, "seconds": 5, "quality": "fast",
+            "text": "a cat", "dresser": GOOD, **bad}
+    with mock.patch.object(runner, "_run", mock.AsyncMock()), mock.patch.object(runner.awake, "hold"), mock.patch.dict(jobs.jobs, clear=True):
+        r = client().post(f"/api/{route}", content=json.dumps(body), headers={"Origin": SELF, "Content-Type": "application/json"})
+        return r, len(jobs.jobs)
+
+
+@pytest.mark.parametrize("route, good", [
+    ("generate", {}), ("generate", {"finish": {**GOOD, "denoise": 0.3}}), ("generate", {"face_pass": 0.3}), ("animate", {}), ("inpaint", {"target": "hat"}),
+    ("mask", {}), ("body", {}), ("upscale", {}), ("upscale", {"retouch": {**GOOD, "denoise": 0.3}}),
+])
+def test_the_bodies_below_are_fine_but_for_the_one_value(route, good):
+    r, started = _start(route, good)
+    assert r.status_code == 200 and started == 1, r.text
+
+
+@pytest.mark.parametrize("route, bad", [
+    ("generate", {"prompt": HALF}), ("generate", {"negative": HALF}), ("generate", {"unet": HALF + ".safetensors"}),
+    ("generate", {"loras": [{"name": HALF, "strength": 1}]}), ("animate", {"loras": [{"name": HALF, "strength": 1}]}),
+    ("inpaint", {"target": HALF}), ("mask", {"text": HALF}),
+    ("generate", {"steps": HUGE}), ("generate", {"cfg": HUGE}), ("generate", {"face_pass": HUGE}), ("generate", {"width": float("inf")}),
+    ("generate", {"loras": [{"name": "a", "strength": HUGE}]}), ("generate", {"finish": {**GOOD, "denoise": HUGE}}),
+    ("upscale", {"megapixels": HUGE}), ("upscale", {"retouch": {**GOOD, "denoise": HUGE}}),
+    ("mask", {"points": {"positive": [{"x": float("inf"), "y": 1}]}}), ("body", {"box": [0, 0, float("inf"), 1]}),
+    ("generate", {"prompt": []}), ("animate", {"prompt": False}), ("animate", {"sound": 0}), ("animate", {"keep": {}}),
+    ("inpaint", {"prompt": False}), ("inpaint", {"target": {}}), ("mask", {"text": False}),
+])
+def test_no_route_starts_a_job_on_a_value_no_field_holds(route, bad):
+    r, started = _start(route, bad)
+    assert r.status_code == 400 and not started, r.text
 
 
 def test_good_render_input_passes():
