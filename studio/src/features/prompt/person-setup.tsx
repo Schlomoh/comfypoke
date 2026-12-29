@@ -7,7 +7,7 @@ import { useCatalog } from "@/data/queries";
 import { resolve } from "@/domain/looks/catalog";
 import { setGender, withPerson } from "@/domain/people/cast";
 import { GENDERS } from "@/domain/presets/gender";
-import { SIDES, type Depth, type Person } from "@/domain/recipe/recipe";
+import { amongOthers, SIDES, type Depth, type Person } from "@/domain/recipe/recipe";
 import { CharacterLoras } from "@/features/prompt/character-loras";
 import { FaceRow } from "@/features/prompt/face-row";
 import { setupOpenAtom } from "@/features/prompt/state";
@@ -18,7 +18,7 @@ import { Heading, Note } from "@/ui/text";
 
 const DEPTHS: Depth[] = ["auto", "front", "back"];
 
-function Placement({ person }: { person: Person }) {
+function Placement({ person, others }: { person: Person; others: boolean }) {
   const setRecipe = useSetAtom(recipeAtom);
   const set = (change: (p: Person) => Person) => setRecipe((r) => withPerson(r, person.id, change));
   return (
@@ -32,7 +32,9 @@ function Placement({ person }: { person: Person }) {
         onChange={(depth) => set((p) => ({ ...p, depth }))}
       />
       <Note>
-        {person.side.length ? "Others can share the same spot." : "No side picked: placed anywhere."}
+        {others && "With others in the picture, the side tells whose face a photo or the face pass is for."}
+        {!others &&
+          (person.side.length ? "Others can share the same spot." : "No side picked: placed anywhere.")}
       </Note>
     </div>
   );
@@ -59,7 +61,7 @@ function useSummary(person: Person) {
     person.gender,
     person.face ? "face photo" : "no face photo",
     loras ? `${loras} LoRA${loras === 1 ? "" : "s"}` : "",
-    recipe.cast.length > 1 ? place || "placed anywhere" : "",
+    recipe.cast.length > 1 || amongOthers(recipe) ? place || "placed anywhere" : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -73,7 +75,9 @@ export function PersonSetup({ person }: { person: Person }) {
       <GenderPicker person={person} />
       <FaceRow key={person.id} person={person} />
       {person.savedId && <CharacterLoras person={person} />}
-      {recipe.cast.length > 1 && <Placement person={person} />}
+      {(recipe.cast.length > 1 || amongOthers(recipe)) && (
+        <Placement person={person} others={amongOthers(recipe)} />
+      )}
     </Disclosure>
   );
 }

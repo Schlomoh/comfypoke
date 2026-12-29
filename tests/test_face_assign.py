@@ -51,3 +51,16 @@ def test_levels_mark_whose_face_and_number_the_rest():
     assert levels([], 0) == []
     assert levels([None] * 4, 8) == [5, 6, 7, 8, 9, 10, 0, 0]  # a crowd: the faces past TOP are left out
     assert assign_mod.TOP * assign_mod.LEVEL <= 255
+
+
+def test_among_others_the_side_says_whose_face():
+    beside = assign_mod.beside
+    faces = [(100, 90), (400, 100), (800, 95), (950, 20)]  # x of the center, height; the last one far behind
+    assert beside(faces, "left", 1000) == 0
+    assert beside(faces, "center", 1000) == 1
+    assert beside(faces, "right", 1000) == 2  # not the small one behind, though it is further right
+    assert beside([(300, 50)], "right", 1000) == 0  # the only face is theirs
+    assert beside([(200, 40), (600, 120)], "left", 1000) == 0  # further back than a child in front, and still theirs
+    assert beside([(480, 40), (700, 120)], "center", 1000) == 0
+    assert beside([(80, 12), (520, 90), (800, 100)], "left", 1000) == 1  # a speck in the crowd is not them
+    assert beside([], "left", 1000) is None

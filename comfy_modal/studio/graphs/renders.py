@@ -10,8 +10,9 @@ def graph(family: str, unet: str, text: str, negative: str, width: int, height: 
           face_pass: float | None = None, face_people: list[dict] | None = None, face_at: dict | None = None) -> dict:
     """A render. With `finish` (family, unet, text, negative, steps, cfg, loras, denoise) another model goes over the
     whole image lightly afterwards; with `face` (a base64 photo) the head swap runs last, on the last pass's model, on the
-    largest face or with `face_at` (slot and people, as StudioFaceMask takes them) one person's of several; without one
-    `face_pass` (a strength) redraws the face with it: each person's of `face_people` with their own, or the largest."""
+    largest face or with `face_at` (slot and people, as StudioFaceMask takes them) one person's of several, or with its `side`
+    that of the one person among others; without one `face_pass` (a strength) redraws the face with it: each person's of
+    `face_people` with their own, or the same one face."""
     g = G()
     b = _base(g, family, unet, text, negative, cfg, loras)
     latent = g.add(FAMILIES[family]["latent"], width=width, height=height, batch_size=1)
@@ -27,7 +28,8 @@ def graph(family: str, unet: str, text: str, negative: str, width: int, height: 
     elif face_pass:
         last = finish or {"family": family, "steps": steps, "cfg": cfg, "negative": negative}
         out = (_facepasses(g, b, last, out, seed, face_pass, face_people) if face_people
-               else _facepass(g, b, last["family"], out, seed, last["steps"], last["cfg"], face_pass, _face(g, out)))
+               else _facepass(g, b, last["family"], out, seed, last["steps"], last["cfg"], face_pass,
+                              _face(g, out, **(face_at or {}))))
     _save(g, out)
     return g.prompt()
 

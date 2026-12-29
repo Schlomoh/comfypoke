@@ -6,10 +6,12 @@ import { useCatalog } from "@/data/queries";
 import { runCount } from "@/domain/recipe/batch";
 import { asWritten } from "@/domain/recipe/compose";
 import { marking } from "@/domain/recipe/marked";
+import { inUse } from "@/domain/recipe/recipe";
 import { subjects } from "@/domain/recipe/references";
 import { pictured, script, untold } from "@/domain/recipe/script";
 import { copyPrompt } from "@/features/prompt/copy";
 import { Marked } from "@/features/prompt/marked";
+import { Wording } from "@/features/prompt/wording";
 import { useTriggers } from "@/state/recipe";
 import { layerAtom, recipeAtom, startAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -111,6 +113,7 @@ export function ClipPrompt() {
       ) : (
         <ByHand text={written} images={images} put={put} />
       )}
+      {inUse(recipe).picture && <Wording />}
     </section>
   );
 }

@@ -13,7 +13,7 @@ describe("example", () => {
     const p = r.cast[0];
     expect([p.who, p.look, r.scene.where, r.scene.shot].map((xs) => xs.length)).toEqual([1, 1, 1, 1]);
     expect(p.who[0].t).toBe("in her early twenties");
-    expect(compose(r, NO_TRIGGERS)).toMatch(/^A woman, in her early twenties/);
+    expect(compose(r, NO_TRIGGERS)).toMatch(/^Full body shot\. A woman in her early twenties/);
   });
   it("leaves a row its catalog has nothing for empty", () => {
     expect(example(EMPTY, NO_PRESETS).cast[0].who).toEqual([]);

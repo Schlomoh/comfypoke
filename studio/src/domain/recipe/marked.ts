@@ -6,6 +6,9 @@ const CLOSE = "\u0002";
 
 export const marked = (texts: string[]) => `${OPEN}${texts.join(" / ")}${CLOSE}`;
 
+/** A picked phrase without what marks it, to look at how it begins. */
+export const unmarkedText = (text: string) => (text.startsWith(OPEN) ? text.slice(1) : text);
+
 /** A phrase as compose picks it, with every version when there are some. */
 export const marking = (p: Phrase) => (p.versions.length ? marked([p.t, ...p.versions]) : p.t);
 

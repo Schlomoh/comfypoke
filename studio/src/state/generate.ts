@@ -14,7 +14,7 @@ import { resolve } from "@/domain/looks/catalog";
 import { ownedBy, runnable, triggersOf } from "@/domain/looks/loras";
 import { toPass } from "@/domain/looks/setup";
 import { faceFor, inPicture } from "@/domain/people/cast";
-import { facePeople, referenceAt } from "@/domain/people/face";
+import { facePeople, referenceAt, sideOf, toPlace, unplaced } from "@/domain/people/face";
 import { plan, runCount, summary } from "@/domain/recipe/batch";
 import { compose } from "@/domain/recipe/compose";
 import { DRAFT_MP, legacyUnet, size, type Recipe } from "@/domain/recipe/recipe";
@@ -42,10 +42,16 @@ export function useRenderTime() {
 }
 
 /** Why Generate cannot run, in a few words, or null when it can. */
-function blockedBy(recipe: Recipe, catalog: ReturnType<typeof useCatalog>, prompt: string) {
+function blockedBy(
+  recipe: Recipe,
+  catalog: ReturnType<typeof useCatalog>,
+  { prompt, last }: { prompt: string; last?: string },
+) {
   if (!catalog.catalog.models.length) return catalog.error ? "model list unavailable" : "loading models…";
-  if (!resolve(recipe, catalog.catalog).family) return "pick a family for this model";
-  return prompt ? null : "add a phrase to generate";
+  const family = resolve(recipe, catalog.catalog).family?.id;
+  if (!family) return "pick a family for this model";
+  if (!prompt) return "add a phrase to generate";
+  return unplaced(recipe, FACE_FAMILIES.includes(last ?? family) && !!faceFor(recipe));
 }
 
 export type Generate = ReturnType<typeof useGenerate>;
@@ -70,7 +76,7 @@ export function useGenerate() {
   const runs = runCount(recipe);
   const seconds = each == null ? null : each * runs;
   const aspect = size(recipe.aspect, recipe.draft ? Math.min(recipe.mp, DRAFT_MP) : recipe.mp);
-  const blocked = blockedBy(recipe, catalog, prompt);
+  const blocked = blockedBy(recipe, catalog, { prompt, last: finishing ? finishing.family : undefined });
 
   /** One job per version and seed of `r`, sharing a batch; a draft renders small, `from` is the draft made big. */
   const send = async (
@@ -125,6 +131,7 @@ export function useGenerate() {
       };
       for (const [i, run] of jobs.entries()) {
         const people = await peopleOf(run.recipe);
+        const them = toPlace(run.recipe, !!face);
         const started = await generate(
           {
             unet: r.unet,
@@ -142,6 +149,7 @@ export function useGenerate() {
             // more people than the pass tells apart: none, rather than every face redrawn with everyone's LoRAs
             face_pass: inPicture(run.recipe).length > 1 && !people ? null : r.facePass, // skipped under a face photo
             reference_at: face ? referenceAt(run.recipe) : null, // whose head the photo goes on
+            ...(them ? { face_side: sideOf(them) } : {}),
           },
           {
             recipe: run.recipe,

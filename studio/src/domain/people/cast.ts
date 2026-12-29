@@ -111,6 +111,7 @@ export const setGender = (r: Recipe, id: string, g: Gender) =>
 export const inPicture = (r: Recipe) =>
   r.cast.filter(
     (c) =>
+      (r.wording === 2 && c.face) || // with a photo alone too: it is theirs that is wanted
       PERSON_ROWS.some((row) => c[row.id].some((p) => p.on && p.t.trim())) ||
       r.together.some((i) => i.on && i.t.trim() && involves(i, c.id)),
   );

@@ -44,7 +44,15 @@ export const newPerson = (name: string): Person => ({
   wear: [],
   doing: [],
 });
-const emptyScene = (): Scene => ({ name: "", savedId: null, where: [], shot: [], style: [], extra: [] });
+const emptyScene = (): Scene => ({
+  name: "",
+  savedId: null,
+  others: [],
+  where: [],
+  shot: [],
+  style: [],
+  extra: [],
+});
 
 export const ASPECTS = [
   { label: "1:1", w: 1, h: 1 },
@@ -91,6 +99,9 @@ export function fromSize(width: number, height: number) {
 }
 
 export type Recipe = {
+  // how the rows become sentences (compose.ts). 2: the look and framing first. Without it as they were before, so that an
+  // old recipe still makes its picture
+  wording?: 1 | 2;
   cast: Person[];
   scene: Scene;
   together: Interaction[];
@@ -166,6 +177,8 @@ export function inUse(r: Recipe) {
   const rows = clip && (r.video.written ?? null) === null; // written by hand, no row is read
   return { clip, rows, picture: !clip || (rows && !startOf(r.video)) };
 }
+/** Whether there is somebody besides the cast: people told of in a few words, with no tab of their own. */
+export const amongOthers = (r: Recipe) => (r.scene.others ?? []).some((p) => p.on && p.t.trim());
 /** The seeds of the mode it is in, and the recipe with them changed. */
 export const seedsOf = (r: Recipe) => {
   const { seed, count } = inUse(r).clip ? r.video : r;
@@ -182,6 +195,7 @@ export const FACE_PASS = { min: 0.15, max: 0.6, default: 0.35 };
 export type UpscaleSettings = { auto: boolean; megapixels: number; prompt: string; denoise: number };
 
 export const EMPTY: Recipe = {
+  wording: 2,
   cast: [{ ...newPerson("Person 1"), id: "p1" }],
   scene: emptyScene(),
   together: [],

@@ -116,6 +116,15 @@ def reference_at(raw) -> dict | None:
     return {"slot": slot, "people": json.dumps(sides)}
 
 
+def face_side(raw) -> dict | None:
+    """Where the one person stands whose face is meant, in a picture with others in it, as StudioFaceMask takes it."""
+    if not raw:
+        return None
+    if raw not in SIDES:
+        raise HTTPException(400, "face_side is left, center or right")
+    return {"side": raw}
+
+
 def face_people(raw) -> list[dict] | None:
     """The people of a picture for the face pass, each with their description, own LoRAs, where they stand and maybe a
     face photo (graphs._facepasses); None for one person, whose face pass is the largest face with the whole prompt."""

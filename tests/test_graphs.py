@@ -122,6 +122,12 @@ def test_head_swap_takes_the_head_around_a_face_not_any_head():
 
 
 
+def test_among_others_every_look_for_the_face_goes_by_side():
+    for name, side in (("render face among others", "left"), ("render face pass among others", "right")):
+        found = [n["inputs"] for n in GRAPHS[name].values() if n["class_type"] == "StudioFaceMask"]
+        assert found and all(i.get("side") == side for i in found), name  # one without it would take the largest face
+
+
 def _strings(x):
     if isinstance(x, str):
         yield x

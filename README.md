@@ -157,8 +157,9 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   Section presets and LoRA trigger words are shared by all workspaces. A library from before
   workspaces moves into one called Default the first time the new version opens.
 - The prompt is the people in the picture (one to five tabs) and its scene. A person has the rows
-  Who, Look, Wearing and Doing, plus Side and Depth once there are two or more; the scene has
-  Where, Shot, Style and Extra (verbatim). A row holds phrases, one idea each, and tapping a phrase
+  Who, Look, Wearing and Doing, plus Side and Depth once there are two or more or somebody in
+  Others; the scene has Others (anybody else there, in a few words, with no tab of their own; a face
+  photo or face pass then needs a side), Where, Shot, Style and Extra (verbatim). A row holds phrases, one idea each, and tapping a phrase
   or "+ add" opens that row's sheet: every phrase as a card (switch it off, edit it, remove it,
   drag it by its handle: the prompt says them in that order), and a picker pinned at the bottom
   with the presets in subcategories (women, real-life scenes, underwear and lingerie campaigns)

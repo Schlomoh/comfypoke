@@ -45,7 +45,7 @@ describe("which rows a Generate reads", () => {
   it("puts what moves after the picture in a clip from words", () => {
     const r = video();
     expect(compose(r, NONE)).toBe(
-      "A woman, freckled, wearing a red coat. In a street at night. She turns around.",
+      "A woman, freckled. She wears a red coat. In a street at night. She turns around.",
     );
     expect(runCount(r)).toBe(4);
   });

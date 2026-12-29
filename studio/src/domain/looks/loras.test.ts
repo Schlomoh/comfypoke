@@ -57,8 +57,8 @@ describe("triggers", () => {
   it("puts a character's trigger into that person's words", () => {
     const p = { ...newPerson("Mia"), savedId: "mia", wear: [phrase("a red coat")] };
     const prompt = compose({ ...EMPTY, cast: [p] }, { lead: ["grainy film"], of: { mia: ["m1a woman"] } });
-    expect(prompt).toBe("grainy film. A m1a woman, wearing a red coat.");
-    expect(compose({ ...EMPTY, cast: [p] }, NO_TRIGGERS)).toBe("A woman, wearing a red coat.");
+    expect(prompt).toBe("grainy film. A m1a woman. She wears a red coat.");
+    expect(compose({ ...EMPTY, cast: [p] }, NO_TRIGGERS)).toBe("A woman. She wears a red coat.");
   });
 });
 
