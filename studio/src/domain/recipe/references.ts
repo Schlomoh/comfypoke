@@ -21,6 +21,16 @@ export const ofSomebody = (use: Reference["use"]) => use === "person" || use ===
 export const whose = ({ cast }: Recipe, ref: Reference): Person | undefined =>
   cast.find((c) => c.id === ref.who);
 
+/** The references after people were replaced. A person's id is a place in the cast, the same in every recipe for the first
+ * one, and says nothing of who is there: a reference goes along with a saved character, and is asked about otherwise. */
+export const rehomed = (refs: Reference[], was: readonly Person[], now: readonly Person[]) =>
+  refs.map((x) => {
+    const them = was.find((c) => c.id === x.who);
+    if (them && now.includes(them)) return x;
+    const same = them?.savedId && now.find((c) => c.savedId === them.savedId);
+    return { ...x, who: same ? same.id : null };
+  });
+
 /** What each kind but a person is called and what of it stays, for H3. */
 const KINDS = {
   outfit: ["the outfit", "fully_preserved - its cut, colors and materials are retained"],

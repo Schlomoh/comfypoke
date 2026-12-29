@@ -10,7 +10,7 @@ import { errorText } from "@/domain/format";
 import { placeIn } from "@/domain/library/lineage";
 import { isPicture, withUpscales, type Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import { EMPTY, fromSize, legacyUnet, phrase, type Recipe } from "@/domain/recipe/recipe";
+import { EMPTY, fromSize, legacyUnet, phrase, startOf, type Recipe } from "@/domain/recipe/recipe";
 import {
   animated,
   clipReused,
@@ -96,7 +96,12 @@ export function useImageActions() {
     if (!catalog.video) return;
     if (!isPicture(r)) return notify("A clip starts from an image, not from another clip.");
     const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
-    if (before.mode === "video" && before.video.start === r.id && tab === "prompt" && !store.get(viewerAtom))
+    if (
+      before.mode === "video" &&
+      startOf(before.video) === r.id &&
+      tab === "prompt" &&
+      !store.get(viewerAtom)
+    )
       return;
     setRecipe((x) => animated(x, r.id));
     store.set(focusAtom, r.id);

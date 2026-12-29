@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
+import { replaceOwner } from "@/domain/people/cast";
 import { checkpointOf, checkpointsFor, clipBlocked, sampling, withCheckpoint } from "@/domain/recipe/clip";
 import { H3 } from "@/domain/recipe/h3.fixture";
 import { EMPTY, inUse, withReferences, type Recipe } from "@/domain/recipe/recipe";
@@ -18,6 +19,7 @@ import {
 
 const words = EMPTY.video;
 const files = (referenced: boolean) => checkpointsFor({ ...words, referenced }, H3).map((m) => m.file);
+const whoIn = (r: Recipe) => r.video.refs.map((x) => x.who);
 describe("its checkpoint", () => {
   it("is another than a clip from words has, each kept apart", () => {
     const v = withReferences(withCheckpoint(words, H3, "remix_h3_turbo.safetensors"), true);
@@ -69,11 +71,17 @@ describe("putting it in and taking it back", () => {
     ]);
     expect(referring(two, "c.png").video.refs[2]).toMatchObject({ use: "place", who: null });
   });
-  it("asks again whose it is when another cast comes in with an image", () => {
-    const now = clip([ref("person"), ref("outfit", { who: "jen" })], { cast: [mia, jen] });
-    const refs = (cast: Recipe["cast"]) => imageReused(now, { ...EMPTY, cast }).video.refs.map((x) => x.who);
-    expect(refs([mia, jen])).toEqual(["mia", "jen"]);
-    expect(refs([{ ...mia, name: "Bob" }])).toEqual([null, null]); // the same id, another person
+  it("goes along with a saved character and asks again about anybody else", () => {
+    const ann = { ...jen, id: "p1", savedId: "ann" };
+    const now = clip([ref("person"), ref("outfit", { who: "p1" })], { cast: [mia, ann] });
+    const other = { ...EMPTY, cast: [{ ...mia }, { ...ann, id: "p7" }] };
+    expect(whoIn(imageReused(now, other))).toEqual([null, "p7"]); // the same id and name say nothing of who it is
+    const still = { ...now, video: { ...now.video, referenced: false, start: "img" } };
+    const reusedClip = clipReused(other, { seed: 1, recipe: still, video: { seconds: 5 } } as Render);
+    expect(whoIn(reusedClip)).toEqual([null, "p7"]); // from an image, the people written now stay
+    const bob = { ...ann, name: "Bob", savedId: "bob" };
+    expect(whoIn(replaceOwner(now, "p1", bob))).toEqual(["mia", null]);
+    expect(whoIn(replaceOwner(now, "p1", { ...ann, name: "Ann B." }))).toEqual(["mia", "p1"]);
   });
   it("is somebody's as soon as it is put to such a use", () => {
     const one = referring({ ...EMPTY, cast: [mia, jen] }, "a.png");

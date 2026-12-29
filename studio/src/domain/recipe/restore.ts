@@ -2,30 +2,24 @@
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
 import { inUse, withReferences, type Recipe, type Reference } from "@/domain/recipe/recipe";
-import { ofSomebody } from "@/domain/recipe/references";
+import { ofSomebody, rehomed } from "@/domain/recipe/references";
 
 /** The recipe with what a clip was made with. Only what it was made of comes back: from an image, the people and the scene
  * written now stay; from references they are part of it, also under a prompt by hand. The image settings always stay. */
 export function clipReused(now: Recipe, clip: Render): Recipe {
   const { video, cast, scene, together } = parseRecipe(clip.recipe);
-  return {
-    ...now,
-    mode: "video",
-    video: { ...video, seed: clip.seed, count: 1 },
-    ...(video.referenced || inUse({ ...now, mode: "video", video }).picture ? { cast, scene, together } : {}),
-  };
+  const next = { ...now, mode: "video" as const, video: { ...video, seed: clip.seed, count: 1 } };
+  if (video.referenced || inUse(next).picture) return { ...next, cast, scene, together };
+  return { ...next, video: { ...next.video, refs: rehomed(video.refs, cast, now.cast) } };
 }
 
-/** An image's recipe as it goes into the editor: what the next clip is set to, and the album worked in, stay. A reference
- * of somebody who is not in it asks again whose it is: a first person has the same id in every recipe. */
-export function imageReused(now: Recipe, image: Recipe): Recipe {
-  const stays = (id: string | null) => {
-    const [was, is] = [now, image].map((r) => r.cast.find((c) => c.id === id));
-    return !!was && was.name === is?.name && was.savedId === is.savedId;
-  };
-  const refs = now.video.refs.map((x) => (stays(x.who) ? x : { ...x, who: null }));
-  return { ...image, mode: "image", video: { ...now.video, refs }, album: now.album };
-}
+/** An image's recipe as it goes into the editor: what the next clip is set to, and the album worked in, stay. */
+export const imageReused = (now: Recipe, image: Recipe): Recipe => ({
+  ...image,
+  mode: "image",
+  video: { ...now.video, refs: rehomed(now.video.refs, now.cast, image.cast) },
+  album: now.album,
+});
 
 /** The next clip taking something from an image, a person to begin with; one it takes from already is there once. */
 export const referring = (now: Recipe, image: string): Recipe => ({

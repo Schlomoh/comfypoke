@@ -6,6 +6,7 @@ import type { Gender } from "@/domain/presets/gender";
 import { regender } from "@/domain/presets/index";
 import { onto } from "@/domain/recipe/compose";
 import type { Interaction, Person, Phrase, Recipe, Scene } from "@/domain/recipe/recipe";
+import { rehomed } from "@/domain/recipe/references";
 import {
   CLIP_ROWS,
   PERSON_ROWS,
@@ -54,7 +55,9 @@ export function withPerson(r: Recipe, id: string, change: (p: Person) => Person)
 /** Puts back a whole person or scene, as it was: Undo of a switch or a discard. */
 export function replaceOwner(r: Recipe, key: Key, o: Owner): Recipe {
   if (key === "scene") return isPerson(o) ? r : { ...r, scene: o };
-  return isPerson(o) ? withPerson(r, key, () => o) : r;
+  if (!isPerson(o)) return r;
+  const next = withPerson(r, key, () => o);
+  return { ...next, video: { ...r.video, refs: rehomed(r.video.refs, r.cast, next.cast) } };
 }
 
 /** Renames a person or the scene; the name never goes into the prompt. */

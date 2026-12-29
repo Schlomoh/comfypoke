@@ -37,10 +37,14 @@ export function SavedList({
   const label = kind === "person" ? o.name : "This scene";
 
   const use = (x: Saved) => {
+    const { refs } = recipe.video; // whose they are goes with the person who was here
     setRecipe((r) => replaceOwner(r, tab, adoptSaved(o, kind, x)));
     onUsed();
     notify(kind === "person" ? `${o.name} is now ${x.name}` : `Using the scene “${x.name}”`, {
-      action: { label: "Undo", run: () => setRecipe((r) => replaceOwner(r, tab, o)) },
+      action: {
+        label: "Undo",
+        run: () => setRecipe((r) => ({ ...replaceOwner(r, tab, o), video: { ...r.video, refs } })),
+      },
     });
   };
 
