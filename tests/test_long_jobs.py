@@ -3,7 +3,6 @@ runs (comfy_modal/comfy.py frames, studio/api/runner.py, studio/api/awake.py).""
 import asyncio
 import time
 import types
-from pathlib import Path
 from unittest import mock
 
 import aiohttp
@@ -23,8 +22,30 @@ def test_frames_says_when_it_is_quiet_and_goes_on():
         closed = types.SimpleNamespace(type=aiohttp.WSMsgType.CLOSED)
         ws = types.SimpleNamespace(receive=mock.AsyncMock(side_effect=[asyncio.TimeoutError, text, asyncio.TimeoutError, text, closed]))
         waiting = mock.AsyncMock(side_effect=[True, False])  # the second quiet spell is while it runs: nothing is said
-        assert [m async for m in comfy.frames(ws, 5, waiting)] == [None, text, text]
-        assert ws.receive.await_args.kwargs == {"timeout": 5}
+        life = types.SimpleNamespace(heard=0)
+        assert [m async for m in comfy.frames(ws, waiting, life)] == [None, text, text]
+        assert ws.receive.await_args.kwargs == {"timeout": config.QUEUE_BEAT_SECONDS} and time.time() - life.heard < 5
+    asyncio.run(main())
+
+
+def test_behind_a_wedged_prompt_it_stops_saying_so():
+    async def main():
+        said, life = [], types.SimpleNamespace(heard=time.time())
+
+        async def silence(timeout):
+            await asyncio.sleep(0.02)
+            raise asyncio.TimeoutError
+        with mock.patch.object(config, "WORKER_TIMEOUT_SECONDS", 0.1), mock.patch.object(comfy, "pending", mock.AsyncMock(return_value=["p"])):
+            frames = comfy.frames(types.SimpleNamespace(receive=silence), lambda: comfy.held_up(None, "", "p", life.heard), life)
+
+            async def listen():
+                async for m in frames:
+                    said.append(m)
+            try:
+                await asyncio.wait_for(listen(), 0.5)
+            except asyncio.TimeoutError:
+                pass
+        assert 1 <= len(said) <= 6  # for as long as the one ahead may be silent, and no longer: its own beat is no life
     asyncio.run(main())
 
 
@@ -41,11 +62,6 @@ def test_a_prompt_is_held_up_only_in_the_queue_behind_a_live_one():
     assert not held("waits", now - config.WORKER_TIMEOUT_SECONDS - 1)  # the one ahead is wedged
 
 
-def test_the_worker_says_queued_from_that():
-    source = (Path(__file__).parents[1] / "comfy_modal" / "worker.py").read_text()  # its run needs a GPU container
-    assert "comfy.held_up(s, BASE, pid, self.heard)" in source and 'yield ("queued", None)' in source and "self.heard = time.time()\n" in source
-
-
 def _worker(*scripts):
     """A worker whose runs, in the order they are called, each play a script: a number waits that long, the rest is sent."""
     left, called = list(scripts), []
@@ -55,6 +71,8 @@ def _worker(*scripts):
         for step in left.pop(0):
             if isinstance(step, (int, float)):
                 await asyncio.sleep(step)
+            elif isinstance(step, Exception):
+                raise step
             else:
                 yield step
     remote = lambda f: types.SimpleNamespace(aio=f)  # noqa: E731
@@ -155,3 +173,20 @@ def test_a_cancel_the_worker_missed_is_sent_again_while_it_waits():
             assert interrupt.await_count == 2 and not j.began
             await j.task
     asyncio.run(main())
+
+
+def test_a_job_cancelled_while_it_waits_to_try_again_does_not_run():
+    for wait in (0.01, 0.05):  # before the first attempt fails, and after
+        async def main():
+            w, called, _ = _worker([0.03, RuntimeError("WorkerUnavailable")], [RUNS, DONE])
+            j = jobs.Job({})
+            sleep = asyncio.sleep
+            with mock.patch.object(jobs, "worker", lambda: w), mock.patch.object(runner, "_dispatch", asyncio.Lock()), \
+                    mock.patch.object(runner.gpu, "job_ended"), mock.patch.dict(jobs.jobs, {j.id: j}, clear=True), \
+                    mock.patch.object(runner, "RETRY_SECONDS", 0.05):
+                j.task = asyncio.create_task(runner._run(j, {}, "key"))
+                await sleep(wait)
+                await runner.cancel(j.id)
+                await sleep(0.2)
+            assert j.events[-1] == ("failed", {"message": "cancelled"}) and len(called) == 1
+        asyncio.run(main())

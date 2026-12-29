@@ -210,11 +210,10 @@ class Worker:
                                 error = error.get("type") if isinstance(error, dict) else "invalid prompt"
                             yield _error(pid, json.dumps(error) + "\n" + json.dumps(errors), "ValidationError")
                             return
-                    async for m in comfy.frames(ws, config.QUEUE_BEAT_SECONDS, lambda: comfy.held_up(s, BASE, pid, self.heard)):
+                    async for m in comfy.frames(ws, lambda: comfy.held_up(s, BASE, pid, self.heard), self):
                         if m is None:  # waiting behind a long job must not read as a wedged worker (WORKER_TIMEOUT_SECONDS)
                             yield ("queued", None)
                             continue
-                        self.heard = time.time()
                         if m.type == aiohttp.WSMsgType.BINARY:
                             yield ("bytes", seal.seal_frame(key, m.data) if key else m.data)
                             continue

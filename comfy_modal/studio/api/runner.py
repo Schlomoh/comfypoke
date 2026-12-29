@@ -17,6 +17,7 @@ from . import awake, gpu, job
 
 STREAM_SECONDS = 100  # Modal ends any HTTP response at 150 s; ending it first lets EventSource resume cleanly
 PREVIEW, PNG = 1, 2  # ComfyUI's binary frame: event type PREVIEW_IMAGE, then 1 for a JPEG preview or 2 for the PNG
+RETRY_SECONDS = 3  # before the one retry on a fresh container
 _dispatch = asyncio.Lock()  # Worker.run calls start in submission order, as in gpu_relay
 
 router = APIRouter()
@@ -96,8 +97,11 @@ async def _run(j: job.Job, prompt: dict, key: str, queued: bool = True):
             except Exception as e:
                 if attempt == 2 or not _unavailable(e) or len(j.events) > 1:
                     raise
+                if j.cancelled:
+                    return j.end("failed", {"message": "cancelled"})
+                j.sent = False  # it waits for a turn again, and a cancel ends it here
                 logging.warning("studio: worker unavailable (%r), retrying once", e)
-                await asyncio.sleep(3)
+                await asyncio.sleep(RETRY_SECONDS)
     except Exception as e:
         logging.exception("studio: job %s failed", j.id)
         j.end("failed", {"message": f"GPU worker: {e}"})

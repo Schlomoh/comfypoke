@@ -43,20 +43,22 @@ def log_file(port: int) -> Path:
     return Path(config.COMFY_DIR, "user", f"comfyui_{port}.log")
 
 
-async def frames(ws, quiet: float, waiting):
-    """A ComfyUI websocket's messages until it closes, with None each time `quiet` seconds pass without one while
-    `waiting()` (async) says the prompt has not started."""
+async def frames(ws, waiting, worker):
+    """A ComfyUI websocket's messages until it closes, with None each time QUEUE_BEAT_SECONDS pass without one while
+    `waiting()` (async) says the prompt has not started. `worker.heard` is when ComfyUI last sent any run a message:
+    the None is ours, and is no sign of life."""
     import aiohttp
 
     while True:
         try:
-            m = await ws.receive(timeout=quiet)
+            m = await ws.receive(timeout=config.QUEUE_BEAT_SECONDS)
         except asyncio.TimeoutError:
             if await waiting():
                 yield None
             continue
         if m.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED):
             return
+        worker.heard = time.time()
         yield m
 
 
