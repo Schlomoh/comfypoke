@@ -256,14 +256,14 @@ async def spawn(ticket, url, folder, name):
 
 def found(link, token):
     """Civitai with a token only, and Hugging Face, each with one model whatever the link."""
-    if "civitai" in link:
+    if sources.site(link) == sources.CIVITAI:
         if not token:
             raise links.LinkError("it is not there, or the site wants a token for it, or refused the one it got")
-        return {"title": "Slow Walk · v2", "base": "MiniMax H3", "family": "h3", "triggers": ["sl0w walk"], "files": [
-            {"name": "slow_walk_v2.safetensors", "size": 2 * 10**9, "url": "https://civitai.com/api/download/models/1?fileId=1", "kind": "lora"}]}
+        return {"title": "Slow Walk · v2", "base": "MiniMax H3", "triggers": ["sl0w walk"], "files": [
+            {"name": "slow_walk_v2.safetensors", "size": 2 * 10**9, "url": "https://civitai.com/api/download/models/1?fileId=1", "kind": "lora", "family": "h3"}]}
     base = "Illustrious" if "sdxl" in link else ""
-    return {"title": "/".join(link.split("/")[-2:]), "base": base, "family": None, "triggers": [], "files": [
-        {"name": n, "size": size, "url": f"https://huggingface.co/a/b/resolve/main/{n}", "kind": kind}
+    return {"title": "/".join(link.split("/")[-2:]), "base": base, "triggers": [], "files": [
+        {"name": n, "size": size, "url": f"https://huggingface.co/a/b/resolve/main/{n}", "kind": kind, "family": sources.family(base or n)}
         for n, size, kind in (("krea2_mock_big.safetensors", 40 * 10**9, "checkpoint"), ("mock_fail.safetensors", 3 * 10**8, "lora"), ("mock_style.safetensors", 10**8, "lora"))]}
 
 

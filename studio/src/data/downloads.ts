@@ -6,7 +6,7 @@ import { api } from "@/data/api";
 import { noteDownloaded } from "@/data/db/lora-notes";
 import { useSpace } from "@/data/db/space";
 import { tokenFor } from "@/data/db/tokens";
-import { type Download, type Found, type Kind, type SourceFile } from "@/domain/looks/download";
+import { familyOf, type Download, type Found, type Kind, type SourceFile } from "@/domain/looks/download";
 
 const KEY = ["downloads"];
 const NONE: Download[] = [];
@@ -46,16 +46,17 @@ export function useFind() {
   });
 }
 
-export type Wanted = { file: SourceFile; kind: Kind; h3: boolean; family: string | null; trigger: string };
+export type Wanted = { file: SourceFile; kind: Kind; h3: boolean; trigger: string };
 
 /** Starts a download, and notes what is known of a LoRA under the name it will have. */
 export function useDownload() {
   const space = useSpace();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ file: { url, name }, kind, h3, family, trigger }: Wanted) => {
+    mutationFn: async ({ file, kind, h3, trigger }: Wanted) => {
+      const { url, name } = file;
       const started = await api.download({ url, name, kind, h3, token: await tokenFor(space, url) });
-      if (kind === "lora") await noteDownloaded(started.name, trigger.trim(), h3 ? "h3" : family);
+      if (kind === "lora") await noteDownloaded(started.name, trigger.trim(), familyOf(file, h3));
       return started;
     },
     onSettled: () => client.invalidateQueries({ queryKey: KEY }),

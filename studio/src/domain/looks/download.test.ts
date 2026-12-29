@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   doubts,
+  familyOf,
+  saving,
   progressSaid,
   share,
   siteOf,
@@ -10,14 +12,14 @@ import {
   type Found,
 } from "@/domain/looks/download";
 
-const found = (base: string, family: string | null): Found => ({
+const found = (base: string): Found => ({
   title: "x",
   base,
-  family,
   files: [],
   triggers: [],
 });
-const file = (gb: number) => ({
+const file = (gb: number, family: string | null = null) => ({
+  family,
   name: "x.safetensors",
   size: gb * 1e9,
   url: "",
@@ -66,14 +68,23 @@ describe("a model to download", () => {
       expect(siteOf(other)).toBeNull();
   });
   it("says what speaks against it", () => {
-    expect(doubts(found("MiniMax H3", "h3"), file(21), "checkpoint", catalog)).toEqual([]);
-    expect(doubts(found("Illustrious", null), file(1), "lora", catalog)[0]).toMatch(
+    expect(doubts(found("MiniMax H3"), file(21, "h3"), "checkpoint", catalog)).toEqual([]);
+    expect(doubts(found("Illustrious"), file(1), "lora", catalog)[0]).toMatch(
       /Illustrious.*Krea 2, MiniMax H3/,
     );
-    expect(doubts(found("", null), file(1), "lora", catalog)[0]).toContain("Nothing there says");
-    expect(doubts(found("MiniMax H3", "h3"), file(66), "checkpoint", catalog)).toEqual([
+    expect(doubts(found(""), file(1), "lora", catalog)[0]).toContain("Nothing there says");
+    expect(doubts(found("MiniMax H3"), file(66, "h3"), "checkpoint", catalog)).toEqual([
       "At 66.0 GB it may not fit the GPU.",
     ]);
+  });
+  it("is for H3 when the person says so, and not when they say it is not", () => {
+    expect([familyOf(file(1, "h3"), true), familyOf(file(1, "krea2"), true)]).toEqual(["h3", "h3"]);
+    expect([familyOf(file(1, "h3"), false), familyOf(file(1, "krea2"), false)]).toEqual([null, "krea2"]);
+  });
+  it("cannot be cancelled once it is being saved", () => {
+    const all = { ...going, done: 4e9 };
+    const states = [all, { ...all, state: "done" as const }, going, { ...going, total: 0 }].map(saving);
+    expect(states).toEqual([true, false, false, false]);
   });
   it("says how far it is", () => {
     expect(progressSaid(going)).toBe("starting…");

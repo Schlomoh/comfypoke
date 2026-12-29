@@ -9,6 +9,7 @@ import { errorText, shortName } from "@/domain/format";
 import {
   doubts,
   progressSaid,
+  saving,
   share,
   siteOf,
   SITES,
@@ -46,15 +47,17 @@ function Row({ of }: { of: Download }) {
           </Note>
         )}
       </div>
-      <Button
-        variant={running ? "quiet" : "icon"}
-        size={running ? undefined : "square"}
-        disabled={isPending}
-        onClick={() => forget(of.id)}
-        aria-label={running ? `Cancel ${of.name}` : `Take ${of.name} off the list`}
-      >
-        {running ? "Cancel" : "×"}
-      </Button>
+      {!saving(of) && (
+        <Button
+          variant={running ? "quiet" : "icon"}
+          size={running ? undefined : "square"}
+          disabled={isPending}
+          onClick={() => forget(of.id)}
+          aria-label={running ? `Cancel ${of.name}` : `Take ${of.name} off the list`}
+        >
+          {running ? "Cancel" : "×"}
+        </Button>
+      )}
     </div>
   );
 }
@@ -66,7 +69,8 @@ function Pick({ found, onStarted }: { found: Found; onStarted: () => void }) {
   const file = found.files[at];
   const [picked, setKind] = useState<Kind | null>(null);
   const kind = picked ?? file.kind;
-  const [h3, setH3] = useState(found.family === "h3");
+  const [saidH3, setH3] = useState<boolean | null>(null);
+  const h3 = saidH3 ?? file.family === "h3";
   const [trigger, setTrigger] = useState(found.triggers.join(", "));
   return (
     <div className="flex flex-col gap-3 border border-line p-3">
@@ -82,6 +86,7 @@ function Pick({ found, onStarted }: { found: Found; onStarted: () => void }) {
             onChange={(e) => {
               setAt(Number(e.target.value));
               setKind(null);
+              setH3(null);
             }}
           >
             {found.files.map((f, i) => (
@@ -110,7 +115,7 @@ function Pick({ found, onStarted }: { found: Found; onStarted: () => void }) {
       <Button
         variant="primary"
         disabled={isPending}
-        onClick={() => download({ file, kind, h3, family: found.family, trigger }, { onSuccess: onStarted })}
+        onClick={() => download({ file, kind, h3, trigger }, { onSuccess: onStarted })}
       >
         {isPending ? "Starting…" : `Download ${size(file.size)}`}
       </Button>

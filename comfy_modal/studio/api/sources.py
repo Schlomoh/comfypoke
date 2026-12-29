@@ -75,7 +75,7 @@ def _civitai(link: str, token: str | None) -> dict:
 
 def _hugging_face(link: str, token: str | None) -> dict:
     path = urlparse(link).path if "://" in link else link
-    parts = unquote(path).strip("/").split("/")
+    parts = [unquote(p) for p in path.strip("/").split("/")]  # split first: a revision may have a slash of its own, as %2F
     if len(parts) < 2 or parts[0] in ("datasets", "spaces"):
         raise links.LinkError("there is no model in that link: open its page and copy the address")
     owner, repo, *rest = parts
@@ -97,7 +97,8 @@ def _file(path: str, size: int, url: str, kind: str) -> dict:
 
 
 def _found(title: str, base: str, files: list[dict], triggers: list[str]) -> dict:
-    files = [f for f in files if f["name"].lower().endswith(config.SAFE_MODEL_TYPES)]
+    """`family` is each file's own: a repo that says nothing of itself can hold LoRAs for several."""
+    files = [{**f, "family": family(base or f["name"])} for f in files if f["name"].lower().endswith(config.SAFE_MODEL_TYPES)]
     if not files:
         raise links.LinkError(f"there is no {' or '.join(config.SAFE_MODEL_TYPES)} file of a model there")
-    return {"title": title, "base": base, "family": family(base or files[0]["name"]), "files": files, "triggers": triggers}
+    return {"title": title, "base": base, "files": files, "triggers": triggers}

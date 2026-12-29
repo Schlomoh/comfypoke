@@ -145,8 +145,8 @@ def test_a_civitai_link_leads_to_its_files(link):
         return {"modelVersions": [{"id": 7}, {"id": 6}]} if url.endswith("/models/5") else VERSION
     with mock.patch.object(links, "read_json", web):
         got = _sources().find(link, "secret")
-    assert got == {"title": "Walk · v2", "base": "MiniMax H3", "family": "h3", "triggers": ["sl0w"], "files": [
-        {"name": "walk.safetensors", "size": 2 * 2**20, "url": "https://civitai.com/api/download/models/7?fileId=1", "kind": "lora"}]}
+    assert got == {"title": "Walk · v2", "base": "MiniMax H3", "triggers": ["sl0w"], "files": [
+        {"name": "walk.safetensors", "size": 2 * 2**20, "url": "https://civitai.com/api/download/models/7?fileId=1", "kind": "lora", "family": "h3"}]}
     assert asked[-1] == ("https://civitai.com/api/v1/model-versions/7", "secret", {"civitai.com"})
 
 
@@ -163,6 +163,16 @@ def test_a_hugging_face_link_leads_to_a_file_a_folder_or_all_of_it():
         assert find("https://huggingface.co/a/b/tree/main/loras") == find("https://hf.co/a/b/blob/main/loras/l.safetensors?download=true") == both[1:]
         assert _sources().find("a/b", None)["files"][0]["url"] == "https://huggingface.co/a/b/resolve/main/diffusion_models/m%20h3.safetensors"
     assert set(asked) == {"https://huggingface.co/api/models/a/b/tree/main?recursive=true"}
+
+
+def test_each_file_has_its_own_family_and_a_revision_may_have_a_slash():
+    asked = []
+    tree = [{"type": "file", "path": p, "size": 9} for p in ("krea2_style.safetensors", "zimage_face.safetensors", "walk_h3.safetensors", "face.safetensors")]
+    with mock.patch.object(links, "read_json", lambda url, *a: asked.append(url) or tree):
+        got = _sources().find("https://huggingface.co/me/loras/tree/refs%2Fpr%2F1", None)
+        assert [f["family"] for f in got["files"]] == ["krea2", "zimage", "h3", None]
+        assert asked == ["https://huggingface.co/api/models/me/loras/tree/refs%2Fpr%2F1?recursive=true"]
+        assert {f["family"] for f in _sources().find("me/krea-2-loras", None)["files"]} == {"krea2"}
 
 
 def test_a_small_checkpoint_is_one_if_it_is_quantized():
