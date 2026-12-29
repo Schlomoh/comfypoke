@@ -12,10 +12,12 @@ import {
   MEGAPIXELS,
   phrase,
   SIDES,
+  USES,
   type Interaction,
   type Person,
   type Phrase,
   type Recipe,
+  type Reference,
   type StackLora,
   type VideoSettings,
 } from "@/domain/recipe/recipe";
@@ -123,10 +125,31 @@ function turboOf({ turbo, quality }: Record<string, unknown>) {
   return quality === "best" ? false : null;
 }
 
+const cleanRefs = (v: unknown): Reference[] =>
+  list(v)
+    .filter(isRecord)
+    .flatMap(({ id, image, use, who, is }) => {
+      const known = USES.find((u) => u.value === use);
+      return isText(image) && image && known
+        ? [
+            {
+              id: isText(id) ? id : crypto.randomUUID(),
+              image,
+              use: known.value,
+              who: isText(who) ? who : null,
+              is: isText(is) ? is : "",
+            },
+          ]
+        : [];
+    });
+
 function cleanVideo(raw: unknown): VideoSettings {
   const v = record(raw);
   return {
     start: isText(v.start) && v.start ? v.start : null,
+    referenced: v.referenced === true,
+    refs: cleanRefs(v.refs),
+    refUnet: isText(v.refUnet) && v.refUnet ? v.refUnet : null,
     keep: isText(v.keep) ? v.keep : null,
     motion: cleanPhrases(v.motion),
     speech: cleanPhrases(v.speech),

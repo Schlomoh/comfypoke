@@ -16,8 +16,8 @@ export type Request = Omit<Params, "family" | "seed" | "steps" | "cfg" | "refere
   // the face pass with several people: each one's description, own LoRAs, side and face photo (graphs._facepasses)
   face_people?: { text: string; loras: Lora[]; side: string; face?: ImageRef }[];
 };
-/** A clip, from an image or, with a size, from words alone (api/video.py). */
-export type AnimateRequest = Omit<Clip, "quality" | "sound" | "keep"> & {
+/** A clip, from an image, from references or, with a size, from words alone (api/video.py). */
+export type AnimateRequest = Omit<Clip, "quality" | "sound" | "keep" | "references"> & {
   script: string;
   unet: string;
   steps: number;
@@ -25,6 +25,7 @@ export type AnimateRequest = Omit<Clip, "quality" | "sound" | "keep"> & {
   loras: Lora[];
   seed?: number | null;
   image?: ImageRef;
+  references?: ImageRef[]; // in place of `image`: what the script calls <Picture 1> and on
   width?: number;
   height?: number;
   stop_after?: boolean;

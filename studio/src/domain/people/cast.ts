@@ -6,6 +6,7 @@ import type { Gender } from "@/domain/presets/gender";
 import { regender } from "@/domain/presets/index";
 import { onto } from "@/domain/recipe/compose";
 import type { Interaction, Person, Phrase, Recipe, Scene } from "@/domain/recipe/recipe";
+import { rehomed } from "@/domain/recipe/references";
 import {
   CLIP_ROWS,
   PERSON_ROWS,
@@ -54,7 +55,17 @@ export function withPerson(r: Recipe, id: string, change: (p: Person) => Person)
 /** Puts back a whole person or scene, as it was: Undo of a switch or a discard. */
 export function replaceOwner(r: Recipe, key: Key, o: Owner): Recipe {
   if (key === "scene") return isPerson(o) ? r : { ...r, scene: o };
-  return isPerson(o) ? withPerson(r, key, () => o) : r;
+  if (!isPerson(o)) return r;
+  const next = withPerson(r, key, () => o);
+  return { ...next, video: { ...r.video, refs: rehomed(r.video.refs, r.cast, next.cast) } };
+}
+
+/** That undone: the person back in the tab, and theirs again each reference that was, as it is by now. */
+export function putBack(r: Recipe, key: Key, o: Owner, before: Recipe): Recipe {
+  const next = replaceOwner(r, key, o);
+  const theirs = new Set(before.video.refs.filter((x) => x.who === key).map((x) => x.id));
+  const refs = next.video.refs.map((x) => (x.who === null && theirs.has(x.id) ? { ...x, who: key } : x));
+  return { ...next, video: { ...next.video, refs } };
 }
 
 /** Renames a person or the scene; the name never goes into the prompt. */

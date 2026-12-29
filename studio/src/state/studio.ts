@@ -15,7 +15,7 @@ import {
 } from "@/domain/library/library-filter";
 import { depthFirst, stacks, trail, visible } from "@/domain/library/lineage";
 import type { Render } from "@/domain/library/render";
-import { EMPTY, type Recipe } from "@/domain/recipe/recipe";
+import { EMPTY, startOf, type Recipe } from "@/domain/recipe/recipe";
 import { FIT, type View } from "@/domain/view";
 
 export type Tab = "prompt" | "look" | "edit" | "library";
@@ -112,12 +112,21 @@ export const bestCountAtom = atom(
  * renders are decrypted. */
 export type Start = { state: "none" | "loading" | "gone" } | { state: "image"; render: Render };
 export const startAtom = atom((get): Start => {
-  const { start } = get(recipeAtom).video;
+  const start = startOf(get(recipeAtom).video);
   if (!start) return { state: "none" };
   const all = get(rendersAtom);
   if (!all) return { state: "loading" };
   const render = all.find((r) => r.id === start);
   return render ? { state: "image", render } : { state: "gone" };
+});
+
+/** How the images behind the next clip are doing: its start image, or those its references take from. */
+export const clipImagesAtom = atom((get) => {
+  const { referenced, refs } = get(recipeAtom).video;
+  if (!referenced) return get(startAtom).state;
+  const all = get(rendersAtom);
+  if (!all) return "loading";
+  return refs.every((x) => all.some((r) => r.id === x.image)) ? "none" : "gone";
 });
 
 /** What the stage shows: the focused job, else the focused render, else the newest of either. */

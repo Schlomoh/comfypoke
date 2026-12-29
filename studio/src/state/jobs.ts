@@ -188,12 +188,14 @@ function createRunner(store: Store, space: Space) {
     return r;
   };
 
-  /** A clip, starting from an image or from words alone. Like a render it is a new work, linked to the image. */
-  const animate = async (a: AnimateRequest, meta: JobMeta) => {
+  /** A clip, a new work like a render: from words, from the image it starts on (`meta.from`), which it is linked to, or from `references`, in the order the script counts them. */
+  const animate = async (a: AnimateRequest, meta: JobMeta, references: Blob[] = []) => {
     const png = meta.from && (await loadImage(space, meta.from.id));
-    const r = await withImages(space, async (t) =>
-      api.animate(t.wire, png ? { ...a, image: await imageRef(t, png) } : a),
-    );
+    const r = await withImages(space, async (t) => {
+      const image = png && (await imageRef(t, png));
+      const refs = await Promise.all(references.map((b) => imageRef(t, b)));
+      return api.animate(t.wire, { ...a, image, references: refs.length ? refs : undefined });
+    });
     await addPending(space, r.id, meta);
     attach(r.id);
     return r;

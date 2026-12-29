@@ -1,50 +1,24 @@
-// Video mode's first question: the image the clip starts from, or words alone. Set from here, or by Animate on any image.
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useRef, useState } from "react";
+// Video mode's first question: the image the clip starts from, words alone, or words and what reference images show. Set
+// from here, or by Animate or Use as reference on any image.
+import { useAtom, useAtomValue } from "jotai";
+import { useState } from "react";
 
-import { addPhoto, useThumb } from "@/data/db/renders";
+import { useThumb } from "@/data/db/renders";
 import { useSaved } from "@/data/db/saved";
-import { useSpace } from "@/data/db/space";
-import { describe, errorText } from "@/domain/format";
+import { useCatalog } from "@/data/queries";
+import { describe } from "@/domain/format";
 import { isPicture, type Render } from "@/domain/library/render";
-import { inUse } from "@/domain/recipe/recipe";
+import { inUse, withReferences } from "@/domain/recipe/recipe";
 import { KEEP } from "@/domain/recipe/script";
-import { Thumb } from "@/features/library/thumb";
+import { ImageSource, LibraryPicker } from "@/features/prompt/image-source";
+import { References } from "@/features/prompt/references";
 import { useClipStack } from "@/state/stacks";
-import { recipeAtom, rendersAtom, stageAtom, startAtom } from "@/state/studio";
+import { recipeAtom, stageAtom, startAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
-import { Input, LineArea } from "@/ui/field";
-import { Sheet } from "@/ui/modal";
-import { notify } from "@/ui/notify";
+import { LineArea } from "@/ui/field";
 import { Section } from "@/ui/section";
+import { Segmented } from "@/ui/segmented";
 import { Heading, Note } from "@/ui/text";
-
-const PAGE = 60; // each tile is decrypted as it shows
-
-function LibraryPicker({
-  open,
-  onClose,
-  onPick,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onPick: (r: Render) => void;
-}) {
-  const images = (useAtomValue(rendersAtom) ?? []).filter(isPicture);
-  const [shown, setShown] = useState(PAGE);
-  return (
-    <Sheet open={open} onClose={onClose} title="Start from">
-      {images.length === 0 && <Note>No images in this workspace yet.</Note>}
-      <div className="grid grid-cols-3 gap-px sm:grid-cols-4">
-        {open &&
-          images.slice(0, shown).map((r) => <Thumb key={r.id} render={r} active={false} onSelect={onPick} />)}
-      </div>
-      {images.length > shown && (
-        <Button onClick={() => setShown(shown + PAGE)}>Show more of {images.length}</Button>
-      )}
-    </Sheet>
-  );
-}
 
 /** What the clip holds on to of its image. The words go into the prompt as they stand. "The framing
  * and the light" was tried with and without, on one image and seed: the clips came out all but the same. */
@@ -108,24 +82,42 @@ function Chosen({
   );
 }
 
+const FROM = [
+  { value: "words", label: "Words" },
+  { value: "image", label: "Image" },
+  { value: "references", label: "References" },
+] as const;
+
 export function StartsFrom() {
   const start = useAtomValue(startAtom);
   const stage = useAtomValue(stageAtom).render;
-  const setRecipe = useSetAtom(recipeAtom);
-  const space = useSpace();
+  const [{ video }, setRecipe] = useAtom(recipeAtom);
+  const offered = useCatalog().catalog.video;
   const [picking, setPicking] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const put = (id: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, start: id } }));
-  const upload = (f: File) =>
-    addPhoto(space, f).then(
-      (r) => put(r.id),
-      (e: unknown) => notify(`Could not read that photo: ${errorText(e)}`, { bad: true }),
-    );
+  const put = (id: string | null) =>
+    setRecipe((r) => ({ ...r, video: { ...withReferences(r.video, false), start: id } }));
+  const referenced = (on: boolean) => setRecipe((r) => ({ ...r, video: withReferences(r.video, on) }));
+  const from = video.start ? "image" : "words";
+  const choose = (to: (typeof FROM)[number]["value"]) => {
+    if (to === "references") return referenced(true);
+    referenced(false);
+    if (to === "words") put(null);
+    else if (!video.start) {
+      if (stage && isPicture(stage)) put(stage.id);
+      else setPicking(true);
+    }
+  };
   return (
     <Section
       title="Starts from"
-      tip="The clip's first frame. From an image, the picture shows who and where, so only Motion and Sound are written. From words, the people and the scene are described as for an image."
+      tip="An image is the clip's first frame: it shows who and where, so only what moves and what is heard are written. From words, the people and the scene are described as for an image. References are images the clip takes somebody, an outfit, a place or a style from, in a shot of its own."
     >
+      <Segmented
+        value={video.referenced ? "references" : from}
+        options={offered?.references || video.referenced ? FROM : FROM.slice(0, 2)}
+        onChange={choose}
+      />
+      {video.referenced && <References />}
       {start.state === "image" && (
         <Chosen render={start.render} onChange={() => setPicking(true)} onClear={() => put(null)} />
       )}
@@ -138,34 +130,17 @@ export function StartsFrom() {
           <Button onClick={() => put(null)}>Use words</Button>
         </div>
       )}
-      {(start.state === "none" || start.state === "gone") && (
+      {!video.referenced && (start.state === "none" || start.state === "gone") && (
         <>
           {start.state === "none" && <Note tone="muted">Words alone. Or pick an image:</Note>}
-          <div className="flex flex-wrap gap-2">
-            {stage && isPicture(stage) && <Button onClick={() => put(stage.id)}>On the stage</Button>}
-            <Button onClick={() => setPicking(true)}>Library</Button>
-            <Button onClick={() => file.current?.click()}>Photo</Button>
-          </div>
+          <ImageSource title="Start from" onPick={put} />
         </>
       )}
-      <Input
-        ref={file}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) void upload(f);
-        }}
-      />
       <LibraryPicker
         open={picking}
+        title="Start from"
         onClose={() => setPicking(false)}
-        onPick={(r) => {
-          put(r.id);
-          setPicking(false);
-        }}
+        onPick={(r) => put(r.id)}
       />
     </Section>
   );

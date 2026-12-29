@@ -4,8 +4,10 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { useCatalog } from "@/data/queries";
 import { runCount } from "@/domain/recipe/batch";
+import { asWritten } from "@/domain/recipe/compose";
 import { marking } from "@/domain/recipe/marked";
-import { script, untold } from "@/domain/recipe/script";
+import { subjects } from "@/domain/recipe/references";
+import { pictured, script, untold } from "@/domain/recipe/script";
 import { copyPrompt } from "@/features/prompt/copy";
 import { Marked } from "@/features/prompt/marked";
 import { useTriggers } from "@/state/recipe";
@@ -17,19 +19,19 @@ import { Heading, Note } from "@/ui/text";
 
 /** One field of the prompt: its name set apart from what it says. */
 function Field({ text }: { text: string }) {
-  const [, name, said] = /^(\w+): (.*)$/s.exec(text) ?? [null, "", text];
+  const [, name, said] = /^(\w+):\s(.*)$/s.exec(text) ?? [null, "", text];
   return (
-    <span className="block">
+    <span className="block whitespace-pre-line">
       {name && <span className="text-faint">{name}: </span>}
       <Marked text={said} />
     </span>
   );
 }
 
-type ByHandProps = { text: string; fromImage: boolean; put: (written: string | null) => void };
+type ByHandProps = { text: string; images: number; put: (written: string | null) => void };
 
-function ByHand({ text, fromImage, put }: ByHandProps) {
-  const pictured = text.includes("<Picture 1>");
+function ByHand({ text, images, put }: ByHandProps) {
+  const { missing: unsaid, unknown } = pictured(text, images);
   const missing = untold(text, useTriggers());
   return (
     <>
@@ -40,19 +42,18 @@ function ByHand({ text, fromImage, put }: ByHandProps) {
         aria-label="The prompt, by hand"
         className="font-mono text-xs leading-relaxed"
       />
-      {pictured !== fromImage && (
-        <Note tone="warn">
-          {fromImage
-            ? "It does not mention <Picture 1>, the image the clip starts from."
-            : "It speaks of <Picture 1>, and the clip starts from no image."}
-        </Note>
+      {unsaid.length > 0 && (
+        <Note tone="warn">It does not mention {unsaid.join(", ")}, which the clip is sent.</Note>
+      )}
+      {unknown.length > 0 && (
+        <Note tone="warn">It speaks of {unknown.join(", ")}, and the clip is sent no such image.</Note>
       )}
       {missing.length > 0 && (
         <Note tone="warn">Not in it: {missing.join(", ")}, the trigger words of LoRAs that are on.</Note>
       )}
       <Note>
-        Sent as it stands, with the rows put away. H3 was trained on these three fields: keep their names. A
-        cut is “[Shot 2] At 00:03.500, the camera cuts to…”.
+        Sent as it stands, with the rows put away. H3 was trained on these fields: keep their names. A cut is
+        “[Shot 2] At 00:03.500, the camera cuts to…”.
       </Note>
     </>
   );
@@ -64,7 +65,8 @@ export function ClipPrompt() {
   const setLayer = useSetAtom(layerAtom);
   const fromImage = useAtomValue(startAtom).state === "image";
   const first = useCatalog().catalog.video?.first_frame;
-  const { written } = recipe.video;
+  const { written, referenced } = recipe.video;
+  const images = referenced ? subjects(recipe, asWritten).pictures.length : Number(fromImage);
   const put = (to: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, written: to } }));
   const text = script(recipe, triggers);
   const sent = fromImage && first ? `${first}\n\n${text}` : text;
@@ -107,7 +109,7 @@ export function ClipPrompt() {
             ))}
         </p>
       ) : (
-        <ByHand text={written} fromImage={fromImage} put={put} />
+        <ByHand text={written} images={images} put={put} />
       )}
     </section>
   );

@@ -228,7 +228,8 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   (`comfy_nodes/studio_image` decodes it), so nothing touches the io volume.
 - Image / Video, beside the run line, switches what Generate makes. A clip (MiniMax H3, 5, 8 or 10 s at about 768p, with
   sound) starts from an image, with Animate (or A) on any of them, or from words. Motion, Speech, Sound and Music are rows of
-  their own; from an image the people and the scene are not written, as the picture shows them. A line of speech is who, how
+  their own; or from References: up to nine images it takes a person, an outfit, a place, an object or a style from, in a
+  new shot, the face photos of the cast among them. From an image the people and the scene are not written, as the picture shows them. A line of speech is who, how
   and the words: `the woman, softly: I missed this.` What H3 reads is shown under the rows word for word, and "write by
   hand" lets you change all of it, for a cut or anything the rows do not say. Clips have their own checkpoint, LoRAs,
   turbo, steps and sampler (Look), length and seeds, at most four at once. Fast takes about a minute for 5 s of a square clip on the L40S, Best about two
@@ -298,7 +299,7 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   file's name, which `--h3` completes when it does not say H3. The deploy's own checkpoint is the pruned int8 one,
   21 GB: take that build of another; the 40 and 66 GB ones have not been run here. One with a turbo merged in runs
   without the turbo LoRA, in about 8 steps: with "turbo" in its name the studio sets that itself. A `ref2va` one
-  is made for reference images, which the studio does not send.
+  is listed for clips from references, one with "hybrid" in its name for both.
 - **Files on the volumes.** `tools/sync.sh ls [io|models|data|<volume name>] [path]` lists, and
   `cp`, `mv` and `rm` act on a volume without a round trip through this Mac. Any volume in the
   workspace works by name, not just this deployment's three. `rm` on a folder lists what is

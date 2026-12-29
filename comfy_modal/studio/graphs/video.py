@@ -1,4 +1,5 @@
-"""A clip with sound, on MiniMax H3: from an image as its first frame, or from words alone. ComfyUI's own H3 graph
+"""A clip with sound, on MiniMax H3: from an image as its first frame, from words alone, or with what
+reference images show. ComfyUI's own H3 graph
 (workflow 11), with the clip sent back over the websocket and its first frame beside it as the picture the library shows."""
 from typing import NamedTuple
 
@@ -8,6 +9,10 @@ from .parts import _image, _loras, _save, _unet
 H3 = "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
 FAMILY = "h3"  # a LoRA family of its own; no image model, so not in FAMILIES
 TURBO = ("minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", 1.0)
+# From references, H3 is another checkpoint with a turbo LoRA of its own.
+REF = "minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+REF_TURBO = ("minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors", 1.0)
+MAX_REFERENCES = 9  # images, as MiniMaxH3ReferenceToVideo takes them
 QUALITY = {"fast": {"label": "Fast", "steps": 8, "turbo": True}, "best": {"label": "Best", "steps": 20, "turbo": False}}
 # H3's makers show 29. A call (config.WORKER_CALL_TIMEOUT) also covers the clip ahead of it: by the times measured, two of
 # the longest at 30 steps take about 55 minutes of its 60.
@@ -43,17 +48,22 @@ def canvas(width: int, height: int) -> tuple[int, int]:
 
 
 def animate(script: str, width: int, height: int, seconds: int, seed: int, loras: list[tuple[str, float]],
-            image_b64: str | None = None, run: Run = Run()) -> dict:
-    """`script` is the prompt after the first-frame line. `width` and `height` are the canvas. The image is cropped to it here: H3 itself would stretch it."""
+            image_b64: str | None = None, run: Run = Run(), references: list[str] = ()) -> dict:
+    """`script` is the prompt after the first-frame line. `width` and `height` are the canvas. The image is cropped to it here: H3 itself would stretch it.
+    `references` are images instead, which the script calls <Picture 1> and on, and `run.unet` a checkpoint for them."""
     g = G()
-    model = _loras(g, _unet(g, run.unet), [*loras, TURBO] if run.turbo else loras)
+    model = _loras(g, _unet(g, run.unet), [*loras, REF_TURBO if references else TURBO] if run.turbo else loras)
     clip = g.add("CLIPLoader", clip_name="qwen3vl_32b_minimax_h3_int8_convrot.safetensors", type="minimax", device="default", stage="loading")
     vae = g.add("VAELoader", vae_name="minimax_h3_video_vae_int8_convrot.safetensors", stage="loading")
-    first = {}
-    if image_b64:
-        first["first_frame"] = g.add("ImageScale", image=_image(g, image_b64), upscale_method="lanczos", width=width, height=height, crop="center")
-    scene = g.add("MiniMaxH3ImageToVideo", clip=clip, vae=vae, prompt=f"{FIRST_FRAME}\n\n{script}" if image_b64 else script, width=width, height=height,
-                  length=LENGTHS[seconds], **first, stage="encoding")
+    scene = dict(clip=clip, vae=vae, prompt=script, width=width, height=height, length=LENGTHS[seconds], stage="encoding")
+    if references:  # "match": each at the clip's own pixel count. "max" keeps up to 2048 px of it, at several times the time
+        pictures = {f"ref_images.ref_image_{i}": _image(g, b64) for i, b64 in enumerate(references)}
+        scene = g.add("MiniMaxH3ReferenceToVideo", pictures, ref_image_size="match", **scene)
+    elif image_b64:
+        first = g.add("ImageScale", image=_image(g, image_b64), upscale_method="lanczos", width=width, height=height, crop="center")
+        scene = g.add("MiniMaxH3ImageToVideo", first_frame=first, **{**scene, "prompt": f"{FIRST_FRAME}\n\n{script}"})
+    else:
+        scene = g.add("MiniMaxH3ImageToVideo", **scene)
     sampled = g.add("SamplerCustomAdvanced", noise=g.add("RandomNoise", noise_seed=seed), guider=g.add("BasicGuider", model=model, conditioning=scene),
                     sampler=g.add("KSamplerSelect", sampler_name=run.sampler),
                     sigmas=g.add("BasicScheduler", model=model, scheduler=run.scheduler, steps=run.steps, denoise=1.0),

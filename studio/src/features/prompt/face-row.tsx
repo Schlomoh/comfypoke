@@ -12,7 +12,7 @@ import { useCatalog } from "@/data/queries";
 import { errorText } from "@/domain/format";
 import { resolve } from "@/domain/looks/catalog";
 import { faceFor, withPerson } from "@/domain/people/cast";
-import type { Person } from "@/domain/recipe/recipe";
+import { inUse, type Person, type Recipe } from "@/domain/recipe/recipe";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Chip, ChipRow } from "@/ui/chip";
@@ -20,7 +20,15 @@ import { Input } from "@/ui/field";
 import { notify } from "@/ui/notify";
 import { Heading, Note } from "@/ui/text";
 
-function note(person: Person, used: Person | undefined, family: string | undefined) {
+function note(person: Person, recipe: Recipe, family: string | undefined) {
+  const used = faceFor(recipe);
+  if (inUse(recipe).clip) {
+    if (recipe.video.referenced)
+      return person.face
+        ? "A reference of the clip, by itself."
+        : "With a face photo, the clip shows this face. Or add an image of them under Starts from.";
+    return person.face && "A clip from words leaves it out. Start from References to use it.";
+  }
   if (family && !FACE_FAMILIES.includes(family))
     return "Face photos work with Krea 2 only; this model leaves it out.";
   if (person.face && used && used.id !== person.id)
@@ -68,7 +76,7 @@ export function FaceRow({ person }: { person: Person }) {
       },
     });
   };
-  const text = note(person, faceFor(recipe), resolve(recipe, catalog).family?.id);
+  const text = note(person, recipe, resolve(recipe, catalog).family?.id);
 
   return (
     <div className="flex flex-col gap-1.5">

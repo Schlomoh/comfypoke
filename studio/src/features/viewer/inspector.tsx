@@ -114,6 +114,7 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
           ] satisfies [string, ReactNode][])
         : ([["Quality", clip.quality]] satisfies [string, ReactNode][])),
     );
+  if (clip?.references) rows.push(["References", String(clip.references)]);
   if (clip?.sound) rows.push(["Sound", clip.sound]);
   if (clip?.keep) rows.push(["Keeps", clip.keep]);
   if (render.reference) rows.push(["Face", "swapped in from a face photo"]);

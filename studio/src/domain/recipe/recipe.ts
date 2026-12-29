@@ -114,9 +114,29 @@ export type Recipe = {
   mode: "image" | "video"; // what Generate makes; each keeps its own settings, the people and the scene are shared
   video: VideoSettings;
 };
-/** What a clip is made with. `start`: the image it starts from, by its render's id; null makes it from words alone. */
+/** What a reference image gives a clip. */
+export const USES = [
+  { value: "person", label: "Person" },
+  { value: "outfit", label: "Outfit" },
+  { value: "place", label: "Place" },
+  { value: "object", label: "Object" },
+  { value: "style", label: "Style" },
+] as const;
+/** An image a clip takes something from: a render by its id, `who` of the cast it is of or for, and words of one's own. */
+export type Reference = {
+  id: string;
+  image: string;
+  use: (typeof USES)[number]["value"];
+  who: string | null;
+  is: string;
+};
+/** What a clip is made with. `start`: the image it starts from, by its render's id; null makes it from words alone.
+ * `referenced`: from words and what `refs` show instead (domain/recipe/references.ts); `start` waits meanwhile. */
 export type VideoSettings = {
   start: string | null;
+  referenced: boolean;
+  refs: Reference[];
+  refUnet: string | null; // the checkpoint for references, which is another; null: the deploy's own
   loras: StackLora[];
   keep: string | null; // what of that image stays as it is, in words; null is the usual (KEEP in domain/recipe/script.ts)
   language: string; // what is spoken in it
@@ -133,11 +153,18 @@ export type VideoSettings = {
 } & Record<ClipRow, Phrase[]>;
 /** As graphs.LENGTHS and graphs.QUALITY on the server. */
 export const CLIP_SECONDS = [5, 8, 10] as const;
+/** The turbo setting as the checkpoint changes: on by hand becomes on by itself, which leaves it out over a merged-in one. */
+export const turboAfter = (turbo: boolean | null) => turbo && null;
+/** The settings with the clip made from references, or not: its checkpoint changes with that. */
+export const withReferences = (v: VideoSettings, referenced: boolean): VideoSettings =>
+  v.referenced === referenced ? v : { ...v, referenced, turbo: turboAfter(v.turbo) };
+/** The image a clip has as its first frame, if any. */
+export const startOf = (v: VideoSettings) => (v.referenced ? null : v.start);
 /** Which rows the next Generate reads: a clip from an image leaves the picture's out, as the image already shows them. */
 export function inUse(r: Recipe) {
   const clip = r.mode === "video"; // a recipe from before clips has neither field
   const rows = clip && (r.video.written ?? null) === null; // written by hand, no row is read
-  return { clip, rows, picture: !clip || (rows && !r.video.start) };
+  return { clip, rows, picture: !clip || (rows && !startOf(r.video)) };
 }
 /** The seeds of the mode it is in, and the recipe with them changed. */
 export const seedsOf = (r: Recipe) => {
@@ -177,6 +204,9 @@ export const EMPTY: Recipe = {
   mode: "image",
   video: {
     start: null,
+    referenced: false,
+    refs: [],
+    refUnet: null,
     keep: null,
     language: "English",
     written: null,

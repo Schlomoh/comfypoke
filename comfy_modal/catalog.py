@@ -99,13 +99,16 @@ MODELS = [
     # --- MiniMax H3: video with sound from an image or from words (MiniMax H3 Community License), workflow 11 ---
     # Read the license before you deploy this: its Excluded Territories are the EU, the UK, South Korea and the USA, for
     # running the model and for using what it makes, unless MiniMax has granted you more. Without that, delete these lines.
-    # fl2va is the model for text, first frame and last frame; references need ref2va, another 21 GB. The int8 encoder,
-    # not the smaller nvfp4 one: an L40S has no native NVFP4 and emulates it. 53.5 GB in all.
+    # fl2va is the model for text, first frame and last frame, ref2va the one for references (23 GB with its turbo LoRA;
+    # without those two lines the studio does not offer references). The int8 encoder, not the smaller nvfp4 one: an L40S
+    # has no native NVFP4 and emulates it. 76.4 GB in all.
     Model("Comfy-Org/MiniMax-H3", "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors", "diffusion_models"),
     Model("Comfy-Org/MiniMax-H3", "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "text_encoders"),
     Model("Comfy-Org/MiniMax-H3", "vae/minimax_h3_video_vae_int8_convrot.safetensors", "vae"),
     Model("Comfy-Org/MiniMax-H3", "vae/minimax_h3_audio_vae_fp32.safetensors", "vae"),
     Model("Comfy-Org/MiniMax-H3", "loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "loras"),  # 8 steps instead of 20
+    Model("Comfy-Org/MiniMax-H3", "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", "diffusion_models"),
+    Model("lightx2v/Minimax-h3-Turbo", "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors", "loras"),
 ]
 
 # Custom node packs by registry id (https://registry.comfy.org), installed straight from the
@@ -156,6 +159,7 @@ REVISIONS = {
     "Comfy-Org/z_image_turbo": "6fc90a3b1b653e935a0d175e260736de25b84df5",
     "alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1": "5155fc56d17821007d6f62ac192c09e0f0e72016",
     "black-forest-labs/FLUX.2-klein-9B": "1498bcb8aaebb230bae82c34b02ecc4087beebac",
+    "lightx2v/Minimax-h3-Turbo": "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e",  # main on 2026-12-29
     "public-data/insightface": "33c1063c49c785b7652d3fd529f86fa4f149392b",  # a third party's mirror of the official release
     "thedeoxen/Krea-2-pose-controlnet": "1da9762ca46e6c9e4014b309bf0147889f10982a",
 }
