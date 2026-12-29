@@ -1,6 +1,7 @@
 """comfy_modal/studio/api: bodies, jobs and the image cache stay inside the one container's memory, bad input is a
 400 rather than a 500, and no key means no API (security review S6, S9, S10, S15)."""
 import asyncio
+import json
 from unittest import mock
 
 import pytest
@@ -56,12 +57,28 @@ def test_no_key_means_no_api():
     {"seed": "x"}, {"seed": "9" * 5000}, {"seed": -1}, {"seed": 2**53}, {"seed": 1.5}, {"seed": True}, {"seed": [1]},
     {"seed": float("inf")}, {"steps": float("inf")}, {"prompt": "a" * 16001}, {"negative": "a" * 16001, "cfg": 4},
     {"loras": [{"name": "../x.safetensors", "strength": 1}]}, {"loras": [{"name": "a\\b.safetensors", "strength": 1}]},
-    {"loras": [{"name": ".hidden", "strength": 1}]}, {"loras": [{"name": "a", "strength": 10**400}]}, {"prompt": "\ud800"},
+    {"loras": [{"name": ".hidden", "strength": 1}]},
 ])
 def test_bad_render_input_is_a_400(bad):
     with pytest.raises(HTTPException) as e:
         inputs.params({**GOOD, **bad})
     assert e.value.status_code == 400
+
+
+HALF, HUGE = "\ud800", 10**400
+@pytest.mark.parametrize("route, bad", [
+    ("generate", {"loras": [{"name": HALF, "strength": 1}]}), ("generate", {"unet": HALF + ".safetensors"}), ("generate", {"negative": HALF}),
+    ("animate", {"loras": [{"name": HALF, "strength": 1}]}), ("inpaint", {"target": HALF}), ("mask", {"text": HALF}),
+    ("generate", {"steps": HUGE}), ("generate", {"cfg": HUGE}), ("generate", {"face_pass": HUGE}), ("generate", {"width": float("inf")}),
+    ("generate", {"finish": {**GOOD, "denoise": HUGE}}), ("upscale", {"megapixels": HUGE}), ("upscale", {"retouch": {"denoise": HUGE}}),
+    ("mask", {"points": {"positive": [{"x": float("inf"), "y": 1}]}}), ("body", {"box": [0, 0, float("inf"), 1]}), ("generate", {"cfg": float("nan")}),
+])
+def test_no_route_starts_a_job_on_a_value_no_field_holds(route, bad):
+    ref = client().post("/api/images?w=1024&h=1024", content=b"another" * 8, headers={"Origin": SELF}).json()
+    body = {**GOOD, "key": {"key": "k", "kid": images.TRANSPORT_KID}, "image": ref, "mask": ref, "seconds": 5, "quality": "fast", "text": "a cat", **bad}
+    with mock.patch.object(runner, "_run", mock.AsyncMock()), mock.patch.object(runner.awake, "hold"), mock.patch.dict(jobs.jobs, clear=True):
+        r = client().post(f"/api/{route}", content=json.dumps(body), headers={"Origin": SELF, "Content-Type": "application/json"})
+        assert r.status_code == 400 and not jobs.jobs, r.text
 
 
 def test_good_render_input_passes():

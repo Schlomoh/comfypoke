@@ -13,14 +13,10 @@ SIDES = ("", "left", "center", "right")
 
 
 def text(body: dict, name: str) -> str:
-    """A text field, trimmed. Half a character pair (JSON takes "\\ud800") is refused here: no answer could repeat it."""
-    value = str(body.get(name) or "").strip()
+    """A text field, trimmed; "" when it is not there."""
+    value = "" if body.get(name) is None else str(body[name]).strip()
     if len(value) > MAX_PROMPT:
         raise HTTPException(400, f"the {name} is over {MAX_PROMPT} characters")
-    try:
-        value.encode()
-    except UnicodeEncodeError:
-        raise HTTPException(400, f"the {name} is not valid text")
     return value
 
 
@@ -58,7 +54,7 @@ def loras(raw) -> list[tuple[str, float]]:
     """A LoRA stack as graphs takes it, in its order: a render's, one person's or a clip's."""
     try:
         stack = [(str(x["name"]), float(x["strength"])) for x in raw or []]
-    except (TypeError, ValueError, KeyError, OverflowError) as e:
+    except (TypeError, ValueError, KeyError) as e:
         raise HTTPException(400, f"malformed LoRA: {e}")
     if any(not n or n.startswith(".") or "/" in n or "\\" in n for n, _ in stack):
         raise HTTPException(400, "a LoRA is a file name, without a folder")

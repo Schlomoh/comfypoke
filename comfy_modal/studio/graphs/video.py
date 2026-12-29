@@ -14,7 +14,7 @@ SHORT, AREA, SIDE = 768, 768 * 1344, 32  # H3's native canvas, as its adapt_canv
 # The format H3 was trained on (docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md in MiniMaxAI/MiniMax-H3): from an image, this
 # first line as it stands; then three fields, none left out.
 FIRST_FRAME = "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\n"
-FROM_IMAGE = "The scene shown in <Picture 1> continues, keeping its people, their faces and clothes, the framing and the light. "
+KEEP = "its people, their faces and clothes"  # what a clip holds on to of its image, unless the request says otherwise
 
 
 def canvas(width: int, height: int) -> tuple[int, int]:
@@ -24,13 +24,17 @@ def canvas(width: int, height: int) -> tuple[int, int]:
     return tuple(max(SIDE, round(v * s / SIDE) * SIDE) for v in (width, height))
 
 
-def script(text: str, sound: str, from_image: bool) -> str:
-    return (f"{FIRST_FRAME if from_image else ''}integrated_multimodal_description: [Shot 1] {FROM_IMAGE if from_image else ''}{text}\n\n"
+def script(text: str, sound: str, keep: str | None) -> str:
+    """`keep`: None for a clip from words; from an image, what of it stays as it is ("" leaves that to the model)."""
+    first, scene = "", ""
+    if keep is not None:
+        first, scene = FIRST_FRAME, f"The scene shown in <Picture 1> continues{keep and f', keeping {keep.rstrip(' .')}'}. "
+    return (f"{first}integrated_multimodal_description: [Shot 1] {scene}{text}\n\n"
             f"overall_soundscape: {sound or 'Natural ambient sound that fits the scene.'}\n\nnon_diegetic_music: N/A")
 
 
 def animate(text: str, sound: str, width: int, height: int, seconds: int, seed: int, quality: str,
-            loras: list[tuple[str, float]], image_b64: str | None = None) -> dict:
+            loras: list[tuple[str, float]], image_b64: str | None = None, keep: str = KEEP) -> dict:
     """`width` and `height` are the canvas. The image is cropped to it here: H3 itself would stretch it."""
     g = G()
     q = QUALITY[quality]
@@ -41,7 +45,7 @@ def animate(text: str, sound: str, width: int, height: int, seconds: int, seed: 
     first = {}
     if image_b64:
         first["first_frame"] = g.add("ImageScale", image=_image(g, image_b64), upscale_method="lanczos", width=width, height=height, crop="center")
-    scene = g.add("MiniMaxH3ImageToVideo", clip=clip, vae=vae, prompt=script(text, sound, bool(image_b64)), width=width, height=height,
+    scene = g.add("MiniMaxH3ImageToVideo", clip=clip, vae=vae, prompt=script(text, sound, keep if image_b64 else None), width=width, height=height,
                   length=LENGTHS[seconds], **first, stage="encoding")
     sampled = g.add("SamplerCustomAdvanced", noise=g.add("RandomNoise", noise_seed=seed), guider=g.add("BasicGuider", model=model, conditioning=scene),
                     sampler=g.add("KSamplerSelect", sampler_name="res_multistep"),

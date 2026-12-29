@@ -18,8 +18,8 @@ from .parts import FACE_PASS, FACE_PEOPLE, FINISH, HEADSWAP_FAMILIES, HEADSWAP_L
 from .people import DRESS_HOLD, areas, body, faces, people
 from .renders import face, graph, inpaint, mask, upscale
 from .video import FAMILY as VIDEO_FAMILY
-from .video import H3, LENGTHS, QUALITY, animate, canvas
+from .video import H3, KEEP, LENGTHS, QUALITY, animate, canvas
 
-__all__ = ["DRESS_HOLD", "FACE_PASS", "FACE_PEOPLE", "FAMILIES", "FINISH", "H3", "HEADSWAP_FAMILIES", "HEADSWAP_LORA", "LENGTHS",
+__all__ = ["DRESS_HOLD", "FACE_PASS", "FACE_PEOPLE", "FAMILIES", "FINISH", "H3", "HEADSWAP_FAMILIES", "HEADSWAP_LORA", "KEEP", "LENGTHS",
            "LOADERS", "MODEL_EXTENSIONS", "QUALITY", "UPSCALE_MEGAPIXELS", "VERIFIED", "VIDEO_FAMILY", "animate", "areas", "body", "canvas", "catalog_files", "describe", "face", "faces",
            "graph", "guess", "inpaint", "mask", "people", "upscale"]

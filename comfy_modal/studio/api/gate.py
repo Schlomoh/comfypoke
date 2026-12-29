@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 from urllib.parse import urlsplit
 
@@ -70,11 +71,26 @@ async def read(request: Request, cap: int) -> bytes:
     return bytes(data)
 
 
+def _whole(text: str) -> int:
+    n = int(text)
+    if abs(n) > 2**64:  # past every field, and past what a float can hold
+        raise ValueError("a number is out of range")
+    return n
+
+
+def _real(text: str) -> float:
+    n = float(text)  # also NaN and Infinity, which json would take
+    if not math.isfinite(n):
+        raise ValueError("a number is out of range")
+    return n
+
+
 async def json_body(request: Request, cap: int = MAX_BODY) -> dict:
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "send the body as application/json")
     try:
-        body = json.loads(await read(request, cap))
+        body = json.loads(await read(request, cap), parse_int=_whole, parse_float=_real, parse_constant=_real)
+        json.dumps(body, ensure_ascii=False).encode()  # half a character pair ("\\ud800"): no answer could repeat it
     except (ValueError, RecursionError):  # RecursionError: nested past Python's limit
         raise HTTPException(400, "the body is not JSON")
     if not isinstance(body, dict):

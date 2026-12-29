@@ -91,6 +91,18 @@ def test_a_deploy_without_the_model_offers_and_starts_none():
     assert r.status_code == 400 and "no video model" in r.text and not s
 
 
+def test_what_a_clip_keeps_of_its_image_is_the_users_to_say():
+    ref = client().post("/api/images?w=1600&h=900", content=b"sealed" * 8, headers={"Origin": SELF}).json()
+    said = lambda **more: (lambda s: (_of(s["graph"], "MiniMaxH3ImageToVideo")[0]["prompt"], s["params"]["video"].get("keep")))(_post({**GOOD, **more})[1])  # noqa: E731
+    prompt, kept = said(image=ref)
+    assert f"continues, keeping {graphs.KEEP}. " in prompt and kept == graphs.KEEP
+    assert "continues, keeping the pose. " in said(image=ref, keep="the pose.")[0]
+    prompt, kept = said(image=ref, keep=" ")
+    assert "<Picture 1> continues. " in prompt and "keeping" not in prompt and kept == ""
+    prompt, kept = said(keep="the pose")  # from words there is nothing to keep
+    assert "keeping" not in prompt and "<Picture 1>" not in prompt and kept is None
+
+
 def test_the_clip_is_an_event_of_its_own_and_an_unknown_format_none():
     async def main():
         j = jobs.Job({})

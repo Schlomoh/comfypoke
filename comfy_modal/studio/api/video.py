@@ -14,7 +14,7 @@ def offered() -> dict | None:
     a LoRA can be made for it, an image cannot be rendered with it."""
     if not any(m.file.endswith(graphs.H3) for m in CATALOG):
         return None
-    return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS),
+    return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "keep": graphs.KEEP,
             "qualities": [{"id": k, "label": q["label"], "steps": q["steps"]} for k, q in graphs.QUALITY.items()]}
 
 
@@ -29,6 +29,7 @@ async def animate(request: Request):
     text, sound = inputs.text(body, "prompt"), inputs.text(body, "sound")
     if not text:
         raise HTTPException(400, "say what happens in the clip")
+    keep = graphs.KEEP if body.get("keep") is None else inputs.text(body, "keep")
     seconds, quality = body.get("seconds"), body.get("quality")
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in graphs.LENGTHS:
         raise HTTPException(400, f"a clip is one of {list(graphs.LENGTHS)} seconds long")
@@ -37,7 +38,7 @@ async def animate(request: Request):
     b64 = images.image(body) if body.get("image") else None
     try:
         w, h = images.png_size(body) if b64 else (int(body["width"]), int(body["height"]))
-    except (KeyError, TypeError, ValueError, OverflowError):
+    except (KeyError, TypeError, ValueError):
         raise HTTPException(400, "a clip from words needs a width and a height")
     if not (0 < w <= 8192 and 0 < h <= 8192 and 1 / 3 <= w / h <= 3):  # 8192: an image's own cap (images.py)
         raise HTTPException(400, "a clip's sides are at most 8192, and at most 3 to 1")
@@ -46,5 +47,5 @@ async def animate(request: Request):
     params = {"kind": "animate", "unet": graphs.H3, "family": graphs.VIDEO_FAMILY, "prompt": text, "negative": "",
               "width": w, "height": h, "steps": graphs.QUALITY[quality]["steps"], "cfg": 1.0, "seed": seed,
               "loras": [{"name": n, "strength": s} for n, s in loras],
-              "video": {"seconds": seconds, "quality": quality, "sound": sound}}  # kept with the clip as it is (Render.video)
-    return start(body, params, graphs.animate(text, sound, w, h, seconds, seed, quality, loras, b64))
+              "video": {"seconds": seconds, "quality": quality, "sound": sound, **({"keep": keep} if b64 else {})}}  # kept with the clip as it is (Render.video)
+    return start(body, params, graphs.animate(text, sound, w, h, seconds, seed, quality, loras, b64, keep))
