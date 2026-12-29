@@ -18,6 +18,8 @@ export type Request = Omit<Params, "family" | "seed" | "steps" | "cfg" | "refere
 };
 /** A clip, from an image or, with a size, from words alone (api/video.py). */
 export type AnimateRequest = Clip & {
+  unet: string;
+  steps: number;
   prompt: string;
   loras: Lora[];
   seed?: number | null;

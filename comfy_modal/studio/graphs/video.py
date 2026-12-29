@@ -1,12 +1,31 @@
 """A clip with sound, on MiniMax H3: from an image as its first frame, or from words alone. ComfyUI's own H3 graph
 (workflow 11), with the clip sent back over the websocket and its first frame beside it as the picture the library shows."""
+from typing import NamedTuple
+
 from ..graph import G
-from .parts import _image, _loras, _save
+from .parts import _image, _loras, _save, _unet
 
 H3 = "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
 FAMILY = "h3"  # a LoRA family of its own; no image model, so not in FAMILIES
 TURBO = ("minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", 1.0)
 QUALITY = {"fast": {"label": "Fast", "steps": 8, "turbo": True}, "best": {"label": "Best", "steps": 20, "turbo": False}}
+# H3's makers show 29. A call (config.WORKER_CALL_TIMEOUT) also covers the clip ahead of it: by the times measured, two of
+# the longest at 30 steps take about 55 minutes of its 60.
+MAX_STEPS = 30
+# What people run H3 and its turbo LoRAs with, the usual one first. H3 is distilled to run without CFG, so there is none to set.
+SAMPLERS = ("res_multistep", "euler", "er_sde", "lcm")
+SCHEDULERS = ("simple", "beta", "normal", "sgm_uniform")
+
+
+class Run(NamedTuple):
+    """How a clip is sampled. `turbo`: with the turbo LoRA, which a checkpoint that has one merged in does without."""
+    unet: str = H3
+    steps: int = QUALITY["fast"]["steps"]
+    turbo: bool = True
+    sampler: str = SAMPLERS[0]
+    scheduler: str = SCHEDULERS[0]
+
+
 FPS = 24
 LENGTHS = {5: 124, 8: 192, 10: 243}  # seconds to frames: H3 makes 17k + 5 of them, and was trained on 124 to 362
 SHORT, AREA, SIDE = 768, 768 * 1344, 32  # H3's native canvas, as its adapt_canvas in ComfyUI (nodes_minimax_h3.py)
@@ -34,13 +53,11 @@ def script(text: str, sound: str, keep: str | None) -> str:
             f"overall_soundscape: {sound or 'Natural ambient sound that fits the scene.'}\n\nnon_diegetic_music: N/A")
 
 
-def animate(text: str, sound: str, width: int, height: int, seconds: int, seed: int, quality: str,
-            loras: list[tuple[str, float]], image_b64: str | None = None, keep: str = KEEP) -> dict:
+def animate(text: str, sound: str, width: int, height: int, seconds: int, seed: int, loras: list[tuple[str, float]],
+            image_b64: str | None = None, keep: str = KEEP, run: Run = Run()) -> dict:
     """`width` and `height` are the canvas. The image is cropped to it here: H3 itself would stretch it."""
     g = G()
-    q = QUALITY[quality]
-    model = g.add("UNETLoader", unet_name=H3, weight_dtype="default", stage="loading")
-    model = _loras(g, model, [*loras, TURBO] if q["turbo"] else loras)
+    model = _loras(g, _unet(g, run.unet), [*loras, TURBO] if run.turbo else loras)
     clip = g.add("CLIPLoader", clip_name="qwen3vl_32b_minimax_h3_int8_convrot.safetensors", type="minimax", device="default", stage="loading")
     vae = g.add("VAELoader", vae_name="minimax_h3_video_vae_int8_convrot.safetensors", stage="loading")
     first = {}
@@ -49,8 +66,8 @@ def animate(text: str, sound: str, width: int, height: int, seconds: int, seed: 
     scene = g.add("MiniMaxH3ImageToVideo", clip=clip, vae=vae, prompt=script(text, sound, keep if image_b64 else None), width=width, height=height,
                   length=LENGTHS[seconds], **first, stage="encoding")
     sampled = g.add("SamplerCustomAdvanced", noise=g.add("RandomNoise", noise_seed=seed), guider=g.add("BasicGuider", model=model, conditioning=scene),
-                    sampler=g.add("KSamplerSelect", sampler_name="res_multistep"),
-                    sigmas=g.add("BasicScheduler", model=model, scheduler="simple", steps=q["steps"], denoise=1.0),
+                    sampler=g.add("KSamplerSelect", sampler_name=run.sampler),
+                    sigmas=g.add("BasicScheduler", model=model, scheduler=run.scheduler, steps=run.steps, denoise=1.0),
                     latent_image=scene.out(1), stage="sampling", role="sampler")
     frames = g.add("VAEDecode", samples=sampled, vae=vae, stage="decoding")
     sound_vae = g.add("VAELoader", vae_name="minimax_h3_audio_vae_fp32.safetensors")

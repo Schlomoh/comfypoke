@@ -107,7 +107,12 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
   if (clip)
     rows.push(
       ["Length", `${clip.seconds} s`],
-      ["Quality", clip.quality],
+      ...(clip.sampler
+        ? ([
+            ["Turbo LoRA", clip.turbo ? "on" : "off"],
+            ["Sampling", `${clip.sampler} · ${clip.scheduler}`],
+          ] satisfies [string, ReactNode][])
+        : ([["Quality", clip.quality]] satisfies [string, ReactNode][])),
       ["Sound", clip.sound || "not described"],
     );
   if (clip?.keep !== undefined) rows.push(["Keeps", clip.keep || "left to the model"]);

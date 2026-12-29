@@ -8,7 +8,7 @@ import { lockApp, useCatalog, useGpu } from "@/data/queries";
 import { errorText, median } from "@/domain/format";
 import { runnable, unmarked } from "@/domain/looks/loras";
 import { plan, runCount, summary } from "@/domain/recipe/batch";
-import { canvas, clipBlocked, clipShape, firstGuess } from "@/domain/recipe/clip";
+import { canvas, clipBlocked, clipShape, firstGuess, sampling } from "@/domain/recipe/clip";
 import type { Generate } from "@/state/generate";
 import { useJobs } from "@/state/jobs";
 import { useTriggers } from "@/state/recipe";
@@ -25,18 +25,21 @@ export function useClipSize() {
 
 /** Seconds the next clip takes: the median of the last ones like it on this device, a measured guess before that. */
 export function useClipTime() {
-  const { seconds, quality } = useAtomValue(recipeAtom).video;
+  const { video } = useAtomValue(recipeAtom);
+  const { seconds } = video;
+  const offered = useCatalog().catalog.video;
+  const steps = offered ? sampling(video, offered).steps : 8;
   const { width, height } = useClipSize();
   const times = (useAtomValue(rendersAtom) ?? [])
     .filter(
       (r) =>
         r.video?.seconds === seconds &&
-        r.video.quality === quality &&
+        r.steps === steps &&
         Math.abs((r.width * r.height) / (width * height) - 1) < 0.2,
     )
     .slice(0, 15)
     .map((r) => r.seconds);
-  return times.length ? median(times) : firstGuess(seconds, quality, { width, height });
+  return times.length ? median(times) : firstGuess(seconds, steps, { width, height });
 }
 
 export function useGenerateClip(): Omit<Generate, "rerender"> {
@@ -61,11 +64,12 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
     if (catalogError) return "model list unavailable";
     if (!catalog.models.length) return "loading…";
     if (!catalog.video) return "this deploy has no video model";
-    return clipBlocked(recipe, start.state);
+    return clipBlocked(recipe, catalog.video, start.state);
   })();
 
   const submit = async () => {
-    if (blocked || sending || !family) return;
+    const { video } = catalog;
+    if (blocked || sending || !family || !video) return;
     const r = store.get(recipeAtom); // as it is now, not as it was when this rendered
     const from = start.state === "image" ? start.render : undefined;
     setError("");
@@ -85,7 +89,7 @@ export function useGenerateClip(): Omit<Generate, "rerender"> {
             prompt: run.prompt,
             sound: run.sound,
             seconds: r.video.seconds,
-            quality: r.video.quality,
+            ...sampling(r.video, video),
             loras: active,
             seed: run.seed,
             stop_after: r.stopAfter,

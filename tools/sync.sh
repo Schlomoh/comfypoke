@@ -6,6 +6,8 @@
 #   tools/sync.sh civitai <id|model page url> [folder] [--local]   Civitai to the models volume (needs CIVITAI_TOKEN)
 #   tools/sync.sh hf <repo> <path-in-repo> [folder] [--local]   Hugging Face to the models volume (HF_TOKEN if gated)
 #     Both download on Modal's side (tools/fetch.py), straight into the volume; --local downloads here, then uploads.
+#     --h3 on any of these three: made for MiniMax H3. A LoRA goes to loras, a checkpoint to diffusion_models, and the
+#     studio offers it in Video mode (the file's name says H3, or is made to).
 #   tools/sync.sh workflows         upload workflows/ to the UI's saved workflows; numbered ones (NN-*.json) no
 #                                   longer in workflows/ are removed there, workflows you saved in the GUI are kept
 #   tools/sync.sh workflows-save [message]   commit and push workflows/private/ (your own git checkout, private repo)
@@ -65,12 +67,25 @@ curl_with() {  # <token or ""> <curl arguments...>
   if [[ -n "$token" ]]; then curl "$@" -H @<(bearer "$token"); else curl "$@"; fi
 }
 
+# --h3 may stand anywhere among the arguments.
+H3=(); ARGS=()
+for a in "$@"; do if [[ "$a" == "--h3" ]]; then H3=(--h3); else ARGS+=("$a"); fi; done
+set -- "${ARGS[@]}"
+h3_folder() {  # <models subfolder>
+  [[ ${#H3[@]} -eq 0 || "$1" == "loras" || "$1" == "diffusion_models" ]] && return 0
+  echo "--h3 files go to loras (a LoRA) or diffusion_models (a checkpoint), not $1"
+  exit 1
+}
+
 upload_model() {  # <local file> <models subfolder>
   [[ -f "$1" ]] || { echo "not a file: $1"; exit 1; }
-  safe_model "$(basename "$1")"
-  echo "uploading $(basename "$1") ($(du -h "$1" | cut -f1)) to $2 on $V_MODELS..."
-  $MODAL volume put --force "$V_MODELS" "$1" "extra/$2/$(basename "$1")"
-  echo "uploaded $(basename "$1") to $2; reload the GUI and it is in the dropdown"
+  h3_folder "$2"
+  local name; name=$(basename "$1")
+  safe_model "$name"
+  [[ ${#H3[@]} -eq 0 ]] || name=$(cd "$REPO" && uv run python -c 'import sys; from comfy_modal import config; print(config.h3_name(sys.argv[1]))' "$name")
+  echo "uploading $name ($(du -h "$1" | cut -f1)) to $2 on $V_MODELS..."
+  $MODAL volume put --force "$V_MODELS" "$1" "extra/$2/$name"
+  echo "uploaded $name to $2; reload the GUI or the studio and it is in the list"
 }
 
 case "$1" in
@@ -115,8 +130,9 @@ case "$1" in
       echo "paste the model page URL (civitai.com/models/NNN), the Download button's link, or a bare version id"
       exit 1
     fi
+    [[ "$3" == "--local" ]] || h3_folder "${3:-loras}"
     if [[ "$4" != "--local" && "$3" != "--local" ]]; then
-      (cd "$REPO" && uv run tools/fetch.py "$URL" "${3:-loras}" --auth CIVITAI_TOKEN "${PICKLE[@]}")
+      (cd "$REPO" && uv run tools/fetch.py "$URL" "${3:-loras}" --auth CIVITAI_TOKEN "${PICKLE[@]}" "${H3[@]}")
       exit
     fi
     STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
@@ -133,9 +149,10 @@ case "$1" in
     ;;
   hf)
     [[ -n "$3" ]] || { echo "usage: tools/sync.sh hf <owner/repo> <path/in/repo.safetensors> [folder] [--local]"; exit 1; }
+    [[ "$4" == "--local" ]] || h3_folder "${4:-loras}"
     if [[ "$5" != "--local" && "$4" != "--local" ]]; then
       AUTH=(); [[ -n "$HF_TOKEN" ]] && AUTH=(--auth HF_TOKEN)
-      (cd "$REPO" && uv run tools/fetch.py "https://huggingface.co/$2/resolve/main/$3" "${4:-loras}" "${AUTH[@]}" "${PICKLE[@]}")
+      (cd "$REPO" && uv run tools/fetch.py "https://huggingface.co/$2/resolve/main/$3" "${4:-loras}" "${AUTH[@]}" "${PICKLE[@]}" "${H3[@]}")
       exit
     fi
     STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
@@ -172,6 +189,6 @@ case "$1" in
     [[ -d "$SYNC_DIR" ]] || { echo "sync folder not found: $SYNC_DIR; clearing without a pull would lose renders"; exit 1; }
     (cd "$REPO" && uv run tools/pull.py "$SYNC_DIR/output" --clear)  # pull, then delete through one SDK connection
     ;;
-  *) echo "usage: tools/sync.sh pull | push <path> | lora <file> [folder] | civitai <id|url> [folder] | hf <repo> <path> [folder] | workflows | workflows-save [msg] | clear"
+  *) echo "usage: tools/sync.sh pull | push <path> | lora <file> [folder] | civitai <id|url> [folder] | hf <repo> <path> [folder] | (--h3 with the last three: for clips) | workflows | workflows-save [msg] | clear"
      echo "                    ls [vol] [path] [-r] | cp <vol> <src> <dst> | mv <vol> <src> <dst> | rm <vol> <path> [-r]"; exit 1;;
 esac

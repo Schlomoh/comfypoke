@@ -3,7 +3,6 @@
 import { GENDERS, type Gender } from "@/domain/presets/gender";
 import {
   ASPECTS,
-  CLIP_QUALITIES,
   CLIP_SECONDS,
   EMPTY,
   FACE_PASS,
@@ -117,6 +116,12 @@ function cleanTogether(v: unknown, cast: Person[]): Interaction[] {
 const aspectOf = (v: unknown, other: string) => (ASPECTS.some((a) => a.label === v) && isText(v) ? v : other);
 const countOf = (v: unknown) => (finite(v) ? Math.min(4, Math.max(1, Math.round(v))) : 1);
 
+/** `quality`: "fast" or "best", until steps and turbo were set apart. */
+function turboOf({ turbo, quality }: Record<string, unknown>) {
+  if (typeof turbo === "boolean") return turbo;
+  return quality === "best" ? false : null;
+}
+
 function cleanVideo(raw: unknown): VideoSettings {
   const v = record(raw);
   return {
@@ -126,7 +131,11 @@ function cleanVideo(raw: unknown): VideoSettings {
     sound: cleanPhrases(v.sound),
     loras: isStack(v.loras) ? v.loras : [],
     seconds: CLIP_SECONDS.find((s) => s === v.seconds) ?? EMPTY.video.seconds,
-    quality: CLIP_QUALITIES.find((q) => q === v.quality) ?? EMPTY.video.quality,
+    unet: isText(v.unet) && v.unet ? v.unet : null,
+    turbo: turboOf(v),
+    steps: finite(v.steps) && v.steps >= 1 ? Math.round(v.steps) : null,
+    sampler: isText(v.sampler) && v.sampler ? v.sampler : null,
+    scheduler: isText(v.scheduler) && v.scheduler ? v.scheduler : null,
     aspect: aspectOf(v.aspect, EMPTY.video.aspect),
     seed: finite(v.seed) ? v.seed : null,
     count: countOf(v.count),

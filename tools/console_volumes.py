@@ -20,6 +20,13 @@ def pick_folder() -> str:
     return ask(questionary.select("Models folder", choices=MODEL_FOLDERS, default="loras"))
 
 
+def made_for(folder: str) -> list[str]:
+    """The flag that lists a file in the studio's Video mode. Only for the two folders it reads clips' files from."""
+    if folder not in ("loras", "diffusion_models"):
+        return []
+    return ["--h3"] if ask(questionary.confirm("Made for MiniMax H3 (clips in the studio's Video mode)?", default=False)) else []
+
+
 def models_on_volume() -> list[tuple[str, str, str]]:
     """(folder, file name, size) for every file under extra/ on the models volume."""
     root = config.CONTAINER_ENV["COMFY_EXTRA_MODELS"]
@@ -39,9 +46,9 @@ def status_models():
     if not files:
         out.print(f"no hand-uploaded models on {config.VOLUME_MODELS} (Models > add)")
         return
-    t = Table("folder", "file", "size", title=f"hand-uploaded models on {config.VOLUME_MODELS}")
-    for row in files:
-        t.add_row(*row)
+    t = Table("folder", "file", "size", "for", title=f"hand-uploaded models on {config.VOLUME_MODELS}")
+    for folder, name, size in files:
+        t.add_row(folder, name, size, "clips (H3)" if config.is_h3(name) else "")
     out.print(t)
 
 
@@ -56,7 +63,8 @@ def models():
         if not os.path.isfile(path):
             out.print(f"[red]not a file: {path}[/]")
             return
-        run([SYNC, "lora", path, pick_folder()])
+        folder = pick_folder()
+        run([SYNC, "lora", path, folder, *made_for(folder)])
     elif what.startswith("add from Civitai"):
         if not os.environ.get("CIVITAI_TOKEN"):
             out.print(f"[yellow]CIVITAI_TOKEN is not set.[/] {TOKENS['CIVITAI_TOKEN']}")
@@ -66,11 +74,13 @@ def models():
             if not os.environ.get("CIVITAI_TOKEN"):
                 return
         ref = ask(questionary.text("Civitai model page URL, download URL or version id:"))
-        run([SYNC, "civitai", ref, pick_folder()])
+        folder = pick_folder()
+        run([SYNC, "civitai", ref, folder, *made_for(folder)])
     elif what.startswith("add from Hugging"):
         repo = ask(questionary.text("Repo (owner/name):"))
         path = ask(questionary.text("Path in repo (e.g. my_lora.safetensors):"))
-        run([SYNC, "hf", repo, path, pick_folder()])  # HF_TOKEN only matters for gated repos; sync.sh picks it up
+        folder = pick_folder()
+        run([SYNC, "hf", repo, path, folder, *made_for(folder)])  # HF_TOKEN only matters for gated repos; sync.sh picks it up
     else:
         files = models_on_volume()
         if not files:

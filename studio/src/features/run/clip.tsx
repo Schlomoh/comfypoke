@@ -2,12 +2,16 @@
 import { useAtom, useAtomValue } from "jotai";
 
 import { useCatalog } from "@/data/queries";
+import { ofQuality, qualityOf, sampling } from "@/domain/recipe/clip";
 import { ASPECTS, CLIP_SECONDS } from "@/domain/recipe/recipe";
 import { useClipSize } from "@/state/generate-clip";
 import { recipeAtom, startAtom } from "@/state/studio";
 import { Section } from "@/ui/section";
 import { Segmented } from "@/ui/segmented";
 import { Note } from "@/ui/text";
+
+const how = ({ steps, turbo }: { steps: number; turbo: boolean }) =>
+  `${steps} steps ${turbo ? "with" : "without"} the turbo LoRA`;
 
 export function ClipSections({ className }: { className?: string }) {
   const [{ video }, setRecipe] = useAtom(recipeAtom);
@@ -27,11 +31,18 @@ export function ClipSections({ className }: { className?: string }) {
       </Section>
       <Section title="Quality" className={className}>
         <Segmented
-          value={video.quality}
+          value={(offered && qualityOf(video, offered)?.id) ?? ""}
           options={(offered?.qualities ?? []).map((q) => ({ value: q.id, label: q.label }))}
-          onChange={(quality) => put({ quality })}
+          onChange={(id) => {
+            const q = offered?.qualities.find((x) => x.id === id);
+            if (q && offered) put(ofQuality(video, offered, q));
+          }}
         />
-        <Note>Best takes 20 steps in place of 8, and about two and a half times as long.</Note>
+        {offered && !qualityOf(video, offered) ? (
+          <Note>Set by hand in Look: {how(sampling(video, offered))}.</Note>
+        ) : (
+          <Note>Best takes 20 steps in place of 8, and about two and a half times as long.</Note>
+        )}
       </Section>
       <Section
         title="Shape"

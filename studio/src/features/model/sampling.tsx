@@ -2,17 +2,12 @@
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { useCatalog } from "@/data/queries";
+import { typedNumber } from "@/domain/format";
 import { resolve } from "@/domain/looks/catalog";
 import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Input, Labeled } from "@/ui/field";
 import { Section } from "@/ui/section";
-
-// Empty, zero or nonsense means "the default", the same rule the server applies to a missing value.
-const num = (v: string, whole = false) => {
-  const n = whole ? Math.round(Number(v)) : Number(v);
-  return v.trim() === "" || !Number.isFinite(n) || n <= 0 ? null : n;
-};
 
 export function SamplingSection() {
   const recipe = useAtomValue(recipeAtom);
@@ -38,7 +33,7 @@ export function SamplingSection() {
             value={recipe.steps ?? ""}
             placeholder={String(defaults?.steps ?? "")}
             onChange={(e) => {
-              const steps = num(e.target.value, true);
+              const steps = typedNumber(e.target.value, true);
               setRecipe((r) => ({ ...r, steps }));
             }}
           />
@@ -50,7 +45,7 @@ export function SamplingSection() {
             value={recipe.cfg ?? ""}
             placeholder={String(defaults?.cfg ?? "")}
             onChange={(e) => {
-              const cfg = num(e.target.value);
+              const cfg = typedNumber(e.target.value);
               setRecipe((r) => ({ ...r, cfg }));
             }}
           />

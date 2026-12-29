@@ -9,6 +9,7 @@ import { shownIn } from "@/domain/people/people-in";
 import { plan, runCount, runsSaid, summary } from "@/domain/recipe/batch";
 import { canvas, clipBlocked, clipShape, firstGuess } from "@/domain/recipe/clip";
 import { compose, soundOf } from "@/domain/recipe/compose";
+import { H3 } from "@/domain/recipe/h3.fixture";
 import { EMPTY, phrase, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
 import { animated, clipReused, imageReused, unanimated } from "@/domain/recipe/restore";
 
@@ -93,7 +94,11 @@ describe("stored recipes", () => {
       start: "img",
       keep: "the pose",
       seconds: 8,
-      quality: "best",
+      unet: "remix_h3.gguf",
+      turbo: false,
+      steps: 25,
+      sampler: "euler",
+      scheduler: "beta",
       aspect: "9:16",
       seed: 3,
       count: 4,
@@ -125,9 +130,9 @@ describe("the size and time of a clip", () => {
     expect(clipShape("9:16")).toEqual({ width: 768, height: 1344 });
   });
   it("is guessed from the measured ones", () => {
-    expect(firstGuess(5, "fast", { width: 768, height: 768 })).toBe(63);
-    expect(firstGuess(5, "fast", { width: 1024, height: 1024 })).toBeCloseTo(133, -1);
-    expect(firstGuess(5, "best", { width: 1024, height: 1024 })).toBeCloseTo(344, -1);
+    expect(firstGuess(5, 8, { width: 768, height: 768 })).toBe(63);
+    expect(firstGuess(5, 8, { width: 1024, height: 1024 })).toBeCloseTo(133, -1);
+    expect(firstGuess(5, 20, { width: 1024, height: 1024 })).toBeCloseTo(344, -1);
   });
 });
 
@@ -170,15 +175,18 @@ describe("the library's kinds", () => {
 describe("what stops a clip from being sent", () => {
   it("is a start image that is gone or not there yet, nothing to say, or more than four", () => {
     const r = video({ start: "img" });
-    expect(clipBlocked(r, "image")).toBeNull();
-    expect(clipBlocked(r, "gone")).toContain("deleted");
-    expect(clipBlocked(r, "loading")).toBe("loading…");
-    expect(clipBlocked(video({ start: "img", motion: [] }), "image")).toBe("say what moves");
-    expect(clipBlocked({ ...video({ motion: [] }), cast: EMPTY.cast, scene: EMPTY.scene }, "none")).toContain(
-      "phrase",
+    expect(clipBlocked(r, H3, "image")).toBeNull();
+    expect(clipBlocked(r, H3, "gone")).toContain("deleted");
+    expect(clipBlocked(r, H3, "loading")).toBe("loading…");
+    expect(clipBlocked(video({ start: "img", motion: [] }), H3, "image")).toBe("say what moves");
+    expect(
+      clipBlocked({ ...video({ motion: [] }), cast: EMPTY.cast, scene: EMPTY.scene }, H3, "none"),
+    ).toContain("phrase");
+    expect(clipBlocked(video({ start: "img", count: 2 }), H3, "image")).toBeNull(); // 2 motions, 2 seeds
+    expect(clipBlocked(video({ start: "img", count: 3 }), H3, "image")).toContain("6 clips");
+    expect(clipBlocked(video({ start: "img", unet: "gone_h3.safetensors" }), H3, "image")).toContain(
+      "volume",
     );
-    expect(clipBlocked(video({ start: "img", count: 2 }), "image")).toBeNull(); // 2 motions, 2 seeds
-    expect(clipBlocked(video({ start: "img", count: 3 }), "image")).toContain("6 clips");
   });
 });
 
