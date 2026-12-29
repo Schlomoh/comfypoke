@@ -51,8 +51,9 @@ the app lives and why it works the way it does.
   old image can be made again; never change what it reads as. Whoever is in `scene.others` has no tab, so the largest face
   can be theirs: `toPlace` (`domain/people/face.ts`) asks for the side of the person a face photo or face pass is for.
 - The camera (`domain/recipe/camera.ts`, `features/prompt/camera-sheet.tsx`) is phrases of Shot and Motion told by their
-  text: one a group, in no field of its own. Its texts say what is seen; a phone, a camera or a photographer that is
-  named is drawn into the picture. A clip's moves are in the words of MiniMax's guide.
+  text: one a group, in no field of its own, or several compared as versions of one phrase (`camera-row.ts`). Its texts
+  say what is seen; a phone, a camera or a photographer that is named is drawn into the picture. A clip's moves
+  (`camera-move.ts`) are in the words of MiniMax's guide.
 - Enhance (`/api/enhance`, `graphs/enhance.py`) sends the MP4 sealed, as an image is. It doubles, then sharpens. An enhanced
   clip is recorded through `upscaleOf` with `Render.enhance`, and goes when the clip it came from is deleted.
 - A clip's later shots (`video.shots`, `domain/recipe/shots.ts`) become H3's timed cuts; the first shot is the rows', speech

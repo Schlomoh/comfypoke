@@ -5,7 +5,8 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Fragment, type ReactNode } from "react";
 
 import { sayTogether, type Key } from "@/domain/people/cast";
-import { frameOf, moveLabel, moveOf } from "@/domain/recipe/camera";
+import { frameOf } from "@/domain/recipe/camera";
+import { moveLabel, moveOf } from "@/domain/recipe/camera-move";
 import { LANGUAGES, type Phrase } from "@/domain/recipe/recipe";
 import { CLIP_ROWS, PERSON_ROWS, SCENE_ROWS, TOGETHER, type RowId } from "@/domain/recipe/rows";
 import { spokenNames } from "@/domain/recipe/script";
