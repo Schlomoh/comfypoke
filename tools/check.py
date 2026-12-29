@@ -204,13 +204,8 @@ async def check_render(s, url, timeout, lora=None):
     check("progress message arrived" + tag, "progress" in seen, str(sorted(seen)))
     check("executed message arrived with an image" + tag, image is not None)
     check("execution_success arrived" + tag, "execution_success" in seen, str(sorted(seen)))
-    for _ in range(20):  # execution_success is broadcast before the relay files the job in history (commit + history fetch first)
-        async with s.get(f"{url}/api/history/{pid}") as r:
-            hist = (await r.json()).get(pid) or {}
-        if (hist.get("status") or {}).get("status_str") == "success":
-            break
-        await asyncio.sleep(0.5)
-    check("/history has the job with status success" + tag, (hist.get("status") or {}).get("status_str") == "success", json.dumps(hist.get("status")))
+    hist = await history(s, url, [pid])
+    check("/history has the job with status success" + tag, hist[pid] == "success", json.dumps(hist))
     async with s.get(f"{url}/api/jobs?status=completed") as r:
         jobs = [j for j in (await r.json()).get("jobs", []) if j.get("id") == pid]
     check("/api/jobs lists it completed with outputs_count 1" + tag, jobs and jobs[0].get("outputs_count") == 1, json.dumps(jobs))
@@ -257,10 +252,16 @@ async def collect(ws, pids, timeout, hook=None):
     return events
 
 
-async def history(s, url, pids):
-    async with s.get(f"{url}/api/history") as r:
-        hist = await r.json()
-    return {p: ((hist.get(p) or {}).get("status") or {}).get("status_str") for p in pids}
+async def history(s, url, pids, tries=20):
+    """Each prompt's status in /history, None for one that is not there. The relay broadcasts how a prompt ended before it
+    files it (gpu_relay._relay: the worker's history entry comes last), so this waits up to 10 s for all of them."""
+    for left in reversed(range(tries)):
+        async with s.get(f"{url}/api/history") as r:
+            hist = await r.json()
+        found = {p: ((hist.get(p) or {}).get("status") or {}).get("status_str") for p in pids}
+        if all(found.values()) or not left:
+            return found
+        await asyncio.sleep(0.5)
 
 
 async def check_concurrent(s, url, timeout):
