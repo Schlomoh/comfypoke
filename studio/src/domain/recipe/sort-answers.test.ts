@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { NO_TRIGGERS } from "@/domain/looks/loras";
 import { compose } from "@/domain/recipe/compose";
-import { EMPTY, type Recipe } from "@/domain/recipe/recipe";
+import { EMPTY, newPerson, phrase, type Recipe } from "@/domain/recipe/recipe";
 import { placeSorted, readSorted } from "@/domain/recipe/sort";
 
 const read = (idea: string, answer: object) => readSorted(JSON.stringify(answer), idea);
@@ -15,6 +15,12 @@ const placed = (r: Recipe, idea: string, answer: object) => {
 const place = (r: Recipe, idea: string, answer: object) => placed(r, idea, answer).recipe;
 const lost = (idea: string, answer: object) => placed(EMPTY, idea, answer).missing;
 const ts = (ps: { t: string }[]) => ps.map((p) => p.t);
+
+const who = (t: string, wording?: 2) =>
+  compose(
+    { ...EMPTY, wording, cast: [{ ...newPerson("Person 1"), gender: "woman", who: [phrase(t)] }] },
+    NO_TRIGGERS,
+  );
 
 describe("a real answer", () => {
   // as the model answered on 2026-12-29
@@ -37,6 +43,27 @@ describe("a real answer", () => {
     expect(compose(r, NO_TRIGGERS)).toBe("Two people. A person, dancing. A person, dancing.");
     expect(lost("a couple dancing", { people: [two, two] })).toEqual([]);
   });
+  it.each([
+    [{ doing: ["a couple dancing"] }, "A couple, dancing."],
+    [{ who: ["a young couple"], doing: ["dancing"] }, "A young couple, dancing."],
+    [{ who: ["couple"], doing: ["dancing"] }, "A couple, dancing."],
+  ])("says a group once, whatever else repeats it: %o", (rest, prompt) => {
+    const r = place(EMPTY, "a young couple dancing", { people: [{ name: "a couple", ...rest }] });
+    expect(compose(r, NO_TRIGGERS)).toBe(prompt);
+  });
+  it("draws nobody who only took the picture", () => {
+    const people = [
+      { gender: "man", doing: ["dancing"] },
+      { gender: "woman", doing: ["filmed by his wife"] },
+    ];
+    const idea = "a man dancing, filmed by his wife";
+    expect(compose(place(EMPTY, idea, { people }), NO_TRIGGERS)).toBe("A man, dancing.");
+    expect(lost(idea, { people })).toEqual(["wife"]);
+  });
+  it("leaves the words of old recipes and of one person alone", () => {
+    expect(who("three female friends")).toBe("A three female friends."); // as it was before
+    expect(who("a children's book author", 2)).toBe("A woman, a children's book author.");
+  });
   it.each(["a young couple", "the couple", "four friends", "two old friends", "ein Paar", "zwei Frauen"])(
     "says %s as it is",
     (name) => {
@@ -47,7 +74,9 @@ describe("a real answer", () => {
   it.each([
     ["photo taken by the husband", []],
     ["von einem Touristen fotografiert", []],
-    ["Foto von einem alten Freund", []],
+    ["Foto von einem alten Freund aufgenommen", []],
+    ["hält ein Foto von ihrer Mutter", ["hält ein Foto von ihrer Mutter"]],
+    ["photo taken by a friend's pool", ["photo taken by a friend's pool"]],
     ["taken by a friend from a low angle in warm light", ["from a low angle in warm light"]],
     ["shot by a window with soft light", ["shot by a window with soft light"]],
     ["von einem Balkon aufgenommen", ["von einem Balkon aufgenommen"]],

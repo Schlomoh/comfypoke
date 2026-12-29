@@ -65,8 +65,8 @@ export const several = (t: string) => tokens(t).some((w) => w in COUNTS);
 
 // ---- how it is taken
 
-const TOOK =
-  "(?:taken|shot|photos?|photographed|pictures?|filmed|captured|recorded|gefilmt|fotografiert|aufgenommen|geknipst|foto|bild|aufnahme)";
+const TOOK = "(?:taken|shot|photos?|photographed|pictures?|filmed|captured|recorded)";
+const GEKNIPST = "(?:gefilmt|fotografiert|aufgenommen|geknipst)"; // "Foto von einem Kind" is of the child, not by it
 const SOMEBODY =
   "(?:tourist|stranger|friend|passer-?by|photographer|husband|wife|boyfriend|girlfriend|partner|mother|mom|father|dad|son|daughter|sister|brother|neighbou?r|colleague|waiter|man|woman|child|kid|person|somebody|someone" +
   "|touristen|touristin|fremden|freund|freundin|passanten|passantin|fotografen|fotografin|mann|frau|partnerin|mutter|vater|sohn|tochter|schwester|bruder|nachbarn|nachbarin|kollegen|kollegin|kellner|kind|jemand|jemandem)";
@@ -74,7 +74,7 @@ const WHOSE =
   "(?:(?:an?|the|my|his|her|their|our|some|einem|einer|dem|der|meinem|meiner|ihrem|ihrer|seinem|seiner) )?(?:\\p{L}+ )?";
 /** "photo taken by a tourist", "von einem Freund gefilmt": who took it, who would be drawn into it. Not "by a window". */
 const TAKER = new RegExp(
-  `(?<!\\p{L})(?:${TOOK} )*(?:${TOOK} (?:by|von) ${WHOSE}${SOMEBODY}|von ${WHOSE}${SOMEBODY} ${TOOK})(?!\\p{L})`,
+  `(?<!\\p{L})(?:(?:${TOOK} )*${TOOK} by ${WHOSE}${SOMEBODY}|(?:(?:foto|bild|aufnahme) )?(?:${GEKNIPST} von ${WHOSE}${SOMEBODY}|von ${WHOSE}${SOMEBODY} ${GEKNIPST}))(?![\\p{L}'’-])`,
   "giu",
 );
 export const takerless = (t: string) =>

@@ -120,19 +120,24 @@ export function readSorted(answer: string, idea: string, names: readonly Named[]
     // the idea has to say it, or who is known by that name
     const stated = (["woman", "man"] as const).find((g) => g === p.gender && saysGender(idea, g));
     const gender = known?.gender ?? stated ?? "person";
-    // "Mia laughs" of Mia is "laughs": a name goes into no prompt
+    // "Mia laughs" of Mia is "laughs": a name goes into no prompt, and a group is said once
+    const first = name || (several(told) ? told : "");
     const nameless = (ts: string[]) =>
       ts.map((t) =>
-        name && t.toLowerCase().startsWith(`${name.toLowerCase()} `) ? t.slice(name.length + 1) : t,
+        first && t.toLowerCase().startsWith(`${first.toLowerCase()} `) ? t.slice(first.length + 1) : t,
       );
+    const are = telling(group[0] ?? "");
+    const who = nameless(own(p.who)).filter((t) => !are.length || telling(t).some((w) => !are.includes(w)));
+    const again = who.some((t) => are.every((w) => telling(t).includes(w))); // "a young couple" says "a couple" too
     const rows = {
-      who: [...group, ...nameless(own(p.who))],
+      who: again ? who : [...group, ...who],
       look: nameless(own(p.look)),
       wear: nameless(own(p.wearing)),
       doing: nameless(does(p.doing)),
     };
     const bare = !Object.values(rows).some((r) => r.length);
-    if (bare && !name && !stated) return [];
+    const took = listOf(p.doing).some((t) => takerless(t) !== t); // all that was said of them: they took the picture
+    if (bare && !name && (!stated || took)) return [];
     if (bare) rows.who = [gender]; // still in the picture, whatever else was lost
     return [{ name, gender, ...rows }];
   });
