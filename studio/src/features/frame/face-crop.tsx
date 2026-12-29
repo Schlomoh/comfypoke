@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, Locked } from "@/data/api";
 import { cutFace, shrink } from "@/data/db/faces";
-import { loadImage, useObjectUrl } from "@/data/db/renders";
+import { useObjectUrl } from "@/data/db/renders";
 import { useSpace, type Space } from "@/data/db/space";
 import { imageRef, withImages } from "@/data/images";
 import { lockApp, useGpu } from "@/data/queries";
@@ -14,29 +14,18 @@ import { aroundFace, centered, type Frame } from "@/domain/library/frame";
 import { facesOf, type Found } from "@/domain/people/people";
 import { pixelsOf } from "@/features/edit/mask";
 import { peopleAtom } from "@/features/edit/people/state";
+import { FrameLayer, type Opened, type Source } from "@/features/frame/frame-layer";
 import { FrameView } from "@/features/frame/frame-view";
 import { preview } from "@/state/preview";
 import { Button } from "@/ui/button";
-import { Modal } from "@/ui/modal";
 import { notify } from "@/ui/notify";
 import { Note } from "@/ui/text";
 
-/** Where a face is cut from: an image of the library, or a photo as it is. */
-export type FaceSource = { render: string } | { photo: Blob };
+export type { Source as FaceSource } from "@/features/frame/frame-layer";
 type Box = Found["box"];
-type Size = { width: number; height: number };
-type Opened = { photo: Blob; size: Size };
 
 const SMALL = 256; // pixels of a crop below which there is little to go by
 const LOOK_SIDE = 1600; // the finder works at 640; more only takes longer to send
-
-const open = async (space: Space, from: FaceSource): Promise<Opened> => {
-  const photo = "photo" in from ? from.photo : await loadImage(space, from.render);
-  const bmp = await createImageBitmap(photo, { imageOrientation: "from-image" });
-  const size = { width: bmp.width, height: bmp.height };
-  bmp.close();
-  return { photo, size };
-};
 
 /** The faces on a photo, found on the GPU, in the photo's pixels. */
 async function find(space: Space, { photo, size }: Opened): Promise<Box[]> {
@@ -51,7 +40,7 @@ async function find(space: Space, { photo, size }: Opened): Promise<Box[]> {
   return facesOf(px, width).map(({ box: [a, b, c, d] }) => [a * back, b * back, c * back, d * back]);
 }
 
-function Body({ from, opened, onCut, onClose }: Props & { from: FaceSource; opened: Opened }) {
+function Body({ from, opened, onCut, onClose }: Props & { from: Source; opened: Opened }) {
   const space = useSpace();
   const store = useStore();
   const { gpu } = useGpu();
@@ -151,42 +140,10 @@ function Body({ from, opened, onCut, onClose }: Props & { from: FaceSource; open
 type Props = { onCut: (cut: Blob) => Promise<void>; onClose: () => void };
 
 /** Open while there is something to cut from. */
-export function FaceCrop({ from, ...props }: Props & { from: FaceSource | null }) {
-  const space = useSpace();
-  const [opened, setOpened] = useState<{ from: FaceSource; id: string; it?: Opened; why?: string }>();
-  useEffect(() => {
-    if (!from) return;
-    let live = true;
-    open(space, from).then(
-      (it) => live && setOpened({ from, id: crypto.randomUUID(), it }),
-      (e: unknown) => live && setOpened({ from, id: "", why: errorText(e) }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [space, from]);
-  const now = opened?.from === from ? opened : undefined;
+export function FaceCrop({ from, ...props }: Props & { from: Source | null }) {
   return (
-    <Modal
-      open={!!from}
-      onClose={props.onClose}
-      label="The face in this photo"
-      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden overscroll-none bg-bg open:flex open:flex-col"
-    >
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <div className="relative min-w-0 flex-1">
-          <h2 className="truncate label">The face</h2>
-          <div data-toast-slot className="absolute inset-0 z-10" />
-        </div>
-        <Button onClick={props.onClose}>Cancel</Button>
-      </div>
-      {from && now?.it ? (
-        <Body key={now.id} from={from} opened={now.it} {...props} />
-      ) : (
-        <Note tone={now?.why ? "bad" : undefined} className="p-4">
-          {now?.why ? `Could not read that photo: ${now.why}` : "Opening…"}
-        </Note>
-      )}
-    </Modal>
+    <FrameLayer from={from} title="The face" label="The face in this photo" onClose={props.onClose}>
+      {(opened, key) => from && <Body key={key} from={from} opened={opened} {...props} />}
+    </FrameLayer>
   );
 }

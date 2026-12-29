@@ -38,6 +38,13 @@ export function resized(f: Frame, by: number, at: { x: number; y: number }, size
   return inside({ x: f.x + (f.w - w) * at.x, y: f.y + (f.h - h) * at.y, w, h }, size);
 }
 
+/** The frame in another shape (width by height), about its middle and as large as before where there is room. */
+export function reshaped(f: Frame, ratio: number, size: Size): Frame {
+  const w = Math.min(Math.sqrt(f.w * f.h * ratio), size.width, size.height * ratio);
+  const h = w / ratio;
+  return inside({ x: f.x + (f.w - w) / 2, y: f.y + (f.h - h) / 2, w, h }, size);
+}
+
 /** A square around a face as the face finder gives it (its box, a little grown): with room for the hair, chin and neck, which
  * the head swap takes, and without which the finder does not know it for a face again. */
 export function aroundFace([x0, y0, x1, y1]: readonly [number, number, number, number], size: Size): Frame {

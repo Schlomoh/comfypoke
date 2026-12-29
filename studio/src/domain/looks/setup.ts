@@ -100,17 +100,21 @@ export function parseSetup(raw: unknown): Setup | null {
   };
 }
 
+/** The model that gave an image its look, its finish's when it had one, to go over it again. */
+export function ownModel(r: Render) {
+  const { unet, family, loras } = passOf(r);
+  // another model than the one it was written for does not get the negative
+  return {
+    unet,
+    family,
+    loras,
+    negative: unet === (r.unet ?? legacyUnet(r.model)) ? (r.negative ?? "") : "",
+  };
+}
+
 /** An upscale's touch-up pass: the image's own model again, lightly, its words added to the image's prompt; null
  * without words. */
 export function retouchOf(r: Render, u: Upscale) {
   if (!u.prompt.trim()) return null;
-  const own = passOf(r); // the model that gave the image its look: its finish's, when it had one
-  return {
-    unet: own.unet,
-    family: own.family,
-    prompt: `${r.prompt} ${u.prompt.trim()}`,
-    negative: own.unet === (r.unet ?? legacyUnet(r.model)) ? (r.negative ?? "") : "", // another model, not its negative
-    loras: own.loras,
-    denoise: u.denoise,
-  };
+  return { ...ownModel(r), prompt: `${r.prompt} ${u.prompt.trim()}`, denoise: u.denoise };
 }

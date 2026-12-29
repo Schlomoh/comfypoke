@@ -59,6 +59,19 @@ def _save(g: G, image: Ref) -> None:
     g.add("SaveImageWebsocket", images=image, stage="decoding", role="output")
 
 
+def _seedvr(g: G, resized: Ref, seed: int) -> Ref:
+    """SeedVR2's detail on an image already scaled to the size it is to have, workflow 03's chain."""
+    tiled = {"tile_size": 512, "overlap": 128, "temporal_size": 4096, "temporal_overlap": 8}
+    model = g.add("UNETLoader", unet_name="seedvr2_7b_fp16.safetensors", weight_dtype="default", stage="upscaling")
+    vae = g.add("VAELoader", vae_name="seedvr2_ema_vae_fp16.safetensors")
+    encoded = g.add("VAEEncodeTiled", **tiled, pixels=g.add("SeedVR2Preprocess", resized_images=resized), vae=vae, stage="upscaling")
+    cond = g.add("SeedVR2Conditioning", model=model, vae_conditioning=encoded)
+    sampled = g.add("KSampler", seed=seed, steps=1, cfg=1.0, sampler_name="euler", scheduler="simple", denoise=1.0, model=model,
+                    positive=cond, negative=cond.out(1), latent_image=encoded, stage="upscaling", role="upscaler")
+    decoded = g.add("VAEDecodeTiled", **tiled, samples=sampled, vae=vae, stage="decoding")
+    return g.add("SeedVR2PostProcessing", color_correction_method="lab", images=decoded, original_resized_images=resized)
+
+
 def _sampler(g: G, family: str, b: Base, latent: Ref, seed: int, steps: int, cfg: float, denoise: float,
              stage: str = "sampling") -> Ref:
     return g.add("KSampler", seed=seed, steps=steps, cfg=cfg, sampler_name=FAMILIES[family]["sampler"], scheduler="simple",

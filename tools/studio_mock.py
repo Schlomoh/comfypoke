@@ -109,7 +109,15 @@ async def fake(g, pid):
     rendered = bool(first) and g.get(first["inputs"]["latent_image"][0], {}).get("class_type", "").startswith("Empty")
     cropped = not rendered and len(images) > 1 and bool(_nodes(g, "InpaintCropImproved")) and "SetLatentNoiseMask" in {n["class_type"] for n in g.values()}
     labels, boxes = _nodes(g, "StudioFaceLabels"), [n["inputs"]["box"] for n in _nodes(g, "StudioFaceMask") if n["inputs"].get("box")]
-    if labels:  # the faces found: two, at a third and two thirds across, taken by the first people sent (assign.levels)
+    frame_of = [n for n in _nodes(g, "ImageScale") if n.get("_meta", {}).get("role") == "frame"]
+    if frame_of:  # a frame of a picture: itself at its new size, violet where it was past the edges, tinted by a change
+        w, h = size = (frame_of[0]["inputs"]["width"], frame_of[0]["inputs"]["height"])
+        out = images[0].convert("RGB").resize(size)
+        if len(images) > 1:
+            out = Image.composite(Image.new("RGB", size, (150, 80, 220)), out, images[1].convert("L").resize(size))
+        if _nodes(g, "CLIPTextEncode"):
+            out = Image.blend(out, Image.new("RGB", size, (255, 160, 60)), 0.25)
+    elif labels:  # the faces found: two, at a third and two thirds across, taken by the first people sent (assign.levels)
         w, h = images[0].size
         out = Image.new("RGB", (w, h))
         cast = len(json.loads(labels[0]["inputs"].get("people") or "[]"))

@@ -72,6 +72,11 @@ the app lives and why it works the way it does.
   is kept. The square leaves room around the face: the swap takes the head, and the face finder misses a face that fills
   its picture. `FrameView` and `domain/library/frame.ts` are the frame itself, a layer without the viewer's swipes.
 
+- Reframe (`features/frame/reframe.tsx`, `domain/library/reframe.ts`) cuts the frame out on the phone and sends only that,
+  black past the edges with a second picture white there (`data/frame.ts`), to `/api/reframe` (`graphs/reframe.py`). `framed`
+  and the 0.9 in `workOn` say again what the server does. A reframed picture (`Render.reframe`) is its own work: it stays when
+  its source is deleted. No pass goes over it unless a change is asked for: a light one was enough to change the faces.
+
 ## Looks and LoRAs
 
 - Looks (`domain/looks/setup.ts`, Dexie table `setups`; "setup" in code) are the Look tab (model, family, steps, CFG

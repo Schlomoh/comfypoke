@@ -73,6 +73,8 @@ def _start(route, bad):
     ref = upload(1024, 1024)
     body = {**GOOD, "key": {"key": "k", "kid": images.TRANSPORT_KID}, "image": ref, "mask": ref, "seconds": 5, "steps": 8, "turbo": True,
             "text": "a cat", "script": "a cat", "dresser": GOOD, **({"unet": None} if route == "animate" else {}), **bad}
+    if body.get("blank"):
+        body["blank"] = ref
     with mock.patch.object(runner, "_run", mock.AsyncMock()), mock.patch.object(runner.awake, "hold"), mock.patch.dict(jobs.jobs, clear=True):
         r = client().post(f"/api/{route}", content=json.dumps(body), headers={"Origin": SELF, "Content-Type": "application/json"})
         return r, len(jobs.jobs)
@@ -81,6 +83,7 @@ def _start(route, bad):
 @pytest.mark.parametrize("route, good", [
     ("generate", {}), ("write", {"instructions": "Sort."}), ("generate", {"finish": {**GOOD, "denoise": 0.3}}), ("generate", {"face_pass": 0.3}), ("animate", {}), ("inpaint", {"target": "hat"}),
     ("mask", {}), ("body", {}), ("upscale", {}), ("upscale", {"retouch": {**GOOD, "denoise": 0.3}}),
+    ("reframe", {"blank": True}), ("reframe", {"change": {**GOOD, "denoise": 0.5}}),
 ])
 def test_the_bodies_below_are_fine_but_for_the_one_value(route, good):
     r, started = _start(route, good)
@@ -94,6 +97,8 @@ def test_the_bodies_below_are_fine_but_for_the_one_value(route, good):
     ("generate", {"steps": HUGE}), ("generate", {"cfg": HUGE}), ("generate", {"face_pass": HUGE}), ("generate", {"width": float("inf")}),
     ("generate", {"loras": [{"name": "a", "strength": HUGE}]}), ("generate", {"finish": {**GOOD, "denoise": HUGE}}),
     ("upscale", {"megapixels": HUGE}), ("upscale", {"retouch": {**GOOD, "denoise": HUGE}}),
+    ("reframe", {}), ("reframe", {"blank": True, "prompt": ""}), ("reframe", {"blank": True, "prompt": HALF}), ("reframe", {"change": {**GOOD, "denoise": HUGE}}),
+    ("reframe", {"change": {**GOOD, "denoise": 0.1}}), ("reframe", {"change": {**GOOD, "prompt": ""}}), ("reframe", {"change": 1}),
     ("mask", {"points": {"positive": [{"x": float("inf"), "y": 1}]}}), ("body", {"box": [0, 0, float("inf"), 1]}),
     ("generate", {"prompt": []}), ("animate", {"prompt": False}), ("animate", {"script": 0}), ("animate", {"script": {}}),
     ("inpaint", {"prompt": False}), ("inpaint", {"target": {}}), ("mask", {"text": False}), ("write", {}), ("write", {"instructions": "a", "text": "a" * 2001}),
@@ -184,3 +189,28 @@ def test_the_image_cache_keeps_a_running_total():
             assert c.post("/api/images", content=bytes([i]) * 60, headers={"Origin": SELF}).status_code == 200
         assert len(images._images) == 1 and images._cached["bytes"] == 80
 
+
+
+def _frame(w, h, **more):
+    ref = upload(w, h)
+    return _start("reframe", {"image": ref, "blank": None, **more})
+
+
+def test_a_frame_is_sharpened_only_when_it_is_small():
+    assert _frame(512, 640)[1] == 1  # nothing asked, but it has fewer pixels than it comes back with
+    for w, h in ((1000, 1000), (2048, 1024)):
+        r, started = _frame(w, h)
+        assert r.status_code == 400 and not started, "it would cost a render and change nothing"
+
+
+@pytest.mark.parametrize("w, h", [(255, 600), (1300, 400)])
+def test_a_frame_too_small_or_too_long_is_refused(w, h):
+    r, started = _frame(w, h, change={**GOOD, "denoise": 0.5})
+    assert r.status_code == 400 and not started
+
+
+def test_the_blank_part_is_of_the_frames_size():
+    ref, other = upload(1024, 1024), upload(1024, 1008)
+    body = {"image": ref, "blank": other, "prompt": "a street", "key": {"key": "k", "kid": images.TRANSPORT_KID}}
+    r = client().post("/api/reframe", json=body, headers={"Origin": SELF})
+    assert r.status_code == 400 and "size" in r.text

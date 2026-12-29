@@ -148,3 +148,25 @@ def test_the_snapshot_lists_no_files():
     named = sorted({f"{cls}.{name}" for cls, node in INFO.items() for fields in node["input"].values()
                     for name, spec in fields.items() if any(v.lower().endswith(FILES) for v in _strings(spec))})
     assert not named, named
+
+
+def test_a_frame_runs_only_what_it_needs():
+    has = lambda name: {c for c in ("Krea2OstrisEditModelPatch", "SeedVR2Conditioning", "CLIPTextEncode") if _count(name, c)}  # noqa: E731
+    assert has("reframe closer") == {"SeedVR2Conditioning"}
+    assert has("reframe wider") == {"Krea2OstrisEditModelPatch"}
+    assert has("reframe wider small changed") == {"Krea2OstrisEditModelPatch", "SeedVR2Conditioning", "CLIPTextEncode"}
+
+
+def test_a_picture_keeps_its_own_pixels_when_drawn_past_its_edges():
+    g = GRAPHS["reframe wider"]
+    put = g[g[graph.roles(g)["output"]]["inputs"]["images"][0]]
+    assert put["class_type"] == "ImageCompositeMasked"
+    assert g[put["inputs"]["destination"][0]]["class_type"] == "ImageScale"  # the frame as sent, under what was drawn
+    patch = next(n for n in g.values() if n["class_type"] == "Krea2OstrisEditModelPatch")
+    assert patch["inputs"]["kv_cache"] is True
+
+
+@pytest.mark.parametrize("cut", [(512, 640), (1537, 1023), (300, 899), (2048, 2048), (257, 771)])
+def test_a_frame_comes_back_at_about_a_megapixel_in_its_shape(cut):
+    w, h = graphs.framed(*cut)
+    assert w % 16 == h % 16 == 0 and w * h <= 1.03 * graphs.AREA and abs(w / h / (cut[0] / cut[1]) - 1) < 0.03

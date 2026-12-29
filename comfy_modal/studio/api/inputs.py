@@ -174,19 +174,30 @@ def model_pass(spec, prompt: str, seed: int, what: str) -> dict:
     return retouch(params({**spec, "prompt": prompt, "seed": seed, "width": 1024, "height": 1024}))
 
 
-def finish(spec, prompt: str, seed: int, what: str) -> dict | None:
-    """A light second pass with another setup at `denoise` (graphs.FINISH), after a render or a dressing; None for none."""
+def _over(spec, prompt: str, seed: int, what: str, between: tuple[float, float]) -> dict | None:
+    """A model setup that goes over a picture at `denoise`; None for none."""
     if spec is None:
         return None
-    out = model_pass(spec, prompt, seed, what)
+    out = model_pass(spec, prompt, seed, f"the {what}")
     try:
         out["denoise"] = float(spec.get("denoise", 0.35))
-    except (TypeError, ValueError) as e:
-        raise HTTPException(400, f"malformed finish strength: {e}")
-    lo, hi = graphs.FINISH
+    except (TypeError, ValueError, OverflowError) as e:
+        raise HTTPException(400, f"malformed {what} strength: {e}")
+    lo, hi = between
     if not lo <= out["denoise"] <= hi:
-        raise HTTPException(400, f"finish strength must be between {lo} and {hi}")
+        raise HTTPException(400, f"{what} strength must be between {lo} and {hi}")
     return out
+
+
+def finish(spec, prompt: str, seed: int) -> dict | None:
+    """A light second pass with another setup (graphs.FINISH), after a render or a dressing."""
+    return _over(spec, prompt, seed, "finish", graphs.FINISH)
+
+
+def change(spec, seed: int) -> dict | None:
+    """What a reframed picture is changed with, its own model and words (graphs.CHANGE)."""
+    words = text(spec, "prompt") if isinstance(spec, dict) else ""
+    return _over(spec, words, seed, "change", graphs.CHANGE)
 
 
 def box(x, w: int, h: int) -> str | None:

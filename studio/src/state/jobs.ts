@@ -11,7 +11,7 @@ import { saveRender } from "@/data/db/renders";
 import { useSpace, type Space } from "@/data/db/space";
 import { openImage, openPreview, openVideo, pngSize } from "@/data/images";
 import { errorText } from "@/domain/format";
-import { incomplete, isEnhance, isUpscale, type Job, type Sealed } from "@/domain/library/job";
+import { incomplete, isEnhance, isReframe, isUpscale, type Job, type Sealed } from "@/domain/library/job";
 import { recordOf } from "@/domain/library/record";
 import type { Params } from "@/domain/library/render";
 import { createSenders } from "@/state/senders";
@@ -21,6 +21,13 @@ import { notify } from "@/ui/notify";
 type Store = ReturnType<typeof useStore>;
 /** Stages that count steps of their own: a step keeps them on screen instead of reading as the render's sampling. */
 const STEPPED = new Set(["swapping", "refining"]);
+
+/** What was done, and to what, once it is. */
+function madeOf(job: Job) {
+  if (isEnhance(job)) return ["Enhanced", "clip"];
+  if (isReframe(job)) return ["Reframed", "image"];
+  return [isUpscale(job) ? "Upscaled" : "Edited", "image"];
+}
 
 function createRunner(store: Store, space: Space) {
   const sources = new Map<string, EventSource>();
@@ -51,9 +58,7 @@ function createRunner(store: Store, space: Space) {
     const id = lastFrom.get(source);
     lastFrom.delete(source);
     if (!id) return;
-    const [did, what] = isEnhance(job)
-      ? ["Enhanced", "clip"]
-      : [isUpscale(job) ? "Upscaled" : "Edited", "image"];
+    const [did, what] = madeOf(job);
     notify(`${did}: in the lineage of the ${what} it was made from`, {
       action: { label: "View", run: () => store.set(viewerAtom, id) },
     });
@@ -150,7 +155,7 @@ function createRunner(store: Store, space: Space) {
     for (const id of await pendingIds(space)) {
       const meta = await pendingMeta(space, id).catch(() => null);
       if (visit !== at) return;
-      attach(id, true, (meta?.editOf ?? meta?.upscaleOf)?.id);
+      attach(id, true, (meta?.editOf ?? meta?.upscaleOf ?? meta?.reframeOf)?.id);
     }
   };
 
@@ -210,6 +215,7 @@ export function useJobs() {
     animate: runner?.animate ?? notRunning,
     upscale: runner?.upscale ?? notRunning,
     enhance: runner?.enhance ?? notRunning,
+    reframe: runner?.reframe ?? notRunning,
     edit: runner?.edit ?? notRunning,
     cancel: (id: string) => void runner?.cancel(id),
     dismiss: (id: string) => runner?.dismiss(id),

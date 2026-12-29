@@ -1,7 +1,7 @@
 // What can be done with one image, the same under the stage and in the viewer: the two or three things its kind is for,
 // labeled, and the rest in a menu under "⋯"; the settings it was made with are in the viewer's info. Upscale is always the first: the same
 // picture, bigger. A draft's second is Re-render (full size, same seed), anything else's is Edit.
-import { useAtomValue } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
 import { useSpace } from "@/data/db/space";
@@ -13,7 +13,7 @@ import { keepOutfit, outfitOf } from "@/features/library/keep-outfit";
 import { useImageActions } from "@/state/actions";
 import { useAlbumActions } from "@/state/albums";
 import { useGenerate } from "@/state/generate";
-import { recipeAtom, rendersAtom } from "@/state/studio";
+import { recipeAtom, reframeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { cn } from "@/ui/cn";
@@ -66,6 +66,7 @@ function More({ render }: { render: Render }) {
   const space = useSpace();
   const { reuse, edit, endOn, refer, upscaleMany, remove } = useImageActions();
   const { video } = useCatalog().catalog;
+  const setReframe = useSetAtom(reframeAtom);
   const behind = pictureBehind(render, useAtomValue(rendersAtom) ?? []);
   const { megapixels, prompt } = useAtomValue(recipeAtom).upscale;
   const touch = prompt.trim() ? `, touched up: “${prompt.trim()}”` : "";
@@ -85,6 +86,7 @@ function More({ render }: { render: Render }) {
       {video?.references && isPicture(render) && (
         <MenuItem onClick={() => refer(render)}>Use as reference in a clip</MenuItem>
       )}
+      {isPicture(render) && <MenuItem onClick={() => setReframe(render.id)}>Reframe…</MenuItem>}
       <MenuItem onClick={() => moveTo([render])}>Move to folder…</MenuItem>
       <MenuItem onClick={() => reuse(render)} disabled={!!render.uploaded}>
         Reuse settings

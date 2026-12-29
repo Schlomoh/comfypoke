@@ -17,9 +17,17 @@ const EDGE = 28; // clear of the screen's edges, where iOS takes a swipe for Bac
 
 const between = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-type Props = { src: string; size: Size; frame: Frame; onFrame: (f: Frame) => void };
+/** `size`: the room the frame moves in, which is the picture, or with `place` larger than it: where the picture is in there. */
+type Props = {
+  src: string;
+  size: Size;
+  place?: Size & Point;
+  frame: Frame;
+  onFrame: (f: Frame) => void;
+};
 
-export function FrameView({ src, size, frame, onFrame }: Props) {
+export function FrameView({ src, size, place, frame, onFrame }: Props) {
+  const picture = place ?? { ...size, x: 0, y: 0 };
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
   const fingers = useRef(new Map<number, Point>());
@@ -80,8 +88,22 @@ export function FrameView({ src, size, frame, onFrame }: Props) {
       onWheel={(e) => onFrame(resized(frame, Math.exp(e.deltaY / 500), { x: 0.5, y: 0.5 }, size))}
       className="grid min-h-0 flex-1 cursor-move touch-none place-items-center overflow-hidden select-none"
     >
-      <div className="relative overflow-hidden" style={{ width: px(size.width), height: px(size.height) }}>
-        <img src={src} alt="" draggable={false} className="pointer-events-none size-full" />
+      <div
+        className="relative overflow-hidden bg-raised"
+        style={{ width: px(size.width), height: px(size.height) }}
+      >
+        <img
+          src={src}
+          alt=""
+          draggable={false}
+          className="pointer-events-none absolute max-w-none"
+          style={{
+            left: px(picture.x),
+            top: px(picture.y),
+            width: px(picture.width),
+            height: px(picture.height),
+          }}
+        />
         <div
           className="absolute border border-white shadow-[0_0_0_9999px_rgb(0_0_0/0.6)]"
           style={{ left: px(frame.x), top: px(frame.y), width: px(frame.w), height: px(frame.h) }}

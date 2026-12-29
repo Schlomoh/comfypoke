@@ -1,12 +1,12 @@
 // What a finished job becomes in the library: a render of its own, or a new image linked back to its source.
 import type { JobMeta, Params, Render } from "@/domain/library/render";
 
-/** An upscale or an edit is a new image with its source's record, its own size, and a link back. */
+/** An upscale, an edit or a picture framed anew is a new image with its source's record, its own size, and a link back. */
 type Finished = { id: string; params: Params; seconds: number; size: { width: number; height: number } };
 
 export function recordOf({ id, params, seconds, size }: Finished, meta: JobMeta): Render {
   const createdAt = Date.now();
-  const from = meta.upscaleOf ?? meta.editOf;
+  const from = meta.upscaleOf ?? meta.editOf ?? meta.reframeOf;
   if (from)
     return {
       ...from,
@@ -19,6 +19,9 @@ export function recordOf({ id, params, seconds, size }: Finished, meta: JobMeta)
       upscale: meta.upscale,
       enhance: meta.enhance,
       edit: meta.edit,
+      reframe: meta.reframe,
+      // framed anew: in the words it was drawn with, when there were any; another picture to match a face on
+      ...(meta.reframeOf ? { prompt: params.prompt || from.prompt, faceMatch: undefined } : {}),
       // an edit's own: what it ran with, which need not be its source's model
       ...(meta.editOf
         ? (({ unet, family, steps, cfg, loras, reference, seed }) => ({
