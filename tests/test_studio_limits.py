@@ -72,7 +72,7 @@ def _start(route, bad):
     """The answer of a route to a body that is fine but for `bad`, and how many jobs it started."""
     ref = upload(1024, 1024)
     body = {**GOOD, "key": {"key": "k", "kid": images.TRANSPORT_KID}, "image": ref, "mask": ref, "seconds": 5, "steps": 8, "turbo": True,
-            "text": "a cat", "dresser": GOOD, **bad}
+            "text": "a cat", "dresser": GOOD, **({"unet": None} if route == "animate" else {}), **bad}
     with mock.patch.object(runner, "_run", mock.AsyncMock()), mock.patch.object(runner.awake, "hold"), mock.patch.dict(jobs.jobs, clear=True):
         r = client().post(f"/api/{route}", content=json.dumps(body), headers={"Origin": SELF, "Content-Type": "application/json"})
         return r, len(jobs.jobs)

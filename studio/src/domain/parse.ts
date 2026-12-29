@@ -116,6 +116,12 @@ function cleanTogether(v: unknown, cast: Person[]): Interaction[] {
 const aspectOf = (v: unknown, other: string) => (ASPECTS.some((a) => a.label === v) && isText(v) ? v : other);
 const countOf = (v: unknown) => (finite(v) ? Math.min(4, Math.max(1, Math.round(v))) : 1);
 
+/** `quality`: "fast" or "best", until steps and turbo were set apart. */
+function turboOf({ turbo, quality }: Record<string, unknown>) {
+  if (typeof turbo === "boolean") return turbo;
+  return quality === "best" ? false : null;
+}
+
 function cleanVideo(raw: unknown): VideoSettings {
   const v = record(raw);
   return {
@@ -126,7 +132,7 @@ function cleanVideo(raw: unknown): VideoSettings {
     loras: isStack(v.loras) ? v.loras : [],
     seconds: CLIP_SECONDS.find((s) => s === v.seconds) ?? EMPTY.video.seconds,
     unet: isText(v.unet) && v.unet ? v.unet : null,
-    turbo: typeof v.turbo === "boolean" ? v.turbo : v.quality !== "best", // quality: until steps and turbo were set apart
+    turbo: turboOf(v),
     steps: finite(v.steps) && v.steps >= 1 ? Math.round(v.steps) : null,
     sampler: isText(v.sampler) && v.sampler ? v.sampler : null,
     scheduler: isText(v.scheduler) && v.scheduler ? v.scheduler : null,

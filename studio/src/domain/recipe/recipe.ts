@@ -107,7 +107,7 @@ export type VideoSettings = {
   keep: string | null; // what of that image stays as it is, in words; null is the model's own line (VideoModel.keep)
   seconds: number;
   unet: string | null; // null: the deploy's own checkpoint
-  turbo: boolean; // with the turbo LoRA, for few steps
+  turbo: boolean | null; // with the turbo LoRA, for few steps; null: unless the checkpoint has one merged in
   steps: number | null; // null: what goes with the turbo LoRA, or without it
   sampler: string | null; // null: the usual one
   scheduler: string | null;
@@ -166,7 +166,7 @@ export const EMPTY: Recipe = {
     loras: [],
     seconds: 5,
     unet: null,
-    turbo: true,
+    turbo: null,
     steps: null,
     sampler: null,
     scheduler: null,

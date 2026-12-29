@@ -32,6 +32,8 @@ def _run(body: dict) -> graphs.Run:
     run = graphs.Run(inputs.text(body, "unet") or graphs.H3, steps, turbo, inputs.text(body, "sampler") or graphs.SAMPLERS[0],
                      inputs.text(body, "scheduler") or graphs.SCHEDULERS[0])
     inputs.model_file(run.unet)
+    if not config.is_h3(run.unet):
+        raise HTTPException(400, f"not an H3 checkpoint by its name: {run.unet!r} (tools/sync.sh --h3 adds one)")
     if run.sampler not in graphs.SAMPLERS or run.scheduler not in graphs.SCHEDULERS:
         raise HTTPException(400, f"the sampler is one of {list(graphs.SAMPLERS)} and the scheduler one of {list(graphs.SCHEDULERS)}")
     return run

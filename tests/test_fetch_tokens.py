@@ -143,7 +143,7 @@ def _sync(tmp_path, *args):
     import subprocess
     import sys
     log = tmp_path / "calls"
-    for name, body in {"uv": f'if [[ "$*" == *"config.h3_name"* || "$*" == *"import config as c"* ]]; then shift 2; exec "{sys.executable}" "$@"; fi\n', "modal": ""}.items():
+    for name, body in {"uv": f'if [[ "$*" == *"config.h3_name"* || "$*" == *"import config as c"* ]]; then shift 2; exec "{sys.executable}" "$@"; fi\n', "modal": "", "curl": ""}.items():
         f = tmp_path / name
         f.write_text(f'#!/bin/bash\n{body}echo "{name} $*" >> "{log}"\n')
         f.chmod(0o755)
@@ -160,6 +160,36 @@ def test_sync_sh_names_and_places_a_file_made_for_h3(tmp_path):
     assert _sync(tmp_path, "civitai", "123", "--h3", "diffusion_models")[1].rstrip().endswith("123 diffusion_models --auth CIVITAI_TOKEN --h3")
     assert _sync(tmp_path, "hf", "a/b", "c.safetensors")[1].rstrip().endswith("c.safetensors loras")
     (tmp_path / "calls").unlink()
-    for args in (["lora", str(mine), "vae"], ["civitai", "123", "checkpoints"], ["hf", "a/b", "c.safetensors", "vae"]):
+    for args in (["lora", str(mine), "vae"], ["civitai", "123", "checkpoints"], ["hf", "a/b", "c.safetensors", "vae"],
+                 ["civitai", "123", "vae", "--local"], ["hf", "a/b", "c.safetensors", "vae", "--local"]):
         code, calls = _sync(tmp_path, *args, "--h3")
         assert code == 1 and not calls, args
+
+
+def test_a_download_on_modal_is_named_for_h3_when_asked(tmp_path):
+    import ast
+    import types
+    source = (Path(__file__).parents[1] / "comfy_modal" / "fetch.py").read_text()  # importing it needs Modal credentials
+    fns = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)]
+    for fn in fns:
+        fn.decorator_list = []
+    import re
+    from urllib.parse import unquote, urlparse
+    space = {"re": re, "Path": Path, "unquote": unquote, "urlparse": urlparse, "FOLDER": re.compile("."), "CHUNK": 1,
+             "config": mock.Mock(wraps=config, CACHE_DIR=str(tmp_path), CONTAINER_ENV=config.CONTAINER_ENV, SAFE_MODEL_TYPES=config.SAFE_MODEL_TYPES), "volumes": mock.Mock()}
+    exec(compile(ast.Module(fns, []), "fetch.py", "exec"), space)
+    answer = mock.MagicMock(headers={"content-disposition": 'attachment; filename="walk.safetensors"'}, iter_content=lambda n: [b"x"])
+    answer.__enter__.return_value = answer
+    with mock.patch.dict(sys.modules, requests=types.SimpleNamespace(get=lambda *a, **k: answer)):
+        for h3, name in ((True, "minimax_h3_walk.safetensors"), (False, "walk.safetensors")):
+            assert list(space["fetch"]("https://x/y", "loras", h3=h3))[-1] == f"done {name} 1"
+            assert (tmp_path / config.CONTAINER_ENV["COMFY_EXTRA_MODELS"] / "loras" / name).read_bytes() == b"x"
+
+
+@pytest.mark.parametrize("flag, sent", [(["--h3"], {"h3": True}), ([], {})])
+def test_fetch_py_says_when_a_file_is_for_h3(flag, sent):
+    import runpy
+    fn = mock.Mock(remote_gen=mock.Mock(return_value=["done x 1"]))
+    with mock.patch.object(sys, "argv", ["fetch.py", "https://x/y", "loras", *flag]), mock.patch("modal.Function.from_name", return_value=fn):
+        runpy.run_path(tool.__file__, run_name="__main__")
+    assert fn.remote_gen.call_args.kwargs == sent

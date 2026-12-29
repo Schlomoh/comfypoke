@@ -76,7 +76,7 @@ def test_the_route_starts_a_clip_from_words_or_an_image():
 
 @pytest.mark.parametrize("bad", [{"prompt": " "}, {"prompt": "a" * 16001}, {"sound": "a" * 16001}, {"seconds": 6}, {"seconds": "5"},
                                  {"seconds": True}, {"steps": None}, {"steps": 0}, {"steps": 31}, {"steps": 8.5}, {"steps": True}, {"turbo": None}, {"turbo": 1},
-                                 {"unet": "a/h3.safetensors"}, {"unet": "h3.ckpt"}, {"sampler": "ddpm"}, {"scheduler": "karras"}, {"width": 0}, {"width": None}, {"width": 100},
+                                 {"unet": "a/h3.safetensors"}, {"unet": "h3.ckpt"}, {"unet": "krea2_turbo_bf16.safetensors"}, {"unet": ".safetensors"}, {"sampler": "ddpm"}, {"scheduler": "karras"}, {"width": 0}, {"width": None}, {"width": 100},
                                  {"loras": [{"name": "../x", "strength": 1}]}, {"loras": [{"name": "x", "strength": 9}]},
                                  {"loras": [{"name": f"{i}", "strength": 1} for i in range(9)]}, {"loras": "x"}, {"seed": -1},
                                  {"width": 10**400, "height": 1}, {"width": 10**400, "height": 10**400}, {"sound": "\ud800"}, {"prompt": "\ud800"},

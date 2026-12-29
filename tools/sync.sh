@@ -130,8 +130,8 @@ case "$1" in
       echo "paste the model page URL (civitai.com/models/NNN), the Download button's link, or a bare version id"
       exit 1
     fi
+    [[ "$3" == "--local" ]] || h3_folder "${3:-loras}"
     if [[ "$4" != "--local" && "$3" != "--local" ]]; then
-      h3_folder "${3:-loras}"
       (cd "$REPO" && uv run tools/fetch.py "$URL" "${3:-loras}" --auth CIVITAI_TOKEN "${PICKLE[@]}" "${H3[@]}")
       exit
     fi
@@ -149,8 +149,8 @@ case "$1" in
     ;;
   hf)
     [[ -n "$3" ]] || { echo "usage: tools/sync.sh hf <owner/repo> <path/in/repo.safetensors> [folder] [--local]"; exit 1; }
+    [[ "$4" == "--local" ]] || h3_folder "${4:-loras}"
     if [[ "$5" != "--local" && "$4" != "--local" ]]; then
-      h3_folder "${4:-loras}"
       AUTH=(); [[ -n "$HF_TOKEN" ]] && AUTH=(--auth HF_TOKEN)
       (cd "$REPO" && uv run tools/fetch.py "https://huggingface.co/$2/resolve/main/$3" "${4:-loras}" "${AUTH[@]}" "${PICKLE[@]}" "${H3[@]}")
       exit

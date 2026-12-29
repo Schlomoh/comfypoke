@@ -38,7 +38,7 @@ export function Loras() {
   const put = (i: number, patch: Partial<StackLora>) =>
     change((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const waits = (l: StackLora) => asks && unmarked(l, notes);
-  const off = (l: StackLora) => waits(l) || !fits(l.name, notes, family);
+  const off = (l: StackLora) => waits(l) || !fits(l, notes, family);
   const move = (from: number, to: number) => change((ls) => moved(ls, from, to));
   const { list, handle, row } = useReorder(move);
 

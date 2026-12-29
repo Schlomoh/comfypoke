@@ -2,7 +2,7 @@
 import { useAtom, useAtomValue } from "jotai";
 
 import { useCatalog } from "@/data/queries";
-import { qualityOf, sampling } from "@/domain/recipe/clip";
+import { ofQuality, qualityOf, sampling } from "@/domain/recipe/clip";
 import { ASPECTS, CLIP_SECONDS } from "@/domain/recipe/recipe";
 import { useClipSize } from "@/state/generate-clip";
 import { recipeAtom, startAtom } from "@/state/studio";
@@ -35,7 +35,7 @@ export function ClipSections({ className }: { className?: string }) {
           options={(offered?.qualities ?? []).map((q) => ({ value: q.id, label: q.label }))}
           onChange={(id) => {
             const q = offered?.qualities.find((x) => x.id === id);
-            if (q) put({ turbo: q.turbo, steps: null });
+            if (q && offered) put(ofQuality(video, offered, q));
           }}
         />
         {offered && !qualityOf(video, offered) ? (

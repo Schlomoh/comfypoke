@@ -44,7 +44,7 @@ function Checkpoint({ video, offered, put }: Props) {
       {model && !model.verified && (
         <Note tone="warn">
           Not tested in the studio.{" "}
-          {model.turbo && "Its name says a turbo is merged in, so the turbo LoRA was switched off. "}
+          {model.turbo && "Its name says a turbo is merged in, so it runs without the turbo LoRA. "}
           If it is another kind of model, the clip fails after the GPU has loaded it, and that time is billed.
         </Note>
       )}
@@ -86,8 +86,8 @@ type PickProps = {
 };
 
 function ClipSampling({ video, offered, put }: Props) {
-  const changed = video.steps !== null || video.sampler !== null || video.scheduler !== null || !video.turbo;
-  const usual = sampling({ ...video, steps: null }, offered).steps;
+  const changed = [video.steps, video.turbo, video.sampler, video.scheduler].some((x) => x !== null);
+  const { turbo, steps: usual } = sampling({ ...video, steps: null }, offered);
   return (
     <Section
       title="Sampling"
@@ -96,7 +96,7 @@ function ClipSampling({ video, offered, put }: Props) {
         changed && (
           <Button
             variant="text"
-            onClick={() => put({ turbo: true, steps: null, sampler: null, scheduler: null })}
+            onClick={() => put({ turbo: null, steps: null, sampler: null, scheduler: null })}
           >
             reset
           </Button>
@@ -104,8 +104,8 @@ function ClipSampling({ video, offered, put }: Props) {
       }
     >
       <Checkbox
-        on={video.turbo}
-        onChange={(turbo) => put({ turbo })}
+        on={turbo}
+        onChange={(on) => put({ turbo: on })}
         label="Turbo LoRA. Off for a checkpoint that has one merged in, or one of your own in the stack"
       />
       <div className="grid grid-cols-3 gap-2">

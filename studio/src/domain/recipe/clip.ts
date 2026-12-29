@@ -21,31 +21,41 @@ export function clipShape(aspect: string) {
   return canvas({ width: w * 100, height: h * 100 });
 }
 
-/** What a clip is sampled with: the settings, and where one is not set what goes with the rest. */
-export function sampling({ unet, turbo, steps, sampler, scheduler }: VideoSettings, video: VideoModel) {
-  const usual = video.qualities.find((q) => q.turbo === turbo)?.steps ?? 8;
+/** Whether a checkpoint has a turbo merged in, by its name: it runs in few steps, and a second turbo would spoil it. */
+const merged = ({ unet }: VideoSettings, video: VideoModel) =>
+  !!video.models.find((m) => m.file === unet)?.turbo;
+
+/** What a clip is sampled with: the settings, and where one is not set what suits the checkpoint and the rest. */
+export function sampling(v: VideoSettings, video: VideoModel) {
+  const has = merged(v, video);
+  const turbo = v.turbo ?? !has;
+  const usual = video.qualities.find((q) => q.turbo === (turbo || has))?.steps ?? 8;
   return {
-    unet: unet ?? video.unet,
+    unet: v.unet ?? video.unet,
     turbo,
-    steps: Math.min(steps ?? usual, video.max_steps),
-    sampler: sampler ?? video.samplers[0],
-    scheduler: scheduler ?? video.schedulers[0],
+    steps: Math.min(v.steps ?? usual, video.max_steps),
+    sampler: v.sampler ?? video.samplers[0],
+    scheduler: v.scheduler ?? video.schedulers[0],
   };
 }
 
-/** The settings with another checkpoint, and the steps and turbo that suit it: one with a turbo merged in runs in few
- * steps, and a second turbo on top would spoil it. */
-export const withCheckpoint = (v: VideoSettings, video: VideoModel, file: string): VideoSettings => {
-  const merged = !!video.models.find((m) => m.file === file)?.turbo;
-  const steps = merged ? (video.qualities.find((q) => q.turbo)?.steps ?? null) : null;
-  return { ...v, unet: file === video.unet ? null : file, turbo: !merged, steps };
-};
+/** The settings with another checkpoint. What was set by hand stays, but for a turbo LoRA over a merged-in one. */
+export function withCheckpoint(v: VideoSettings, video: VideoModel, file: string): VideoSettings {
+  const next = { ...v, unet: file === video.unet ? null : file };
+  return v.turbo && merged(next, video) ? { ...next, turbo: null } : next;
+}
 
-/** The preset these settings are, if any: a named pair of steps and turbo. */
-export const qualityOf = (v: VideoSettings, video: VideoModel) => {
+type Quality = VideoModel["qualities"][number];
+/** The steps and turbo of a preset, as this checkpoint has them. */
+export const ofQuality = (v: VideoSettings, video: VideoModel, q: Quality) =>
+  q.turbo ? { turbo: null, steps: null } : { turbo: false, steps: merged(v, video) ? q.steps : null };
+
+/** The preset these settings are, if any. */
+export function qualityOf(v: VideoSettings, video: VideoModel) {
   const { steps, turbo } = sampling(v, video);
-  return video.qualities.find((q) => q.steps === steps && q.turbo === turbo);
-};
+  const has = merged(v, video);
+  return video.qualities.find((q) => q.steps === steps && (has ? !turbo : q.turbo === turbo));
+}
 
 /** Seconds a clip should take before this device has made one like it. Measured on the L40S in 8 steps: 63 s for 5 s at
  * 768×768, 133 at 1024×1024 (so time grows with size to the power 1.3); in 20 steps 2.6 times that. */
