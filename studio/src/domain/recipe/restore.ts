@@ -1,14 +1,16 @@
 // Putting settings back into the recipe being edited: a render's, for Reuse, and those Animate replaced, for its Undo.
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
-import { inUse, withReferences, type Recipe, type Reference } from "@/domain/recipe/recipe";
+import { endWaiting, inUse, withReferences, type Recipe, type Reference } from "@/domain/recipe/recipe";
 import { ofSomebody, rehomed } from "@/domain/recipe/references";
 
 /** The recipe with what a clip was made with. Only what it was made of comes back: from an image, the people and the scene
  * written now stay; from references they are part of it, also under a prompt by hand. The image settings always stay. */
 export function clipReused(now: Recipe, clip: Render): Recipe {
   const { video, cast, scene, together, wording, idea } = parseRecipe(clip.recipe);
-  const next = { ...now, mode: "video" as const, video: { ...video, seed: clip.seed, count: 1 } };
+  // an end left over in a clip from words was not used, and would wait for a start now
+  const end = endWaiting(video) ? null : video.end;
+  const next = { ...now, mode: "video" as const, video: { ...video, end, seed: clip.seed, count: 1 } };
   if (video.referenced || inUse(next).picture) return { ...next, cast, scene, together, wording, idea };
   return { ...next, video: { ...next.video, refs: rehomed(video.refs, cast, now.cast) } };
 }
@@ -61,16 +63,56 @@ export const reused = (r: Recipe, x: Reference, use: Reference["use"]): Referenc
   who: x.who ?? (ofSomebody(use) ? (unshown(r) ?? r.cast[0]).id : null),
 });
 
-/** The next clip started from an image: what was written by hand was for another. */
+/** The next clip started from an image: what was written by hand was for another, and so was the end, but for one that was
+ * picked first and waits for its start. */
 export const animated = (now: Recipe, start: string): Recipe => ({
   ...now,
   mode: "video",
-  video: { ...withReferences(now.video, false), start, end: null, written: null },
+  video: { ...withReferences(now.video, false), start, end: endWaiting(now.video), written: null },
 });
 
-/** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
- * start image, come back with the place, strength and switch they had. */
-export function unanimated(now: Recipe, before: Recipe): Recipe {
+/** The next clip ending on an image, started from the one it starts from already, or from one still to pick. Cuts go: H3
+ * draws one path to the end. */
+export const ending = (now: Recipe, end: string): Recipe => ({
+  ...now,
+  mode: "video",
+  video: { ...withReferences(now.video, false), end, shots: [], written: null },
+});
+
+/** Its start and its end the other way round. */
+export const turned = (now: Recipe): Recipe => ({
+  ...now,
+  video: { ...now.video, start: now.video.end, end: now.video.start, written: null },
+});
+
+/** An end undone: the one before comes back, with the cuts and the prompt by hand it took out. A start picked since stays, and
+ * with it that the clip is made from an image. */
+export function unended(now: Recipe, before: Recipe): Recipe {
+  const { start, shots, written, loras } = now.video;
+  const since = !!start && start !== before.video.start;
+  return {
+    ...now,
+    mode: since ? now.mode : before.mode,
+    video: {
+      ...withReferences(now.video, !since && before.video.referenced),
+      start: start ?? before.video.start,
+      loras: !since && before.video.referenced ? castLoras(now, before) : loras,
+      end: before.video.end,
+      shots: shots.length ? shots : before.video.shots,
+      written: written ?? before.video.written,
+    },
+  };
+}
+
+/** Turned round, undone, unless another start or end was picked since. */
+export const unturned = (now: Recipe, before: Recipe) =>
+  now.video.start === before.video.end && now.video.end === before.video.start
+    ? unanimated(now, before)
+    : now;
+
+/** The LoRAs as they are now, with the characters' of before in the place, strength and switch they had: those follow the images
+ * a clip is made from. */
+function castLoras(now: Recipe, before: Recipe) {
   const loras = now.video.loras.filter((l) => !l.from);
   let at = 0; // after the last one before it that is still there
   for (const l of before.video.loras) {
@@ -78,6 +120,12 @@ export function unanimated(now: Recipe, before: Recipe): Recipe {
     if (l.from) loras.splice(at++, 0, l);
     else if (here !== -1) at = here + 1;
   }
+  return loras;
+}
+
+/** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
+ * start image, come back with the place, strength and switch they had. */
+export function unanimated(now: Recipe, before: Recipe): Recipe {
   return {
     ...now,
     mode: before.mode,
@@ -86,7 +134,7 @@ export function unanimated(now: Recipe, before: Recipe): Recipe {
       start: before.video.start,
       end: before.video.end,
       written: now.video.written ?? before.video.written,
-      loras,
+      loras: castLoras(now, before),
     },
   };
 }
