@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { SHOT } from "@/domain/presets/scene";
 import {
+  lookOf,
+  LOOKS,
+  putLook,
   FRAME,
   frameOf,
   MOVES,
@@ -50,6 +53,32 @@ describe("the camera's choices", () => {
   });
   it("are each told apart from the others", () => {
     for (const g of FRAME) for (const c of g.choices) expect(frameOf(c.text)).toBe(c);
+  });
+});
+
+describe("a look", () => {
+  const [phone, , , film] = LOOKS;
+  const own = { shot: [phrase("rim light"), phrase("back view")], style: [phrase("muted pastel grade")] };
+  it("puts its frame, light and style on beside what is written, and takes only them off", () => {
+    const on = putLook(own, phone);
+    expect(lookOf(on)).toBe(phone);
+    expect(texts(on.shot)).toEqual(expect.arrayContaining(["rim light", "back view", "flat available light"]));
+    expect(on.shot.filter((p) => frameOf(p.t)).length).toBe(4);
+    const off = putLook(on, phone);
+    expect([texts(off.shot), texts(off.style)]).toEqual([texts(own.shot), texts(own.style)]);
+  });
+  it("gives way to another", () => {
+    const next = putLook(putLook(own, phone), film);
+    expect(lookOf(next)).toBe(film);
+    expect(texts(next.shot)).toEqual(["rim light", "back view", "soft, blurred background"]);
+    expect(next.style).toHaveLength(2);
+  });
+  it("names choices that are there, and nothing that would be drawn", () => {
+    const labels = FRAME.flatMap((g) => g.choices.map((c) => c.label));
+    for (const l of LOOKS) {
+      expect(labels).toEqual(expect.arrayContaining([...l.frame]));
+      expect(`${l.style} ${l.light}`).not.toMatch(/phone|camera/i);
+    }
   });
 });
 

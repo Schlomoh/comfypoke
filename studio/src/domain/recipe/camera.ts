@@ -105,6 +105,59 @@ export const pickedIn = (ps: Phrase[], g: CameraGroup) =>
     .map((p) => choiceIn(g, p.t))
     .find(Boolean);
 
+// ---- a look: several choices at once, with a phrase of Style and maybe one of the light
+
+export type Look = { label: string; style: string; light?: string; frame: readonly string[] };
+/** What makes a picture read as taken in passing is in the frame (all sharp, cut off, uneven light), not in its name. */
+export const LOOKS: readonly Look[] = [
+  {
+    label: "Phone",
+    style: "unedited everyday photo, true-to-life colors",
+    light: "flat available light",
+    frame: ["Snapshot", "Cut off", "All sharp"],
+  },
+  {
+    label: "Phone, flash",
+    style: "unedited party photo, pale skin, dark background",
+    light: "hard direct flash",
+    frame: ["Snapshot", "Tilted", "All sharp"],
+  },
+  {
+    label: "Old phone",
+    style: "grainy low-resolution photo, washed-out colors",
+    light: "uneven light with blown-out highlights",
+    frame: ["Snapshot", "Cut off", "All sharp"],
+  },
+  { label: "Film", style: "film photo with natural grain", frame: ["Soft background"] },
+  {
+    label: "Studio",
+    style: "studio photo on a plain backdrop",
+    light: "bright high-key studio light",
+    frame: ["Eye level", "Centered"],
+  },
+];
+
+type Rows = { shot: Phrase[]; style: Phrase[] };
+export const lookOf = ({ style }: Rows) =>
+  LOOKS.find((l) => style.some((p) => p.on && sameText(p.t, l.style)));
+
+/** The rows with a look put on, in place of the one there; the same again takes it off. What else is written stays. */
+export function putLook(rows: Rows, look: Look): Rows {
+  const was = lookOf(rows);
+  let { shot, style } = rows;
+  const without = (ps: Phrase[], t?: string) => (t ? ps.filter((p) => !sameText(p.t, t)) : ps);
+  if (was) {
+    style = without(style, was.style);
+    shot = without(shot, was.light).filter((p) => !was.frame.includes(frameOf(p.t)?.label ?? ""));
+  }
+  if (was === look) return { shot, style };
+  for (const g of FRAME)
+    for (const c of g.choices)
+      if (look.frame.includes(c.label) && pickedIn(shot, g) !== c) shot = pickFrame(shot, g, c);
+  const light = look.light ? [...without(shot, look.light), phrase(look.light)] : shot;
+  return { shot: light, style: [...without(style, look.style), phrase(look.style)] };
+}
+
 // ---- how it moves, in the words MiniMax's prompt guide gives H3: a move, then its size and speed
 
 export const SIZES = ["small", "medium", "large"] as const;

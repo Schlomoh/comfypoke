@@ -4,9 +4,12 @@ import { useAtom } from "jotai";
 import { CLIP, phrasesOf, rowLens, type RowRef } from "@/domain/people/cast";
 import {
   FRAME,
+  lookOf,
+  LOOKS,
   MOVES,
   pickFrame,
   pickMove,
+  putLook,
   pickedIn,
   pickedMove,
   setMove,
@@ -49,6 +52,30 @@ function Frame({ phrases, edit }: Props) {
       </section>
     );
   });
+}
+
+/** Above the single choices: several at once, with the light and the style. */
+function Looks() {
+  const [{ scene }, setRecipe] = useAtom(recipeAtom);
+  const now = lookOf(scene);
+  return (
+    <section className="flex flex-col gap-1.5">
+      <Heading>Look</Heading>
+      <ChipRow>
+        {LOOKS.map((l) => (
+          <Chip
+            key={l.label}
+            tone={l === now ? "picked" : "quiet"}
+            aria-pressed={l === now}
+            title={[l.style, l.light].filter(Boolean).join(", ")}
+            onClick={() => setRecipe((r) => ({ ...r, scene: { ...r.scene, ...putLook(r.scene, l) } }))}
+          >
+            {l.label}
+          </Chip>
+        ))}
+      </ChipRow>
+    </section>
+  );
 }
 
 function Moves({ phrases, edit }: Props) {
@@ -102,6 +129,7 @@ export function CameraSheet() {
   };
   return (
     <Shell open={!!of} onClose={() => setOpen(null)} title={of === "move" ? "Camera move" : "Camera"}>
+      {of === "frame" && <Looks />}
       {of === "frame" && <Frame {...props} />}
       {of === "move" && <Moves {...props} />}
       {of === "frame" && <Note>One of each at most; a second tap takes it out again.</Note>}
