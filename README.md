@@ -174,7 +174,8 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   one. Not both: H3 draws one path from the first frame to the last.
 - Camera, in the scene: one tap each for how it is taken (selfie, snapshot, unnoticed), distance, angle, place in the
   frame and sharpness, or a look (phone, old phone, film, studio) that sets several of them with the style and, where
-  it is part of the look, the light. A clip has Camera move too, with how far and how fast.
+  it is part of the look, the light. "+ compare" beside a group takes several of it, a render each. A clip has Camera
+  move too, with how far and how fast.
 - Versions: "+ versions to compare" on a phrase adds alternatives (other bras for a bra). Every
   combination of versions is a separate render, once per seed, with the same seeds for every
   version by default, so the images differ only by what varies. The bar under the prompt says

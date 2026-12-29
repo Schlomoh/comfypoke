@@ -2,20 +2,30 @@ import { describe, expect, it } from "vitest";
 
 import { SHOT } from "@/domain/presets/scene";
 import {
+  compareFrame,
+  comparesFrame,
+  framesIn,
+  oneFrame,
   lookOf,
   LOOKS,
   putLook,
   FRAME,
   frameOf,
+  pickFrame,
+  pickedIn,
+} from "@/domain/recipe/camera";
+import {
+  compareMove,
+  comparesMove,
+  movesIn,
+  oneMove,
   MOVES,
   moveLabel,
   moveOf,
-  pickFrame,
-  pickedIn,
   pickMove,
   sayMove,
   setMove,
-} from "@/domain/recipe/camera";
+} from "@/domain/recipe/camera-move";
 import { phrase, type Phrase } from "@/domain/recipe/recipe";
 
 const [, distance, angle] = FRAME;
@@ -53,6 +63,54 @@ describe("the camera's choices", () => {
   });
   it("are each told apart from the others", () => {
     for (const g of FRAME) for (const c of g.choices) expect(frameOf(c.text)).toBe(c);
+  });
+});
+
+describe("comparing in a group", () => {
+  const [face, full] = [distance.choices[1], distance.choices[4]];
+  const row = compareFrame([phrase("rim light"), phrase(close.text)], distance, waist);
+  it("adds a choice as a version of its phrase, and takes it out again", () => {
+    expect(row[1]).toMatchObject({ t: close.text, versions: [waist.text] });
+    expect(framesIn(row, distance)).toEqual([face, waist]);
+    expect(comparesFrame(row, distance)).toBe(true);
+    const back = compareFrame(row, distance, waist);
+    expect(back[1]).toMatchObject({ t: close.text, versions: [] });
+    expect(comparesFrame(back, distance)).toBe(false);
+  });
+  it("puts the next one first when the first is taken out, and the last takes the phrase along", () => {
+    const one = compareFrame(row, distance, close);
+    expect(one[1]).toMatchObject({ t: waist.text, versions: [] });
+    expect(texts(compareFrame(one, distance, waist))).toEqual(["rim light"]);
+    // one typed by hand stays, behind one the group knows
+    const typed = [phrase(close.text, ["from the balcony", full.text])];
+    expect(compareFrame(typed, distance, close)[0]).toMatchObject({
+      t: full.text,
+      versions: ["from the balcony"],
+    });
+  });
+  it("switches a phrase on that was off, with what it compared", () => {
+    const off = [{ ...phrase(close.text, [waist.text]), on: false }];
+    expect(framesIn(off, distance)).toEqual([]);
+    expect(compareFrame(off, distance, waist)[0]).toMatchObject({ on: true, versions: [waist.text] });
+  });
+  it("is one again, the first, in that group alone", () => {
+    const both = [...row, phrase("at eye level", ["high angle"])];
+    const one = oneFrame(both, distance);
+    expect(one.map((p) => p.versions)).toEqual([[], [], ["high angle"]]);
+    const off = { ...phrase(waist.text, [full.text]), on: false };
+    expect(oneFrame([...row, off], distance)[2]).toBe(off);
+  });
+  it("is left alone by a look, put on and taken off", () => {
+    const [phone] = LOOKS;
+    const own = { shot: [phrase("first-person view", ["seen in a mirror"])], style: [] };
+    const on = putLook(own, phone);
+    expect(on.shot[0]).toEqual(own.shot[0]);
+    const compared = { ...on, shot: compareFrame(on.shot, FRAME[3], FRAME[3].choices[0]) };
+    const off = putLook(compared, phone);
+    expect(off.shot.map((p) => [p.t, ...p.versions])).toEqual([
+      ["first-person view", "seen in a mirror"],
+      ["loosely framed, cut off by the edge of the picture", "centered composition"],
+    ]);
   });
 });
 
@@ -113,5 +171,19 @@ describe("how it moves", () => {
     expect(texts(pickMove(row, "holds still"))[1]).toBe("the camera holds still");
     expect(texts(pickMove(row, "pans left"))).toEqual(["she laughs"]);
     expect(setMove([phrase("she laughs")], { size: "large" })).toHaveLength(1);
+  });
+  it("can be compared: the same size and speed for each, but for a still one", () => {
+    let row = compareMove([phrase("the camera pushes in at slow speed")], "pans left");
+    row = compareMove(row, "holds still");
+    expect(row[0].versions).toEqual(["the camera pans left at slow speed", "the camera holds still"]);
+    expect(movesIn(row).map((m) => m.verb)).toEqual(["pushes in", "pans left", "holds still"]);
+    row = setMove(row, { speed: "fast" });
+    expect([row[0].t, ...row[0].versions]).toEqual([
+      "the camera pushes in at fast speed",
+      "the camera pans left at fast speed",
+      "the camera holds still",
+    ]);
+    expect(comparesMove(row)).toBe(true);
+    expect(oneMove(row)[0].versions).toEqual([]);
   });
 });
