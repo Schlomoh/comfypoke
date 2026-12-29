@@ -21,6 +21,12 @@ def framed(w: int, h: int) -> tuple[int, int]:
     return max(256, round(w * s / 16) * 16), max(256, round(h * s / 16) * 16)
 
 
+def small(cut: tuple[int, int]) -> bool:
+    """Whether a frame has too few pixels for the size it comes back at, and is sharpened."""
+    w, h = framed(*cut)
+    return cut[0] * cut[1] < SOFT * w * h
+
+
 def _filled(g: G, image: Ref, blank: Ref, text: str, seed: int, size: tuple[int, int]) -> Ref:
     """What is blank drawn by Krea 2's inpaint-edit LoRA, as its maker's workflow does it (the picture as the one reference,
     black where to draw), and the picture's own pixels back over a soft edge."""
@@ -50,7 +56,7 @@ def reframe(image_b64: str, cut: tuple[int, int], seed: int, blank_b64: str | No
     out = fit(image_b64)
     if blank_b64:
         out = _filled(g, out, g.add("ImageToMask", channel="red", image=fit(blank_b64)), text, seed, size)
-    if cut[0] * cut[1] < SOFT * w * h:
+    if small(cut):
         out = _seedvr(g, out, seed)
     if change:
         c = change

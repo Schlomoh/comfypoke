@@ -155,7 +155,7 @@ function Tools({ render, maskKey: key, steps }: { render: Render; maskKey: strin
             </span>
           </label>
         )}
-        {render.source && (
+        {render.source && !render.reframe && (
           <Button
             title="Hold to see the image this one was made from (hold C)"
             className="touch-none select-none"

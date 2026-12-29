@@ -1,6 +1,13 @@
 // What a finished job becomes in the library: a render of its own, or a new image linked back to its source.
 import type { JobMeta, Params, Render } from "@/domain/library/render";
 
+/** Framed anew: another picture to match a face on, in the words it was drawn with when it was. A photo only cut or sharpened is
+ * still the photo; drawn on, it is what the job made of it. */
+function framedAnew(from: Render, { prompt, unet, steps, cfg, seed }: Params): Partial<Render> {
+  if (!prompt) return { uploaded: from.uploaded, faceMatch: undefined };
+  return { prompt, faceMatch: undefined, ...(from.uploaded ? { unet, steps, cfg, seed } : {}) };
+}
+
 /** An upscale, an edit or a picture framed anew is a new image with its source's record, its own size, and a link back. */
 type Finished = { id: string; params: Params; seconds: number; size: { width: number; height: number } };
 
@@ -20,8 +27,7 @@ export function recordOf({ id, params, seconds, size }: Finished, meta: JobMeta)
       enhance: meta.enhance,
       edit: meta.edit,
       reframe: meta.reframe,
-      // framed anew: in the words it was drawn with, when there were any; another picture to match a face on
-      ...(meta.reframeOf ? { prompt: params.prompt || from.prompt, faceMatch: undefined } : {}),
+      ...(meta.reframeOf ? framedAnew(from, params) : {}),
       // an edit's own: what it ran with, which need not be its source's model
       ...(meta.editOf
         ? (({ unet, family, steps, cfg, loras, reference, seed }) => ({

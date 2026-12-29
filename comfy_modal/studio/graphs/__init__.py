@@ -18,12 +18,12 @@ from .enhance import enhance, enhanced
 from .models import FAMILIES, LOADERS, MODEL_EXTENSIONS, UPSCALE_MEGAPIXELS, VERIFIED, catalog_files, describe, guess, shipped
 from .parts import FACE_PASS, FACE_PEOPLE, FINISH, HEADSWAP_FAMILIES, HEADSWAP_LORA
 from .people import DRESS_HOLD, areas, body, faces, people
-from .reframe import AREA, CHANGE, FILL, SOFT, framed, reframe
+from .reframe import AREA, CHANGE, FILL, framed, reframe, small
 from .renders import face, graph, inpaint, mask, upscale
 from .video import FAMILY as VIDEO_FAMILY
 from .video import FIRST_FRAME, H3, LENGTHS, MAX_REFERENCES, MAX_STEPS, QUALITY, REF, REF_TURBO, SAMPLERS, SCHEDULERS, Run, animate, both_frames, canvas
 from .write import write
 
 __all__ = ["AREA", "CHANGE", "DRESS_HOLD", "FACE_PASS", "FACE_PEOPLE", "FAMILIES", "FILL", "FINISH", "FIRST_FRAME", "H3", "HEADSWAP_FAMILIES", "HEADSWAP_LORA", "LENGTHS",
-           "LOADERS", "MAX_REFERENCES", "MAX_STEPS", "MODEL_EXTENSIONS", "QUALITY", "REF", "REF_TURBO", "Run", "SAMPLERS", "SCHEDULERS", "SOFT", "UPSCALE_MEGAPIXELS", "VERIFIED", "VIDEO_FAMILY", "animate", "areas", "body", "both_frames", "canvas", "catalog_files", "describe", "enhance", "enhanced", "face", "faces", "framed",
-           "graph", "guess", "inpaint", "mask", "people", "reframe", "shipped", "upscale", "write"]
+           "LOADERS", "MAX_REFERENCES", "MAX_STEPS", "MODEL_EXTENSIONS", "QUALITY", "REF", "REF_TURBO", "Run", "SAMPLERS", "SCHEDULERS", "UPSCALE_MEGAPIXELS", "VERIFIED", "VIDEO_FAMILY", "animate", "areas", "body", "both_frames", "canvas", "catalog_files", "describe", "enhance", "enhanced", "face", "faces", "framed",
+           "graph", "guess", "inpaint", "mask", "people", "reframe", "shipped", "small", "upscale", "write"]

@@ -1,6 +1,6 @@
 // Reframe: a picture framed anew, closer or past its edges, and what is different in it.
 import { useAtom, useAtomValue } from "jotai";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useObjectUrl } from "@/data/db/renders";
 import { useGpu } from "@/data/queries";
@@ -76,9 +76,23 @@ function Body({ render, opened, onClose }: { render: Render; opened: Opened; onC
   const blocked = reframeBlocked(f.cut, opened.size, { said, different });
   const out = work.any ? framed(box) : { width: box.w, height: box.h };
   const cost = gpu ? ` · $${((work.seconds * gpu.rate_per_hour) / 3600).toFixed(3)}` : "";
+  const closed = useRef(new AbortController());
+  useEffect(() => {
+    const c = new AbortController();
+    closed.current = c;
+    return () => c.abort();
+  }, []);
   const go = async (cutOnly = false) => {
+    const { signal } = closed.current;
     setBusy(true);
-    if (await make(render, opened.photo, { box, past, said, different, strength }, cutOnly)) onClose();
+    const done = await make(
+      render,
+      opened.photo,
+      { box, past, said, different, strength },
+      { signal, cutOnly },
+    );
+    if (signal.aborted) return; // another image may be open by now
+    if (done) onClose();
     else setBusy(false);
   };
   return (

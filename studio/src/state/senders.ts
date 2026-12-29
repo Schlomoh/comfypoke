@@ -18,6 +18,7 @@ const CLIP_LIMIT = 30 * 2 ** 20 - 64; // what the studio takes at once (images.p
 type ClipImages = { references?: Blob[]; end?: Blob };
 /** A frame as it was set: the cut, what the picture shows, and what is to be different in it. */
 export type Framed = { box: Frame; past: boolean; said: string; different: string; strength: number };
+type Send = { stopAfter?: boolean; signal: AbortSignal };
 type Attach = (id: string, retry?: boolean, source?: string) => void;
 
 export function createSenders(space: Space, attach: Attach) {
@@ -95,22 +96,30 @@ export function createSenders(space: Space, attach: Attach) {
   };
 
   /** A frame cut out of a render, drawn, sharpened or changed (graphs.reframe): a picture of its own beside it. */
-  const reframe = async (r: Render, cut: { image: Blob; blank?: Blob }, f: Framed, stopAfter?: boolean) => {
+  const reframe = async (
+    r: Render,
+    cut: { image: Blob; blank?: Blob },
+    f: Framed,
+    { stopAfter, signal }: Send,
+  ) => {
     const { box, past, different, strength } = f;
     const changed = different.trim();
     const words = past || changed ? wordsOf(f) : "";
-    const res = await withImages(space, async (t) =>
-      api.reframe(t.wire, {
-        image: await imageRef(t, cut.image),
-        blank: cut.blank && (await imageRef(t, cut.blank)),
+    const res = await withImages(space, async (t) => {
+      const image = await imageRef(t, cut.image);
+      const blank = cut.blank && (await imageRef(t, cut.blank));
+      signal.throwIfAborted(); // closed while it was sent: nothing is started
+      return api.reframe(t.wire, {
+        image,
+        blank,
         prompt: words,
         change: changed ? { ...ownModel(r), prompt: words, denoise: strength } : null,
         stop_after: stopAfter,
-      }),
-    );
+      });
+    });
     const made = {
       box,
-      ...(words ? { said: f.said.trim() } : {}),
+      ...(f.said.trim() ? { said: f.said.trim() } : {}),
       ...(changed ? { different: changed, strength } : {}),
     };
     await addPending(space, res.id, { reframeOf: r, reframe: made });

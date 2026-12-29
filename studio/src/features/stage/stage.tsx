@@ -77,7 +77,7 @@ function Canvas({ job, render, loading }: { job?: Job; render?: Render; loading:
   const wide = useWide();
   // held "before": the image it was made from, with this one's mask over it
   const peekOn = useAtomValue(peekAtom);
-  const peek = editing && peekOn === render.id;
+  const peek = editing && peekOn === render.id && !render.reframe; // another part of it would lie under the mask
   const before = useObjectUrl(useImage(peek ? render?.source : undefined));
   const comparing = useComparing();
   if (comparing && render) return <CompareGrid shown={render.id} />;

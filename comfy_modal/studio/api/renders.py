@@ -101,7 +101,7 @@ async def reframe(request: Request):
     if blank and not text:
         raise HTTPException(400, "say what the picture shows, to draw past its edges")
     change = inputs.change(body.get("change"), seed)
-    if not blank and not change and (w * h) >= graphs.SOFT * graphs.AREA:
+    if not blank and not change and not graphs.small((w, h)):
         raise HTTPException(400, "nothing to do: the frame is as large as it would come back")
     width, height = graphs.framed(w, h)
     params = {"kind": "reframe", "unet": graphs.FILL["unet"] if blank else "seedvr2_7b_fp16.safetensors", "family": "reframe",
