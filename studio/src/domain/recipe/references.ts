@@ -3,7 +3,7 @@
 // a face photo is a reference by that alone.
 import { noun } from "@/domain/presets/gender";
 import { and, chosen, NO_LABELS, verbatim, type Labels, type Pick } from "@/domain/recipe/compose";
-import type { Person, Recipe, Reference } from "@/domain/recipe/recipe";
+import { laterShots, type Person, type Recipe, type Reference } from "@/domain/recipe/recipe";
 
 /** Where an image to send is kept: a face photo or a render, by its id. */
 export type Picture = { face: string } | { image: string };
@@ -51,11 +51,12 @@ export function subjects(r: Recipe, pick: Pick): Subjects {
     style: null,
   };
   const { refs } = r.video;
+  const shots = [0, ...laterShots(r.video)].map((_, i) => `[Shot ${i + 1}]`).join(", ");
   const picture = (p: Picture) => `<Picture ${out.pictures.push(p)}>`;
   const subject = (is: string, stays: string) => {
     const label = `<Subject ${out.defined.length + 1}>`;
     out.defined.push(`${label} is ${is}.`);
-    out.kept.push(`${label} (appears in [Shot 1]): ${stays}.`);
+    out.kept.push(`${label} (appears in ${shots}): ${stays}.`);
     return label;
   };
   for (const c of r.cast) {

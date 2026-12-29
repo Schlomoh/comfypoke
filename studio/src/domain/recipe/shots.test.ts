@@ -5,6 +5,7 @@ import { parseRecipe } from "@/domain/parse";
 import {
   EMPTY,
   endOf,
+  newPerson,
   phrase,
   type LaterShot,
   type Recipe,
@@ -43,6 +44,15 @@ describe("shots after the first", () => {
   it("leave the first two seconds, however long they are", () => {
     expect(cutsOf(clip({ seconds: 5, shots: [shot("a", 5), shot("b", 5)] }).video)).toEqual([2, 3.5]);
     expect(cutsOf(clip({ seconds: 10, shots: [shot("a", 2)] }).video)).toEqual([8]);
+  });
+  it("name nobody, and keep whom a reference shows in every shot", () => {
+    const mia = { ...newPerson("Mia"), id: "m", who: [phrase("tall")] };
+    const words = { ...clip({ shots: [shot("Mia opens Miami's letter")] }), cast: [mia] };
+    expect(read(words)).toContain("scene. The woman opens Miami's letter.");
+    const refs = { ...clip({ referenced: true, shots: [shot("Mia waves")] }), cast: [{ ...mia, face: "f" }] };
+    const all = script(refs, NO_TRIGGERS);
+    expect(all).toContain("<Subject 1> (appears in [Shot 1], [Shot 2]): partially_preserved");
+    expect(all).toContain("scene. <Subject 1> waves.");
   });
   it("say nothing while they are empty", () => {
     expect(read(clip({ shots: [shot(" ")] }))).not.toContain("[Shot 2]");

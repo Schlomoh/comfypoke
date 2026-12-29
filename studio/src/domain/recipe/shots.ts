@@ -22,12 +22,13 @@ export function cutsOf(v: VideoSettings): number[] {
 }
 const clock = (s: number) => `00:${s.toFixed(3).padStart(6, "0")}`;
 
-/** "[Shot 2] At 00:03.500, the camera cuts to a close-up of the face. She opens the letter." */
-export function cutTo(v: VideoSettings) {
+/** "[Shot 2] At 00:03.500, the camera cuts to a close-up of the face. She opens the letter." `nameless`: a text with whom it
+ * names as the clip shows them. */
+export function cutTo(v: VideoSettings, nameless: (text: string) => string = (t) => t) {
   const cuts = cutsOf(v);
   return laterShots(v).map((s, i) => {
     const view = DISTANCE.find((c) => c.label === s.view)?.text;
     const to = view ? article(view) : "another view of the scene";
-    return `[Shot ${i + 2}] At ${clock(cuts[i])}, the camera cuts to ${to}. ${cap(verbatim(s.text))}.`;
+    return `[Shot ${i + 2}] At ${clock(cuts[i])}, the camera cuts to ${to}. ${cap(verbatim(nameless(s.text)))}.`;
   });
 }
