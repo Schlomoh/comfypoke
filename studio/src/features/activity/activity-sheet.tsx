@@ -1,5 +1,5 @@
-// The sheet the activity button opens: every job in flight and the GPU's controls. The workspace is the Library's
-// header.
+// The sheet the activity button opens: every job in flight, the GPU's controls, and the workspace's two that are needed
+// from anywhere. The rest of the workspace is behind its name in the Library's header.
 import { useAtom, useAtomValue } from "jotai";
 
 import { useGpu } from "@/data/queries";
@@ -7,6 +7,7 @@ import { describe } from "@/domain/format";
 import { isEnhance, isUpscale, progress, running, status, type Job } from "@/domain/library/job";
 import { GpuPanel } from "@/features/activity/gpu-panel";
 import { useNow } from "@/features/activity/use-now";
+import { WorkspaceControls } from "@/features/workspaces/workspace-controls";
 import { useImageActions } from "@/state/actions";
 import { useJobs } from "@/state/jobs";
 import { layerAtom, liveJobsAtom } from "@/state/studio";
@@ -57,7 +58,7 @@ function QueueItem({ job: j, now, onShow }: { job: Job; now: number; onShow: (id
   );
 }
 
-export function ActivitySheet() {
+export function ActivitySheet({ onSwitch }: { onSwitch: () => void }) {
   const [layer, setLayer] = useAtom(layerAtom);
   const jobs = useAtomValue(liveJobsAtom);
   const { open: show } = useImageActions();
@@ -83,6 +84,11 @@ export function ActivitySheet() {
           <Heading>GPU worker</Heading>
           {/* the sheet renders its body only while open: an armed force stop never outlives it */}
           <GpuPanel />
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <Heading>Workspace</Heading>
+          <WorkspaceControls onSwitch={onSwitch} />
         </section>
       </div>
     </Sheet>
