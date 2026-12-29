@@ -115,3 +115,15 @@ def test_frames_are_sealed_with_their_header_as_associated_data():
 def test_opens_a_frame_webcrypto_sealed():
     preview = struct.pack(">II", 1, 1)
     assert seal.open_(KEY, base64.b64decode(VECTORS["webcrypto_frame_preview"]), aad=preview) == b"preview framed by webcrypto"
+
+
+def test_a_run_that_writes_a_text_holds_no_picture():
+    from comfy_modal.studio import graphs
+    assert seal.text_shape(graphs.write("Sort it.", "a cat")) is None
+    assert seal.text_shape(graphs.mask("QUJD", "shirt")) is None  # writes nothing
+    g = graphs.write("Sort it.", "a cat")
+    writer = next(n for n in g.values() if n["class_type"] == seal.WRITE_NODE)
+    shown = {**g, "8": {"class_type": seal.IMAGE_NODE, "inputs": {"data": ""}}, "2": {**writer, "inputs": {**writer["inputs"], "image": ["8", 0]}}}
+    assert seal.text_shape(shown)
+    assert seal.text_shape({**graphs.mask("QUJD", "shirt"), "99": writer})
+    assert seal.text_shape({**g, "9": {"class_type": seal.OUTPUT_NODE, "inputs": {}}})

@@ -194,7 +194,7 @@ class Worker:
                 if key and (stray := seal.unlisted(payload["prompt"])):
                     yield _error(pid, f"a sealed run may only use the studio's node classes, not {', '.join(stray)}", "SealError")
                     return
-                if key and (why := seal.score_shape(payload["prompt"])):
+                if key and (why := seal.score_shape(payload["prompt"]) or seal.text_shape(payload["prompt"])):
                     yield _error(pid, why, "SealError")
                     return
                 # aiohttp caps a message at 4 MB by default; an upscaled PNG arrives as one binary frame larger than that
