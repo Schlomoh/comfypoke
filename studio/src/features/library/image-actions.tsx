@@ -86,7 +86,7 @@ function More({ render }: { render: Render }) {
       {video?.references && isPicture(render) && (
         <MenuItem onClick={() => refer(render)}>Use as reference in a clip</MenuItem>
       )}
-      {isPicture(render) && <MenuItem onClick={() => setReframe(render.id)}>Reframe…</MenuItem>}
+      {isPicture(render) && <MenuItem onClick={() => setReframe({ id: render.id })}>Reframe…</MenuItem>}
       <MenuItem onClick={() => moveTo([render])}>Move to folder…</MenuItem>
       <MenuItem onClick={() => reuse(render)} disabled={!!render.uploaded}>
         Reuse settings

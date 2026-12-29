@@ -23,10 +23,11 @@ type Props = {
   size: Size;
   place?: Size & Point;
   frame: Frame;
+  other?: Frame; // drawn only, to see the two together
   onFrame: (f: Frame) => void;
 };
 
-export function FrameView({ src, size, place, frame, onFrame }: Props) {
+export function FrameView({ src, size, place, frame, other, onFrame }: Props) {
   const picture = place ?? { ...size, x: 0, y: 0 };
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
@@ -108,6 +109,12 @@ export function FrameView({ src, size, place, frame, onFrame }: Props) {
           className="absolute border border-white shadow-[0_0_0_9999px_rgb(0_0_0/0.6)]"
           style={{ left: px(frame.x), top: px(frame.y), width: px(frame.w), height: px(frame.h) }}
         />
+        {other && (
+          <div
+            className="absolute border border-dashed border-accent"
+            style={{ left: px(other.x), top: px(other.y), width: px(other.w), height: px(other.h) }}
+          />
+        )}
       </div>
       {/* over the picture's edge, so a corner there can still be held */}
       <div

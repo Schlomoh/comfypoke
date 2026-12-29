@@ -7,15 +7,28 @@ import { useSpace } from "@/data/db/space";
 import { cutOut } from "@/data/frame";
 import { lockApp } from "@/data/queries";
 import { errorText } from "@/domain/format";
+import { asIs, moveBetween, type Pair } from "@/domain/library/pair";
 import { recordOf } from "@/domain/library/record";
 import { workOn } from "@/domain/library/reframe";
 import type { Render } from "@/domain/library/render";
+import { paired, unpaired } from "@/domain/recipe/restore";
 import { useJobs } from "@/state/jobs";
 import type { Framed } from "@/state/senders";
-import { recipeAtom, viewerAtom } from "@/state/studio";
+import { comingAtom, recipeAtom, rendersAtom, tabAtom, viewerAtom } from "@/state/studio";
 import { notify } from "@/ui/notify";
 
 type How = { signal: AbortSignal; cutOnly?: boolean };
+type Size = { width: number; height: number };
+/** `done`: what was made in this layer already, by its frame and words. */
+type Both = Pair<Framed> & How & { size: Size; done: Map<string, string> };
+
+const cutsOnly = (f: Framed) => !workOn(f, f).any;
+const failed = (e: unknown, signal: AbortSignal) => {
+  if (signal.aborted) return false; // closed: it was called off
+  if (e instanceof Locked) lockApp();
+  else notify(`Could not reframe it: ${errorText(e)}`, { bad: true });
+  return false;
+};
 
 export function useReframe() {
   const store = useStore();
@@ -36,25 +49,64 @@ export function useReframe() {
     return record.id;
   };
 
+  const start = async (r: Render, photo: Blob, f: Framed, signal: AbortSignal) => {
+    const { stopAfter } = store.get(recipeAtom);
+    return (await reframe(r, await cutOut(photo, f), f, { stopAfter, signal })).id;
+  };
+
   /** Makes it and says where it goes. Whether it was started, or kept; `signal` stops it before that. */
   const make = async (r: Render, photo: Blob, f: Framed, { signal, cutOnly }: How) => {
     try {
-      if (cutOnly || !workOn(f, f).any) {
+      if (cutOnly || cutsOnly(f)) {
         const id = await keep(r, photo, f, signal);
         notify("Cut out: in the lineage of the image it was made from", {
           action: { label: "View", run: () => store.set(viewerAtom, id) },
         });
         return true;
       }
-      await reframe(r, await cutOut(photo, f), f, { stopAfter: store.get(recipeAtom).stopAfter, signal });
+      await start(r, photo, f, signal);
       notify("Reframing: it comes in beside this image");
       return true;
     } catch (e) {
-      if (signal.aborted) return false;
-      if (e instanceof Locked) lockApp();
-      else notify(`Could not reframe it: ${errorText(e)}`, { bad: true });
-      return false;
+      return failed(e, signal);
     }
   };
-  return { make };
+
+  /** Makes the two images a clip starts and ends on, and sets the next clip to go from one to the other. */
+  const makePair = async (r: Render, photo: Blob, { size, signal, done, ...f }: Both) => {
+    /** One of the two, or the one made of the same frame and words when the other failed before. */
+    const one = async (t: Framed) => {
+      if (asIs(t, size)) return r.id;
+      const as = JSON.stringify([t.box, t.said, t.different, t.strength]);
+      const had = done.get(as);
+      if (had && (store.get(comingAtom).has(had) || store.get(rendersAtom)?.some((x) => x.id === had)))
+        return had;
+      const id = await (cutsOnly(t) ? keep(r, photo, t, signal) : start(r, photo, t, signal));
+      done.set(as, id);
+      return id;
+    };
+    try {
+      const ends = { start: await one(f.start), end: await one(f.end) };
+      signal.throwIfAborted(); // what is made already comes in as a picture of its own
+      const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
+      const move = moveBetween({ start: f.start.box, end: f.end.box });
+      const made = paired(before, ends, { move, different: f.end.different });
+      store.set(recipeAtom, made);
+      store.set(viewerAtom, null);
+      store.set(tabAtom, "prompt");
+      notify("The next clip goes from the one to the other: see Motion for how", {
+        action: {
+          label: "Undo",
+          run: () => {
+            store.set(recipeAtom, (x) => unpaired(x, before, made));
+            store.set(tabAtom, tab);
+          },
+        },
+      });
+      return true;
+    } catch (e) {
+      return failed(e, signal);
+    }
+  };
+  return { make, makePair };
 }

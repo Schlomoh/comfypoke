@@ -55,7 +55,8 @@ export function useClipStack(): Stack {
   const { loras } = useAtomValue(recipeAtom).video;
   const setRecipe = useSetAtom(recipeAtom);
   const { video } = useCatalog().catalog;
-  const loading = useAtomValue(startAtom).state === "loading"; // who is in it is not known yet
+  const { state } = useAtomValue(startAtom);
+  const loading = state === "loading" || state === "coming"; // who is in it is not known yet
   const change = useCallback(
     (f: (loras: StackLora[]) => StackLora[]) =>
       setRecipe((r) => {
