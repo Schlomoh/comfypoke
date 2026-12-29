@@ -58,3 +58,25 @@ export const SOUND: readonly Group[] = [
   { name: "Person", items: ["footsteps", "soft breathing", "a quiet laugh", "the rustle of clothes"] },
   { name: "Music", items: ["no music", "soft piano far away", "a slow beat from another room"] },
 ];
+
+/** Who speaks and how, then a colon and the words (domain/recipe/script.ts). */
+export const SPEECH: readonly Group[] = [
+  {
+    name: "Lines",
+    items: ["the person, softly: I missed this.", "the person, laughing: You should have seen it!"],
+  },
+];
+
+/** Instruments, tempo and how loud: H3's guide says to leave moods out. */
+export const MUSIC: readonly Group[] = [
+  {
+    name: "Score",
+    items: [
+      "sparse piano notes at a slow tempo",
+      "sustained low strings that slowly grow louder",
+      "a soft acoustic guitar pattern at a moderate tempo",
+      "a steady electronic beat with a deep bass",
+      "upbeat drums and brass at a fast tempo",
+    ],
+  },
+];

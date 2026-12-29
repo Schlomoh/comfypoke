@@ -8,7 +8,7 @@ import { CLIP, phrasesOf, rowLens } from "@/domain/people/cast";
 import { shownIn } from "@/domain/people/people-in";
 import { plan, runCount, runsSaid, summary } from "@/domain/recipe/batch";
 import { canvas, clipBlocked, clipShape, firstGuess } from "@/domain/recipe/clip";
-import { compose, soundOf } from "@/domain/recipe/compose";
+import { compose } from "@/domain/recipe/compose";
 import { H3 } from "@/domain/recipe/h3.fixture";
 import { EMPTY, phrase, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
 import { animated, clipReused, imageReused, unanimated } from "@/domain/recipe/restore";
@@ -38,7 +38,6 @@ describe("which rows a Generate reads", () => {
   it("leaves the picture's out of a clip from an image: neither its prompt nor its count has them", () => {
     const r = video({ start: "img" });
     expect(compose(r, NONE)).toBe("She turns around.");
-    expect(soundOf(r)).toBe("Rain.");
     expect(runCount(r)).toBe(2); // motion's versions, not the skin's
     expect(plan(r, NONE).map((x) => x.prompt)).toEqual(["She turns around.", "She walks away."]);
     expect(summary(r)).toBe("2 clips: 2 motion");
@@ -53,7 +52,7 @@ describe("which rows a Generate reads", () => {
   it("never lets the clip's rows into an image, nor multiply it", () => {
     const r: Recipe = { ...video({ start: "img" }), mode: "image" };
     expect(compose(r, NONE)).not.toContain("turns");
-    expect(soundOf(r)).toBe("");
+    expect(plan(r, NONE)[0].script).toBeUndefined();
     expect(runCount(r)).toBe(4); // two skins, two seeds
   });
   it("leads with every trigger word when nobody is described", () => {

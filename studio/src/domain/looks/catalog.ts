@@ -14,7 +14,7 @@ export type VideoModel = {
   schedulers: string[];
   max_steps: number;
   seconds: number[];
-  keep: string; // what a clip holds on to of its image unless told otherwise (graphs.KEEP)
+  first_frame: string; // what the server puts before the prompt of a clip from an image
   qualities: { id: string; label: string; steps: number; turbo: boolean }[]; // presets of steps and turbo
 };
 export type Catalog = { models: Model[]; families: Family[]; loras: string[]; video?: VideoModel | null };

@@ -30,10 +30,9 @@ FPS = 24
 LENGTHS = {5: 124, 8: 192, 10: 243}  # seconds to frames: H3 makes 17k + 5 of them, and was trained on 124 to 362
 SHORT, AREA, SIDE = 768, 768 * 1344, 32  # H3's native canvas, as its adapt_canvas in ComfyUI (nodes_minimax_h3.py)
 
-# The format H3 was trained on (docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md in MiniMaxAI/MiniMax-H3): from an image, this
-# first line as it stands; then three fields, none left out.
-FIRST_FRAME = "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\n"
-KEEP = "its people, their faces and clothes"  # what a clip holds on to of its image, unless the request says otherwise
+# How a prompt says that its picture is the first frame, word for word as H3 was trained
+# (docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md in MiniMaxAI/MiniMax-H3). The rest of the format is the app's (domain/recipe/script.ts).
+FIRST_FRAME = "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced."
 
 
 def canvas(width: int, height: int) -> tuple[int, int]:
@@ -43,19 +42,9 @@ def canvas(width: int, height: int) -> tuple[int, int]:
     return tuple(max(SIDE, round(v * s / SIDE) * SIDE) for v in (width, height))
 
 
-def script(text: str, sound: str, keep: str | None) -> str:
-    """`keep`: None for a clip from words; from an image, what of it stays as it is ("" leaves that to the model)."""
-    first, scene = "", ""
-    if keep is not None:
-        keep = keep.rstrip(" .")
-        first, scene = FIRST_FRAME, f"The scene shown in <Picture 1> continues{keep and f', keeping {keep}'}. "
-    return (f"{first}integrated_multimodal_description: [Shot 1] {scene}{text}\n\n"
-            f"overall_soundscape: {sound or 'Natural ambient sound that fits the scene.'}\n\nnon_diegetic_music: N/A")
-
-
-def animate(text: str, sound: str, width: int, height: int, seconds: int, seed: int, loras: list[tuple[str, float]],
-            image_b64: str | None = None, keep: str = KEEP, run: Run = Run()) -> dict:
-    """`width` and `height` are the canvas. The image is cropped to it here: H3 itself would stretch it."""
+def animate(script: str, width: int, height: int, seconds: int, seed: int, loras: list[tuple[str, float]],
+            image_b64: str | None = None, run: Run = Run()) -> dict:
+    """`script` is the prompt after the first-frame line. `width` and `height` are the canvas. The image is cropped to it here: H3 itself would stretch it."""
     g = G()
     model = _loras(g, _unet(g, run.unet), [*loras, TURBO] if run.turbo else loras)
     clip = g.add("CLIPLoader", clip_name="qwen3vl_32b_minimax_h3_int8_convrot.safetensors", type="minimax", device="default", stage="loading")
@@ -63,7 +52,7 @@ def animate(text: str, sound: str, width: int, height: int, seconds: int, seed: 
     first = {}
     if image_b64:
         first["first_frame"] = g.add("ImageScale", image=_image(g, image_b64), upscale_method="lanczos", width=width, height=height, crop="center")
-    scene = g.add("MiniMaxH3ImageToVideo", clip=clip, vae=vae, prompt=script(text, sound, keep if image_b64 else None), width=width, height=height,
+    scene = g.add("MiniMaxH3ImageToVideo", clip=clip, vae=vae, prompt=f"{FIRST_FRAME}\n\n{script}" if image_b64 else script, width=width, height=height,
                   length=LENGTHS[seconds], **first, stage="encoding")
     sampled = g.add("SamplerCustomAdvanced", noise=g.add("RandomNoise", noise_seed=seed), guider=g.add("BasicGuider", model=model, conditioning=scene),
                     sampler=g.add("KSamplerSelect", sampler_name=run.sampler),

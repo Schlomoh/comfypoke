@@ -17,7 +17,7 @@ def offered(checkpoints: list[str] = (), loras: list[str] = ()) -> dict | None:
     if not any(m.file.endswith(graphs.H3) for m in CATALOG):
         return None
     files = [graphs.H3, *(f for f in checkpoints if config.is_h3(f) and f != graphs.H3)]
-    return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "keep": graphs.KEEP,
+    return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "first_frame": graphs.FIRST_FRAME,
             "models": [{"file": f, "verified": f == graphs.H3, "turbo": "turbo" in f.lower()} for f in files],
             "loras": [f for f in loras if config.is_h3(f)], "samplers": list(graphs.SAMPLERS), "schedulers": list(graphs.SCHEDULERS),
             "max_steps": graphs.MAX_STEPS, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
@@ -41,16 +41,15 @@ def _run(body: dict) -> graphs.Run:
 
 @router.post("/api/animate")
 async def animate(request: Request):
-    """`prompt` says what happens and `sound` what is heard (may be empty). With `image`, the clip starts on it and has
+    """`script` is what H3 reads and `prompt` the same in short, for the library. With `image`, the clip starts on it and has
     its shape; without, the shape is `width` to `height`. `seconds` as graphs.LENGTHS, `loras` as a
     render's, and `unet`, `steps`, `turbo`, `sampler` and `scheduler` as graphs.Run. The clip and its first frame come back sealed, as events `video` and `image`."""
     body = await images.body(request)
     if not offered():
         raise HTTPException(400, "this deploy has no video model")
-    text, sound = inputs.text(body, "prompt"), inputs.text(body, "sound")
-    if not text:
+    text, script = inputs.text(body, "prompt"), inputs.text(body, "script")
+    if not script:
         raise HTTPException(400, "say what happens in the clip")
-    keep = graphs.KEEP if body.get("keep") is None else inputs.text(body, "keep")
     seconds, run = body.get("seconds"), _run(body)
     if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in graphs.LENGTHS:
         raise HTTPException(400, f"a clip is one of {list(graphs.LENGTHS)} seconds long")
@@ -66,6 +65,6 @@ async def animate(request: Request):
     params = {"kind": "animate", "unet": run.unet, "family": graphs.VIDEO_FAMILY, "prompt": text, "negative": "",
               "width": w, "height": h, "steps": run.steps, "cfg": 1.0, "seed": seed,
               "loras": [{"name": n, "strength": s} for n, s in loras],
-              "video": {"seconds": seconds, "turbo": run.turbo, "sampler": run.sampler, "scheduler": run.scheduler, "sound": sound,
-                        **({"keep": keep} if b64 else {})}}  # kept with the clip as it is (Render.video)
-    return start(body, params, graphs.animate(text, sound, w, h, seconds, seed, loras, b64, keep, run))
+              "video": {"seconds": seconds, "turbo": run.turbo, "sampler": run.sampler, "scheduler": run.scheduler,
+                        "script": script}}  # kept with the clip as it is (Render.video)
+    return start(body, params, graphs.animate(script, w, h, seconds, seed, loras, b64, run))

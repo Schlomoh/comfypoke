@@ -227,9 +227,11 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   deleting the source deletes its upscales too. The phone sends the image with the request
   (`comfy_nodes/studio_image` decodes it), so nothing touches the io volume.
 - Image / Video, beside the run line, switches what Generate makes. A clip (MiniMax H3, 5, 8 or 10 s at about 768p, with
-  sound) starts from an image, with Animate (or A) on any of them, or from words. Motion and Sound are rows of their own;
-  from an image the people and the scene are not written, as the picture shows them. Clips have their own LoRAs, length,
-  quality and seeds, at most four at once. Fast takes about a minute for 5 s of a square clip on the L40S, Best about two
+  sound) starts from an image, with Animate (or A) on any of them, or from words. Motion, Speech, Sound and Music are rows of
+  their own; from an image the people and the scene are not written, as the picture shows them. A line of speech is who, how
+  and the words: `the woman, softly: I missed this.` What H3 reads is shown under the rows word for word, and "write by
+  hand" lets you change all of it, for a cut or anything the rows do not say. Clips have their own checkpoint, LoRAs,
+  turbo, steps and sampler (Look), length and seeds, at most four at once. Fast takes about a minute for 5 s of a square clip on the L40S, Best about two
   and a half times that. They play muted in a loop, P pauses, and Save gives an MP4. The license of the model is
   MiniMax's own: see [License](#license) before you deploy it.
 - Info (or I) in the viewer shows everything recorded about an image: the prompt, model, seed,

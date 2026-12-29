@@ -84,7 +84,7 @@ explains where things are and how to change them without breaking the deployment
   `role` (`sampler`, `dresser`, `swapper`, `upscaler`, `output`, `clip`) in its `_meta`; the API and the mock read those
   back. A model family (encoder, VAE, sampling) is one entry in `FAMILIES`; a file tested with the studio goes in
   `VERIFIED` with its settings; a file for clips is one whose name says H3 (`config.is_h3`), and `graphs.Run` is how a clip
-  is sampled; a model file format is one entry in `LOADERS` plus its node pack.
+  is sampled; what H3 reads is written by the app (`studio/src/domain/recipe/script.ts`); a model file format is one entry in `LOADERS` plus its node pack.
 - Tests: `uv run pytest -q tests` builds every graph (`tests/samples.py`) and checks it against ComfyUI's node
   definitions in `tests/object_info.json`; after adding a node type or pack, deploy and refresh that file with
   `uv run tools/object_info_snapshot.py`. `npm --prefix studio test` runs vitest on the pure domain code. `uv run ruff check .` lints the Python (the rules are

@@ -72,7 +72,7 @@ def _start(route, bad):
     """The answer of a route to a body that is fine but for `bad`, and how many jobs it started."""
     ref = upload(1024, 1024)
     body = {**GOOD, "key": {"key": "k", "kid": images.TRANSPORT_KID}, "image": ref, "mask": ref, "seconds": 5, "steps": 8, "turbo": True,
-            "text": "a cat", "dresser": GOOD, **({"unet": None} if route == "animate" else {}), **bad}
+            "text": "a cat", "script": "a cat", "dresser": GOOD, **({"unet": None} if route == "animate" else {}), **bad}
     with mock.patch.object(runner, "_run", mock.AsyncMock()), mock.patch.object(runner.awake, "hold"), mock.patch.dict(jobs.jobs, clear=True):
         r = client().post(f"/api/{route}", content=json.dumps(body), headers={"Origin": SELF, "Content-Type": "application/json"})
         return r, len(jobs.jobs)
@@ -95,7 +95,7 @@ def test_the_bodies_below_are_fine_but_for_the_one_value(route, good):
     ("generate", {"loras": [{"name": "a", "strength": HUGE}]}), ("generate", {"finish": {**GOOD, "denoise": HUGE}}),
     ("upscale", {"megapixels": HUGE}), ("upscale", {"retouch": {**GOOD, "denoise": HUGE}}),
     ("mask", {"points": {"positive": [{"x": float("inf"), "y": 1}]}}), ("body", {"box": [0, 0, float("inf"), 1]}),
-    ("generate", {"prompt": []}), ("animate", {"prompt": False}), ("animate", {"sound": 0}), ("animate", {"keep": {}}),
+    ("generate", {"prompt": []}), ("animate", {"prompt": False}), ("animate", {"script": 0}), ("animate", {"script": {}}),
     ("inpaint", {"prompt": False}), ("inpaint", {"target": {}}), ("mask", {"text": False}),
 ])
 def test_no_route_starts_a_job_on_a_value_no_field_holds(route, bad):

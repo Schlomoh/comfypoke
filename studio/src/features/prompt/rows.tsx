@@ -1,16 +1,19 @@
 // A tab's body: the person's setup folded into one line (person-setup.tsx), then each row's phrases as chips; the
 // scene's tab also holds what the people do together. A chip or "+ add" opens the row's sheet; the chip's card is
 // brought into view there.
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
+import { Fragment } from "react";
 
 import { sayTogether, type Key } from "@/domain/people/cast";
-import type { Phrase } from "@/domain/recipe/recipe";
+import { LANGUAGES, type Phrase } from "@/domain/recipe/recipe";
 import { CLIP_ROWS, PERSON_ROWS, SCENE_ROWS, TOGETHER, type RowId } from "@/domain/recipe/rows";
+import { spokenNames } from "@/domain/recipe/script";
 import { valuesOf } from "@/domain/recipe/versions";
 import { PersonSetup } from "@/features/prompt/person-setup";
 import { recipeAtom } from "@/state/studio";
 import { Chip, ChipRow } from "@/ui/chip";
-import { Heading } from "@/ui/text";
+import { Labeled, Select } from "@/ui/field";
+import { Heading, Note } from "@/ui/text";
 
 const text = (p: Phrase) => p.t;
 
@@ -61,19 +64,52 @@ export function Row({
   );
 }
 
-/** What a clip adds to the picture: what moves and what is heard. */
+/** Under the lines of speech: their language, and a word when one would speak a name out loud. */
+function Spoken() {
+  const [recipe, setRecipe] = useAtom(recipeAtom);
+  const names = spokenNames(recipe);
+  return (
+    <>
+      {names.length > 0 && (
+        <Note tone="warn">
+          “{names.join("”, “")}” will be spoken. To say who speaks, describe them as the clip shows them: “the
+          woman: …”, “she, softly: …”.
+        </Note>
+      )}
+      <Labeled label="Spoken in">
+        <Select
+          value={recipe.video.language}
+          onChange={(e) => {
+            const language = e.target.value;
+            setRecipe((r) => ({ ...r, video: { ...r.video, language } }));
+          }}
+        >
+          {LANGUAGES.map((l) => (
+            <option key={l} value={l}>
+              {l}
+            </option>
+          ))}
+        </Select>
+      </Labeled>
+    </>
+  );
+}
+
+/** What a clip adds to the picture: what moves, what is said and in which language, and what is heard. */
 export function ClipRows({ onOpen }: { onOpen: (row: RowId, shown?: string) => void }) {
   const { video } = useAtomValue(recipeAtom);
   return (
     <section className="flex flex-col gap-3 border-b border-line px-4 py-3">
       {CLIP_ROWS.map((row) => (
-        <Row
-          key={row.id}
-          phrases={video[row.id]}
-          label={row.label}
-          hint={row.hint}
-          onOpen={(shown) => onOpen(row.id, shown)}
-        />
+        <Fragment key={row.id}>
+          <Row
+            phrases={video[row.id]}
+            label={row.label}
+            hint={row.hint}
+            onOpen={(shown) => onOpen(row.id, shown)}
+          />
+          {row.id === "speech" && video.speech.length > 0 && <Spoken />}
+        </Fragment>
       ))}
     </section>
   );

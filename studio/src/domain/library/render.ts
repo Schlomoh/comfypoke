@@ -24,12 +24,14 @@ export type Params = {
 /** What a clip was asked for besides its prompt. */
 export type Clip = {
   seconds: number;
-  sound: string;
-  keep?: string; // what of its start image was to stay as it is; none for a clip from words
-  turbo?: boolean; // these three: since they could be set
+  script?: string; // the prompt as H3 read it, after the first-frame line; Render.prompt is the short of it
+  turbo?: boolean;
   sampler?: string;
   scheduler?: string;
-  quality?: string; // before that: "fast" or "best"
+  // of the first clips, in place of those four: "fast" or "best", and parts of the prompt
+  quality?: string;
+  sound?: string;
+  keep?: string;
 };
 
 export type Upscale = { megapixels: number; prompt: string; denoise: number }; // prompt "" means no retouch
