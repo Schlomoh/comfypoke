@@ -15,7 +15,7 @@ import {
   type Recipe,
   type VideoSettings,
 } from "@/domain/recipe/recipe";
-import { animated, clipReused, ending, turned, unanimated } from "@/domain/recipe/restore";
+import { animated, clipReused, ending, turned, unended, unturned } from "@/domain/recipe/restore";
 import { gist, script } from "@/domain/recipe/script";
 import { cutsOf } from "@/domain/recipe/shots";
 
@@ -101,12 +101,23 @@ describe("the image it ends on", () => {
     const after = ending(before, "b");
     expect(after.video).toMatchObject({ start: "a", end: "b", shots: [], written: null, referenced: false });
     expect(endOf(after.video)).toBe("b");
-    expect(unanimated(after, before).video).toEqual(before.video);
+    expect(unended(after, before).video).toEqual(before.video);
+  });
+  it("undone leaves a start that was picked since", () => {
+    const before = clip({ referenced: true, end: "old" });
+    const since = animated(ending(before, "b"), "a");
+    expect(unended(since, before).video).toMatchObject({ start: "a", end: "old", referenced: false });
+  });
+  it("left over in an old draft does not stop a clip that has cuts, or a deploy that cannot do it", () => {
+    expect(endWaiting(clip({ end: "b", shots: [shot("x")] }).video)).toBeNull();
+    expect(clipBlocked(clip({ end: "b" }), { ...H3, both_frames: undefined }, "none")).toBeNull();
   });
   it("turns round with the start, and back", () => {
     const r = clip({ start: "a", end: "b" });
     expect(turned(r).video).toMatchObject({ start: "b", end: "a" });
-    expect(unanimated(turned(r), r).video).toEqual(r.video);
+    expect(unturned(turned(r), r).video).toEqual(r.video);
+    const since = ending(turned(r), "c");
+    expect(unturned(since, r)).toBe(since);
   });
   it("loses its edges when it has another shape than the start", () => {
     const [tall, wide] = [

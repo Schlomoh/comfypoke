@@ -18,6 +18,7 @@ export const H3: VideoModel = {
   max_steps: 30,
   seconds: [5, 8, 10],
   first_frame: "The first frame is <Picture 1>.",
+  both_frames: { 5: "From <Picture 1> to <Picture 2>.", 8: "The same in 8 s.", 10: "The same in 10 s." },
   qualities: [
     { id: "fast", label: "Fast", steps: 8, turbo: true },
     { id: "best", label: "Best", steps: 20, turbo: false },

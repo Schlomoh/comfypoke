@@ -85,7 +85,31 @@ export const turned = (now: Recipe): Recipe => ({
   video: { ...now.video, start: now.video.end, end: now.video.start, written: null },
 });
 
-/** Animate undone, or an end or the two turned round. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
+/** An end undone: the one before comes back, with the cuts and the prompt by hand it took out. A start picked since stays, and
+ * with it that the clip is made from an image. */
+export function unended(now: Recipe, before: Recipe): Recipe {
+  const { start, shots, written } = now.video;
+  const since = !!start && start !== before.video.start;
+  return {
+    ...now,
+    mode: since ? now.mode : before.mode,
+    video: {
+      ...withReferences(now.video, !since && before.video.referenced),
+      start: start ?? before.video.start,
+      end: before.video.end,
+      shots: shots.length ? shots : before.video.shots,
+      written: written ?? before.video.written,
+    },
+  };
+}
+
+/** Turned round, undone, unless another start or end was picked since. */
+export const unturned = (now: Recipe, before: Recipe) =>
+  now.video.start === before.video.end && now.video.end === before.video.start
+    ? unanimated(now, before)
+    : now;
+
+/** Animate undone. What was written since stays, the order of the LoRAs too; the characters' LoRAs, which follow the
  * start image, come back with the place, strength and switch they had. */
 export function unanimated(now: Recipe, before: Recipe): Recipe {
   const loras = now.video.loras.filter((l) => !l.from);
@@ -102,7 +126,6 @@ export function unanimated(now: Recipe, before: Recipe): Recipe {
       ...withReferences(now.video, before.video.referenced),
       start: before.video.start,
       end: before.video.end,
-      shots: now.video.shots?.length ? now.video.shots : before.video.shots,
       written: now.video.written ?? before.video.written,
       loras,
     },

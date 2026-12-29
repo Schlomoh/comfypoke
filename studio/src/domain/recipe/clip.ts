@@ -102,7 +102,7 @@ type Images = "none" | "image" | "loading" | "gone";
 export function clipBlocked(r: Recipe, video: VideoModel, start: Images) {
   const runs = runCount(r);
   if (start === "loading") return "loading…";
-  if (endWaiting(r.video)) return "pick the image it starts from";
+  if (video.both_frames && endWaiting(r.video)) return "pick the image it starts from";
   const why = r.video.referenced && unreferenced(r, video, start);
   if (why) return why;
   if (start === "gone") return "an image it starts or ends on was deleted: pick another";

@@ -34,6 +34,7 @@ import {
   imageReused,
   referring,
   unanimated,
+  unended,
   unreferred,
 } from "@/domain/recipe/restore";
 import { upscaleOf } from "@/state/generate";
@@ -141,7 +142,10 @@ export function useImageActions() {
   /** Makes a render the image the next clip ends on, before or after the one it starts from is picked. */
   const endOn = (r: Render) => {
     const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
-    setRecipe((x) => ending(x, r.id));
+    // a start that was deleted is none: this end then waits for another
+    const renders = store.get(rendersAtom);
+    const gone = !!renders && !renders.some((x) => x.id === before.video.start);
+    setRecipe((x) => ending(gone ? { ...x, video: { ...x.video, start: null } } : x, r.id));
     store.set(viewerAtom, null);
     setTab("prompt");
     const starts = startOf(store.get(recipeAtom).video);
@@ -151,7 +155,7 @@ export function useImageActions() {
       action: {
         label: "Undo",
         run: () => {
-          setRecipe((x) => unanimated(x, before));
+          setRecipe((x) => unended(x, before));
           setTab(tab);
         },
       },

@@ -10,7 +10,7 @@ import { describe } from "@/domain/format";
 import { isPicture, type Render } from "@/domain/library/render";
 import { endCut } from "@/domain/recipe/clip";
 import { endWaiting, inUse, laterShots, withReferences } from "@/domain/recipe/recipe";
-import { turned, unanimated } from "@/domain/recipe/restore";
+import { turned, unturned } from "@/domain/recipe/restore";
 import { KEEP } from "@/domain/recipe/script";
 import { ImageSource, LibraryPicker } from "@/features/prompt/image-source";
 import { References } from "@/features/prompt/references";
@@ -90,16 +90,18 @@ function EndsOn({ start }: { start?: Render }) {
   const [recipe, setRecipe] = useAtom(recipeAtom);
   const { video } = recipe;
   const url = useThumb(video.end ?? "");
-  const end = useAtomValue(rendersAtom)?.find((r) => r.id === video.end);
+  const renders = useAtomValue(rendersAtom);
+  const end = renders?.find((r) => r.id === video.end);
   const put = (id: string | null) => setRecipe((r) => ({ ...r, video: { ...r.video, end: id } }));
   if (laterShots(video).length) return <Note>With cuts it cannot end on an image.</Note>;
   const turn = () => {
     setRecipe(turned);
     notify("Start and end turned round", {
-      action: { label: "Undo", run: () => setRecipe((r) => unanimated(r, recipe)) },
+      action: { label: "Undo", run: () => setRecipe((r) => unturned(r, recipe)) },
     });
   };
   const says = () => {
+    if (!renders) return "Opening…";
     if (!end) return "The image it ended on was deleted.";
     if (!start) return "Now pick what it starts from, above.";
     const cut = endCut(start, end) ? " It is cut to the shape of the first." : "";
@@ -157,7 +159,7 @@ export function StartsFrom() {
     referenced(false);
     if (to === "words") words();
     else if (!video.start) {
-      if (stage && isPicture(stage)) put(stage.id);
+      if (stage && isPicture(stage) && stage.id !== video.end) put(stage.id);
       else setPicking(true);
     }
   };
