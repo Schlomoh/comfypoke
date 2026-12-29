@@ -66,6 +66,7 @@ def _post(body):
 def test_the_route_starts_a_clip_from_words_or_an_image():
     r, s = _post(GOOD)
     assert r.status_code == 200 and (s["params"]["width"], s["params"]["height"]) == (768, 960)
+    assert s["params"]["video"] == {"seconds": 5, "quality": "fast", "sound": ""}
     assert s["params"]["family"] == "h3" and not _of(s["graph"], "StudioImageBase64")
     ref = client().post("/api/images?w=1600&h=900", content=b"sealed" * 8, headers={"Origin": SELF}).json()
     r, s = _post({**GOOD, "image": ref})

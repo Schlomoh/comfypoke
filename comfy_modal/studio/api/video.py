@@ -43,7 +43,8 @@ async def animate(request: Request):
         raise HTTPException(400, "a clip's sides are at most 8192, and at most 3 to 1")
     w, h = graphs.canvas(w, h)
     loras, seed = inputs.loras(body.get("loras")), inputs.seed(body.get("seed"))
-    params = {"kind": "animate", "unet": graphs.H3, "family": graphs.VIDEO_FAMILY, "prompt": text, "sound": sound, "negative": "",
+    params = {"kind": "animate", "unet": graphs.H3, "family": graphs.VIDEO_FAMILY, "prompt": text, "negative": "",
               "width": w, "height": h, "steps": graphs.QUALITY[quality]["steps"], "cfg": 1.0, "seed": seed,
-              "loras": [{"name": n, "strength": s} for n, s in loras], "seconds": seconds, "quality": quality}
+              "loras": [{"name": n, "strength": s} for n, s in loras],
+              "video": {"seconds": seconds, "quality": quality, "sound": sound}}  # kept with the clip as it is (Render.video)
     return start(body, params, graphs.animate(text, sound, w, h, seconds, seed, quality, loras, b64))
