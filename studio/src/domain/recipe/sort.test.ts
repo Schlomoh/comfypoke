@@ -181,6 +181,12 @@ describe("placing it", () => {
       "All sharp",
     ]);
   });
+  it("knows a cue that is one of several compared", () => {
+    const selfie = "selfie at arm's length, looking straight out of the picture";
+    const set = { ...EMPTY, scene: { ...EMPTY.scene, shot: [phrase("first-person view", [selfie])] } };
+    const answer = read("selfie of a woman", { people: [{ gender: "woman", who: ["woman"] }] });
+    expect(answer && placeSorted(set, "selfie of a woman", answer).missing).toEqual([]);
+  });
   it("takes a name out of what its person does", () => {
     const r = place(EMPTY, BUS, { people: [{ name: "Mia", gender: "woman", doing: ["Mia laughs"] }] });
     expect(ts(r.cast[0].doing)).toEqual(["laughs"]);
