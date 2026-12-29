@@ -33,6 +33,11 @@ export const animated = (now: Recipe, start: string): Recipe => ({
  * start image, come back with the place, strength and switch they had. */
 export function unanimated(now: Recipe, before: Recipe): Recipe {
   const loras = now.video.loras.filter((l) => !l.from);
-  for (const [i, l] of before.video.loras.entries()) if (l.from) loras.splice(i, 0, l);
+  let at = 0; // after the last one before it that is still there
+  for (const l of before.video.loras) {
+    const here = l.from ? -1 : loras.findIndex((x) => !x.from && x.name === l.name);
+    if (l.from) loras.splice(at++, 0, l);
+    else if (here !== -1) at = here + 1;
+  }
   return { ...now, mode: before.mode, video: { ...now.video, start: before.video.start, loras } };
 }

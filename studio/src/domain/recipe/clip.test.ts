@@ -206,6 +206,8 @@ describe("Reuse", () => {
   });
 });
 
+const lora = (name: string, from?: string) => ({ name, strength: 1, on: true, ...(from ? { from } : {}) });
+
 describe("Animate undone", () => {
   it("brings the characters' LoRAs back as they were, and keeps what was added since", () => {
     const mine = { name: "grain", strength: 1, on: true };
@@ -220,7 +222,18 @@ describe("Animate undone", () => {
     const undone = unanimated(touched, before);
     expect(undone).toMatchObject({ mode: "image", video: { start: "old" } });
     expect(undone.video.loras).toEqual([{ ...mine, strength: 2 }, hers, later]);
-    const moved = { ...now, video: { ...now.video, loras: [later, mine] } };
-    expect(unanimated(moved, before).video.loras).toEqual([later, hers, mine]); // the order made since, hers in her place
+  });
+  it("puts a character's LoRA after the one it stood behind, wherever that is now", () => {
+    const names = (was: ReturnType<typeof lora>[], own: string[]) => {
+      const before = video({ loras: was });
+      const now = { ...before, video: { ...before.video, loras: own.map((n) => lora(n)) } };
+      return unanimated(now, before).video.loras.map((l) => l.name);
+    };
+    const was = [lora("a"), lora("hers1", "mia"), lora("b"), lora("hers2", "mia")];
+    expect(names(was, ["a", "b"])).toEqual(["a", "hers1", "b", "hers2"]);
+    expect(names(was, ["b"])).toEqual(["hers1", "b", "hers2"]); // a was removed since
+    expect(names(was, ["b", "a"])).toEqual(["b", "hers2", "a", "hers1"]); // moved since
+    expect(names(was, [])).toEqual(["hers1", "hers2"]);
+    expect(names(was, ["a", "b", "new"])).toEqual(["a", "hers1", "b", "hers2", "new"]);
   });
 });
