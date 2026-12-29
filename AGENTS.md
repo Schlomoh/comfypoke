@@ -8,7 +8,7 @@ explains where things are and how to change them without breaking the deployment
 - Two products on one platform. The GUI: ComfyUI on Modal (`comfy_modal/ui.py`, `worker.py`, the relay and badge in
   `comfy_nodes/gpu_relay`, the numbered `workflows/`). The studio: the phone app (`studio/`, see `studio/AGENTS.md`)
   and its server (`comfy_modal/studio/`: `endpoint.py`, the API in `api/`, the graphs in `graphs/`), with its own
-  nodes `comfy_nodes/studio_face` and `studio_image`.
+  nodes `comfy_nodes/studio_face`, `studio_image` and `studio_video`.
 - The platform both stand on: `comfy_modal/` (`app.py`, `image.py`, `config.py`, `catalog.py` and `pins.py`,
   `volumes.py`, `seal.py`, `fetch.py`, `comfy.py`).
 - The laptop's tools: `tools/` (the console and its `console_*.py` helpers, `sync.sh`, `fetch.py`, `files.py`,

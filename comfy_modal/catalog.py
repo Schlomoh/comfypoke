@@ -96,6 +96,16 @@ MODELS = [
     # --- SeedVR2 7B: one-step restoration upscaler (Apache 2.0), workflow 03 ---
     Model("Comfy-Org/SeedVR2", "diffusion_models/seedvr2_7b_fp16.safetensors", "diffusion_models"),
     Model("Comfy-Org/SeedVR2", "vae/seedvr2_ema_vae_fp16.safetensors", "vae"),
+    # --- MiniMax H3: video with sound from an image or from words (MiniMax H3 Community License), workflow 11 ---
+    # Read the license before you deploy this: its Excluded Territories are the EU, the UK, South Korea and the USA, for
+    # running the model and for using what it makes, unless MiniMax has granted you more. Without that, delete these lines.
+    # fl2va is the model for text, first frame and last frame; references need ref2va, another 21 GB. The int8 encoder,
+    # not the smaller nvfp4 one: an L40S has no native NVFP4 and emulates it. 53.5 GB in all.
+    Model("Comfy-Org/MiniMax-H3", "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors", "diffusion_models"),
+    Model("Comfy-Org/MiniMax-H3", "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "text_encoders"),
+    Model("Comfy-Org/MiniMax-H3", "vae/minimax_h3_video_vae_int8_convrot.safetensors", "vae"),
+    Model("Comfy-Org/MiniMax-H3", "vae/minimax_h3_audio_vae_fp32.safetensors", "vae"),
+    Model("Comfy-Org/MiniMax-H3", "loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "loras"),  # 8 steps instead of 20
 ]
 
 # Custom node packs by registry id (https://registry.comfy.org), installed straight from the
@@ -136,6 +146,7 @@ NODE_PACKS = {
 REVISIONS = {
     "Alissonerdx/BFS-Best-Face-Swap": "2209ae537ac5e883d6ec7db5b7bd6dccf1a0eba7",
     "Comfy-Org/Krea-2": "588feaf955b08b9ac4723eeb751752ab045dba71",
+    "Comfy-Org/MiniMax-H3": "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e",  # main on 2026-12-29
     "Comfy-Org/RT-DETR": "8d913979f84c84f155b70ee77d96571a4728430b",
     "Comfy-Org/SeedVR2": "df48879708206a403d2a61acd55578c2e80fd233",
     "Comfy-Org/flux2-klein": "5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",

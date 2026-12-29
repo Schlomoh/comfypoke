@@ -92,7 +92,9 @@ image = (
     # update ComfyUI, which is also what makes the rebuild happen. Krea 2 needs 0.26 or newer.
     # --skip-manager: ComfyUI-Manager installs any git URL or pip package from the GUI, which is code execution in the
     # container for anyone with the key; and what it installs is gone at the next cold start. Packs come from catalog.py.
-    .run_commands(f"comfy --skip-prompt install --nvidia --version {COMFY_VERSION} --skip-manager")
+    # --cuda-version: the build has no GPU to ask, and comfy-cli then installs PyTorch for CUDA 12.6, on which ComfyUI
+    # turns its fast int8 kernels off (comfy/quant_ops.py) and MiniMax H3, int8 throughout, runs on the slow fallback.
+    .run_commands(f"comfy --skip-prompt install --nvidia --cuda-version 13.0 --version {COMFY_VERSION} --skip-manager")
     .env({"HF_XET_HIGH_PERFORMANCE": "1"})
     .run_function(
         download_models,
