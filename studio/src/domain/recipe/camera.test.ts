@@ -57,17 +57,29 @@ describe("the camera's choices", () => {
 });
 
 describe("a look", () => {
-  const [phone, , , film] = LOOKS;
+  const [phone, flash, , film] = LOOKS;
   const own = { shot: [phrase("rim light"), phrase("back view")], style: [phrase("muted pastel grade")] };
   it("puts its frame, light and style on beside what is written, and takes only them off", () => {
     const on = putLook(own, phone);
     expect(lookOf(on)).toBe(phone);
-    expect(texts(on.shot)).toEqual(
-      expect.arrayContaining(["rim light", "back view", "flat available light"]),
-    );
+    expect(texts(on.shot)).toEqual(expect.arrayContaining(["rim light", "back view"]));
     expect(on.shot.filter((p) => frameOf(p.t)).length).toBe(4);
     const off = putLook(on, phone);
     expect([texts(off.shot), texts(off.style)]).toEqual([texts(own.shot), texts(own.style)]);
+  });
+  it("leaves the light of a scene at night to the scene, on Phone", () => {
+    const night = { shot: [phrase("late at night")], style: [] };
+    const on = putLook(night, phone);
+    expect(texts(on.shot.filter((p) => !frameOf(p.t)))).toEqual(["late at night"]);
+    // put on by an earlier release, with its light
+    const older = { ...on, shot: [...on.shot, phrase("flat available light")] };
+    expect(texts(putLook(older, phone).shot)).toEqual(["late at night"]);
+  });
+  it("takes its light off with it, or as another takes its place", () => {
+    const on = putLook(own, flash);
+    expect(texts(on.shot)).toContain("hard direct flash");
+    expect(texts(putLook(on, flash).shot)).toEqual(texts(own.shot));
+    expect(texts(putLook(on, film).shot)).not.toContain("hard direct flash");
   });
   it("gives way to another", () => {
     const next = putLook(putLook(own, phone), film);

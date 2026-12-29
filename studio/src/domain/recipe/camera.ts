@@ -111,13 +111,21 @@ export const pickedIn = (ps: Phrase[], g: CameraGroup) =>
 
 // ---- a look: several choices at once, with a phrase of Style and maybe one of the light
 
-export type Look = { label: string; style: string; light?: string; frame: readonly string[] };
-/** What makes a picture read as taken in passing is in the frame (all sharp, cut off, uneven light), not in its name. */
+/** `before`: the light it came with in an earlier release, taken off with it but no longer put on. */
+export type Look = {
+  label: string;
+  style: string;
+  light?: string;
+  before?: string;
+  frame: readonly string[];
+};
+/** What makes a picture read as taken in passing is in the frame (all sharp, cut off, uneven light), not in its name. A look
+ * says the light only where the light is the look: "Phone" goes on scenes at night too, and those keep their own. */
 export const LOOKS: readonly Look[] = [
   {
     label: "Phone",
     style: "unedited everyday photo, true-to-life colors",
-    light: "flat available light",
+    before: "flat available light",
     frame: ["Snapshot", "Cut off", "All sharp"],
   },
   {
@@ -160,7 +168,9 @@ export function putLook(rows: Rows, look: Look, beside = false): Rows {
   let { shot, style } = rows;
   if (was) {
     style = without(style, was.style);
-    shot = without(shot, was.light).filter((p) => !was.frame.includes(frameOf(p.t)?.label ?? ""));
+    shot = without(without(shot, was.light), was.before).filter(
+      (p) => !was.frame.includes(frameOf(p.t)?.label ?? ""),
+    );
   }
   if (was === look) return { shot, style };
   for (const g of FRAME)

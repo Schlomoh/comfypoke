@@ -54,7 +54,7 @@ function Frame({ phrases, edit }: Props) {
   });
 }
 
-/** Above the single choices: several at once, with the light and the style. */
+/** Above the single choices: several at once, with the style and, where it is part of the look, the light. */
 function Looks() {
   const [{ scene }, setRecipe] = useAtom(recipeAtom);
   const now = lookOf(scene);
