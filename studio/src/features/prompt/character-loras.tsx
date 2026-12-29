@@ -1,16 +1,14 @@
 // A saved character's own LoRAs, one list per model family: they join the stack whenever the character is in the
 // cast and that family runs (domain/looks/loras.ts), and their trigger words go into the character's description.
 // Kept with the saved character, so every picture with them gets them.
-import { useAtomValue, useSetAtom } from "jotai";
-
 import { updateSaved, useSaved } from "@/data/db/saved";
 import { useSpace, type Space } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
 import { shortName } from "@/domain/format";
-import { resolve } from "@/domain/looks/catalog";
+import { loraFamilies } from "@/domain/looks/catalog";
 import type { Person } from "@/domain/recipe/recipe";
 import type { CharacterLora } from "@/domain/recipe/saved";
-import { recipeAtom } from "@/state/studio";
+import { useStack } from "@/state/stacks";
 import { Button } from "@/ui/button";
 import { Input, Select } from "@/ui/field";
 import { Heading, Note } from "@/ui/text";
@@ -31,11 +29,9 @@ const saveLoras = (
 
 export function CharacterLoras({ person }: { person: Person }) {
   const space = useSpace();
-  const recipe = useAtomValue(recipeAtom);
-  const setRecipe = useSetAtom(recipeAtom);
+  const { family, change: changeStack } = useStack();
   const { catalog } = useCatalog();
   const saved = useSaved().find((s) => s.id === person.savedId);
-  const family = resolve(recipe, catalog).family;
   if (!saved || !family) return null;
   const own = saved.loras?.[family.id] ?? [];
   const elsewhere = Object.entries(saved.loras ?? {}).filter(([f, ls]) => f !== family.id && ls.length);
@@ -44,11 +40,10 @@ export function CharacterLoras({ person }: { person: Person }) {
     void saveLoras(space, saved.id, family.id, change);
   const setStrength = (name: string, strength: number) => {
     write((list) => list.map((x) => (x.name === name ? { ...x, strength } : x)));
-    // the stack follows a strength set here; a LoRA added or removed is synced by state/recipe.ts
-    setRecipe((r) => ({
-      ...r,
-      loras: r.loras.map((l) => (l.from === saved.id && l.name === name ? { ...l, strength } : l)),
-    }));
+    // the stack follows a strength set here; a LoRA added or removed is synced by state/stacks.ts
+    changeStack((loras) =>
+      loras.map((l) => (l.from === saved.id && l.name === name ? { ...l, strength } : l)),
+    );
   };
 
   return (
@@ -105,7 +100,7 @@ export function CharacterLoras({ person }: { person: Person }) {
           {elsewhere
             .map(
               ([f, ls]) =>
-                `${catalog.families.find((x) => x.id === f)?.label ?? f}: ${ls.map((l) => shortName(l.name)).join(", ")}`,
+                `${loraFamilies(catalog).find((x) => x.id === f)?.label ?? f}: ${ls.map((l) => shortName(l.name)).join(", ")}`,
             )
             .join(" · ")}
         </Note>

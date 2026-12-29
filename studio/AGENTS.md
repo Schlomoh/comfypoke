@@ -62,6 +62,8 @@ the app lives and why it works the way it does.
 - A LoRA in the stack belongs to the look or to a saved character in the cast (`StackLora.from`, the character's
   `loras[family]`). Its row's tag gives it to another in its place (`reassign` in `domain/looks/loras.ts`, applied by
   `useCastLoras` once the characters are written).
+- Everything that shows or changes a stack takes it from `useStack` (`state/stacks.ts`): its LoRAs, its family and
+  whose characters bring theirs.
 
 ## Presets
 
