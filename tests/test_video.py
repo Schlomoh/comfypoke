@@ -173,9 +173,9 @@ def test_h3_reads_the_script_and_the_library_the_short_prompt():
 def test_the_clip_is_an_event_of_its_own_and_an_unknown_format_none():
     async def main():
         j = jobs.Job({})
-        for fmt in (1, 2, 3, 4):
+        for fmt in (1, 2, 3, 4, 5):
             runner._handle(j, ("bytes", struct.pack(">II", 1, fmt) + b"x"))
-        assert [n for n, _ in j.events] == ["preview", "image", "video"]
+        assert [n for n, _ in j.events] == ["preview", "image", "video", "text"]
     asyncio.run(main())
 
 

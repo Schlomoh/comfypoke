@@ -1,5 +1,5 @@
 """The looks at a picture ahead of an edit: what SAM finds, whose faces are where, each person's area, a fitted body,
-how alike two faces are. Each is a job like a render, but outside stop-after (queued=False): it is not the queue's work."""
+how alike two faces are; and an idea sorted into the prompt's fields. Each is a job like a render, but outside stop-after (queued=False): it is not the queue's work."""
 from fastapi import APIRouter, HTTPException, Request
 
 from .. import graphs
@@ -81,3 +81,14 @@ async def face_score(request: Request):
     b64 = images.image(body)
     w, h = images.png_size(body)
     return start(body, _look("face", "buffalo_l", w, h), graphs.face(b64, ref), queued=False)
+
+
+@router.post("/api/write")
+async def write(request: Request):
+    """What the small language model answers to `text` under the app's `instructions` (graphs.write), as a sealed `text`
+    event and no image. The request itself is not sealed, as no prompt is."""
+    body = await images.body(request)
+    system, said = inputs.text(body, "instructions"), inputs.text(body, "text")
+    if not system or not said or len(said) > 2000:
+        raise HTTPException(400, "an idea is 1 to 2000 characters")
+    return start(body, _look("write", "qwen3vl_4b", 1, 1, said), graphs.write(system, said), queued=False)

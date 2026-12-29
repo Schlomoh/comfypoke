@@ -8,7 +8,7 @@ explains where things are and how to change them without breaking the deployment
 - Two products on one platform. The GUI: ComfyUI on Modal (`comfy_modal/ui.py`, `worker.py`, the relay and badge in
   `comfy_nodes/gpu_relay`, the numbered `workflows/`). The studio: the phone app (`studio/`, see `studio/AGENTS.md`)
   and its server (`comfy_modal/studio/`: `endpoint.py`, the API in `api/`, the graphs in `graphs/`), with its own
-  nodes `comfy_nodes/studio_face`, `studio_image` and `studio_video`.
+  nodes `comfy_nodes/studio_face`, `studio_image`, `studio_text` and `studio_video`.
 - The platform both stand on: `comfy_modal/` (`app.py`, `image.py`, `config.py`, `catalog.py` and `pins.py`,
   `volumes.py`, `seal.py`, `fetch.py`, `comfy.py`).
 - The laptop's tools: `tools/` (the console and its `console_*.py` helpers, `sync.sh`, `fetch.py`, `files.py`,
@@ -33,7 +33,7 @@ explains where things are and how to change them without breaking the deployment
   opens the prompt's images before ComfyUI sees them and seals every image frame before it leaves,
   so the studio holds ciphertext and no key. A new graph that carries an image must carry it in a
   `StudioImageBase64` node, the only one the worker opens, and output only through
-  `SaveImageWebsocket` or, for a clip, `StudioVideoOutput`: the worker refuses a keyed graph with any other output node, and passes back
+  `SaveImageWebsocket` or, for a clip, `StudioVideoOutput`, or for a text `StudioTextOutput`: the worker refuses a keyed graph with any other output node, and passes back
   only the message types the studio reads. The GUI's prompts carry no key and are not encrypted.
 - Custom nodes in `comfy_nodes/` run inside ComfyUI in the containers. They cannot import
   `comfy_modal`, so everything they need arrives through environment variables. The contract is

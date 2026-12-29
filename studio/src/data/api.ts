@@ -186,6 +186,9 @@ export const api = {
     people: { box: [number, number, number, number] | null; part: string }[],
   ) => post<Started>("/api/areas", { image, people, key }),
   people: (key: WrappedKey, p: PeopleRequest) => post<Started>("/api/people", { ...p, key }),
+  /** What the small language model answers to a text: Sort it out (domain/recipe/sort.ts). */
+  write: (key: WrappedKey, w: { instructions: string; text: string }) =>
+    post<Started>("/api/write", { ...w, key }),
   transport: () => call<{ kid: string; spki: string }>("/api/transport"),
   /** A sealed image, once per image (data/images.ts); a PNG's size goes along, since the studio cannot read it. */
   putImage: (sealed: Blob, size?: { width: number; height: number }) =>

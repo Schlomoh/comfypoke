@@ -108,6 +108,9 @@ export const bestCountAtom = atom(
     ).length,
 );
 
+/** The words of the idea sorted last that found no place in the rows (features/prompt/scene-box.tsx). */
+export const missedAtom = atom<readonly string[]>([]);
+
 /** What a clip would start from: nothing (words alone), an image, one since deleted, or not known while the workspace's
  * renders are decrypted. */
 export type Start = { state: "none" | "loading" | "gone" } | { state: "image"; render: Render };

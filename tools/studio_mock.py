@@ -86,6 +86,15 @@ async def fake(g, pid):
         yield ("json", seal.score_message(pid, {"score": round(0.05 + sum(small.getdata()) % 70 / 100, 3)}))
         yield msg("execution_success")
         return
+    if _nodes(g, "StudioTextOutput"):  # an idea sorted: one woman, who does its first part, and the rest behind her
+        yield msg("executing", node=next(iter(stages)))
+        await asyncio.sleep(STEP_SECONDS * 4)
+        idea = _nodes(g, "TextGenerate")[0]["inputs"]["prompt"].split("<|im_start|>user\n")[1].split("<|im_end|>")[0]
+        first, *rest = [x.strip() for x in idea.split(",")]
+        fields = {"people": [{"gender": "woman", "doing": [first]}], "others": rest[:1], "where": rest[1:2], "light": ["neon light nobody asked for"]}
+        yield ("bytes", (1).to_bytes(4, "big") + (4).to_bytes(4, "big") + ("no idea" if "unreadable" in idea else json.dumps(fields)).encode())
+        yield msg("execution_success")
+        return
     # a repaint or a dressing, by the mask that came with the picture; a render's face pass crops too, with no picture
     first = next((g[k] for k in sorted(g, key=int) if g[k]["class_type"] == "KSampler"), None)  # the render's own sampler
     rendered = bool(first) and g.get(first["inputs"]["latent_image"][0], {}).get("class_type", "").startswith("Empty")

@@ -98,6 +98,10 @@ export const pickFrame = (ps: Phrase[], g: CameraGroup, c: Choice) =>
     (t) => saysIt(c, t),
   );
 
+/** Whether the row says anything of a group already, switched off or as a version too. */
+export const holds = (ps: Phrase[], g: CameraGroup) =>
+  ps.some((p) => [p.t, ...p.versions].some((t) => choiceIn(g, t)));
+
 /** What of a group is picked in the row, a switched-off one not. */
 export const pickedIn = (ps: Phrase[], g: CameraGroup) =>
   ps
@@ -143,8 +147,15 @@ export const lookOf = ({ style }: Rows) =>
 
 const without = (ps: Phrase[], t?: string) => (t ? ps.filter((p) => !sameText(p.t, t)) : ps);
 
-/** The rows with a look put on, in place of the one there; the same again takes it off. What else is written stays. */
-export function putLook(rows: Rows, look: Look): Rows {
+/** The row with a phrase in it, switched on; one there already stays as it is, with its versions. */
+const withPhrase = (ps: Phrase[], t: string) =>
+  ps.some((p) => sameText(p.t, t))
+    ? ps.map((p) => (sameText(p.t, t) ? { ...p, on: true } : p))
+    : [...ps, phrase(t)];
+
+/** The rows with a look put on, in place of the one there; the same again takes it off. What else is written stays; with `beside`,
+ * so does what is picked already. */
+export function putLook(rows: Rows, look: Look, beside = false): Rows {
   const was = lookOf(rows);
   let { shot, style } = rows;
   if (was) {
@@ -154,9 +165,9 @@ export function putLook(rows: Rows, look: Look): Rows {
   if (was === look) return { shot, style };
   for (const g of FRAME)
     for (const c of g.choices)
-      if (look.frame.includes(c.label) && pickedIn(shot, g) !== c) shot = pickFrame(shot, g, c);
-  const light = look.light ? [...without(shot, look.light), phrase(look.light)] : shot;
-  return { shot: light, style: [...without(style, look.style), phrase(look.style)] };
+      if (look.frame.includes(c.label) && pickedIn(shot, g) !== c && !(beside && holds(shot, g)))
+        shot = pickFrame(shot, g, c);
+  return { shot: look.light ? withPhrase(shot, look.light) : shot, style: withPhrase(style, look.style) };
 }
 
 // ---- how it moves, in the words MiniMax's prompt guide gives H3: a move, then its size and speed

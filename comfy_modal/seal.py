@@ -26,6 +26,8 @@ IV = 12
 IMAGE_NODE = "StudioImageBase64"  # comfy_nodes/studio_image: the only node that carries an image in the prompt
 OUTPUT_NODE = "SaveImageWebsocket"  # the only image output a sealed run may have: its frames are sealed on the way out
 CLIP_NODE = "StudioVideoOutput"  # comfy_nodes/studio_video: the only video output, a frame of the same kind
+TEXT_NODE = "StudioTextOutput"  # comfy_nodes/studio_text: the only text output, a frame of the same kind
+WRITE_NODE = "TextGenerate"  # ComfyUI's own: runs a text encoder as the language model it is
 SCORE_NODE = "StudioFaceScore"  # comfy_nodes/studio_face: outputs one number, as a message rebuilt by score_message
 SCORE_MESSAGE = "studio_face"
 # Every node class comfy_modal/studio/graphs/ can emit, and no other: whoever sends a keyed prompt chooses the graph, and any
@@ -39,7 +41,7 @@ SEALED_CLASSES = frozenset({
     "SeedVR2PostProcessing", "SeedVR2Preprocess", "SetLatentNoiseMask", "StudioFaceLabels", "StudioFaceMask",
     "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
     "VAEDecodeTiled", "VAEEncode", "VAEEncodeTiled", "VAELoader", "ZImageFunControlnet",
-    IMAGE_NODE, OUTPUT_NODE, CLIP_NODE, SCORE_NODE,
+    IMAGE_NODE, OUTPUT_NODE, CLIP_NODE, TEXT_NODE, WRITE_NODE, SCORE_NODE,
 })
 
 
@@ -140,6 +142,18 @@ def score_shape(prompt: dict) -> str | None:
         return None
     if classes.count(SCORE_NODE) != 1 or set(classes) != {SCORE_NODE, IMAGE_NODE} or len(classes) != 3:
         return f"a sealed run with {SCORE_NODE} may hold only it and its two {IMAGE_NODE} images"
+    return None
+
+
+def text_shape(prompt: dict) -> str | None:
+    """Why a sealed prompt that writes a text is refused, or None. The language model can look at a picture, and even sealed
+    its answer's length would tell whoever chose the graph something of it: a run that writes holds no image at all, only
+    what graphs.write is made of."""
+    classes = sorted(str(n.get("class_type")) for n in prompt.values())
+    if not {TEXT_NODE, WRITE_NODE} & set(classes):
+        return None
+    if classes != sorted(["CLIPLoader", WRITE_NODE, TEXT_NODE]):
+        return f"a sealed run with {WRITE_NODE} may hold only it, its CLIPLoader and {TEXT_NODE}"
     return None
 
 

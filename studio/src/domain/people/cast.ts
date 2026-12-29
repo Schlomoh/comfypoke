@@ -172,6 +172,17 @@ export function adoptSaved<T extends Owner>(o: T, kind: Kind, s: Saved): T {
   return { ...o, ...freshRows(kind, s), ...person, name: s.name, savedId: s.id };
 }
 
+/** A person as the saved character of theirs, with what was written of them after what is saved. */
+export const asSaved = (r: Recipe, id: string, s: Saved) =>
+  withPerson(r, id, (p) => {
+    const next = adoptSaved(p, "person", s);
+    const both = (row: PersonRow) => [
+      ...next[row],
+      ...p[row].filter((x) => !next[row].some((y) => y.t === x.t)),
+    ];
+    return { ...next, who: both("who"), look: both("look"), wear: both("wear"), doing: both("doing") };
+  });
+
 /** The saved entry a tab is linked to, and what differs from it. */
 export function linkState(kind: Kind, o: Owner, saved: Saved[]) {
   const s = saved.find((x) => x.kind === kind && x.id === o.savedId);

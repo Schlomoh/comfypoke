@@ -1,13 +1,13 @@
 // A look at a render before an edit is sent: the fitted bodies (/api/body), what SAM finds by words or taps (/api/mask),
 // the faces and people's areas (/api/faces, /api/areas), and the face match (/api/face). Each is one GPU job with one
-// image (or a score), outside the library and never stored. What runs is kept here by a key, with its stage, so a look
+// image (or a score, or a text), outside the library and never stored. What runs is kept here by a key, with its stage, so a look
 // keeps running when the tab that asked for it closes and the same one is not started twice.
 import { useEffect, useReducer } from "react";
 
 import { api, quietly, type ImageRef, type Started } from "@/data/api";
 import { loadImage } from "@/data/db/renders";
 import type { Space } from "@/data/db/space";
-import { imageRef, openBase64, withImages, type Transport } from "@/data/images";
+import { imageRef, openBase64, openText, withImages, type Transport } from "@/data/images";
 
 type Entry = { stage?: string };
 const entries = new Map<string, Entry>();
@@ -18,13 +18,14 @@ const put = (key: string, e: Entry) => {
 };
 const RETRIES = 5; // reconnects in a row with nothing heard before giving up on the stream
 
-type Result = { image: string; score?: number | null }; // the image as base64, still sealed; a face match's score
+type Result = { image: string; text: string; score?: number | null }; // the image as base64, still sealed; a face match's score
 
 /** The job's result, or why it failed; the stage as it goes. */
 function follow(id: string, onStage: (stage: string) => void) {
   return new Promise<Result>((resolve, reject) => {
     const es = new EventSource(`/api/jobs/${id}/events`);
     let image = "";
+    let text = "";
     let score: number | null | undefined;
     let lost = 0;
     const on = (name: string, fn: (data: never) => void) =>
@@ -34,10 +35,11 @@ function follow(id: string, onStage: (stage: string) => void) {
       });
     on("stage", onStage);
     on("image", (b64: string) => (image = b64));
+    on("text", (b64: string) => (text = b64));
     on("score", (s: number | null) => (score = s));
     on("done", () => {
       es.close();
-      resolve({ image, score });
+      resolve({ image, text, score });
     });
     on("failed", ({ message }: { message: string }) => {
       es.close();
@@ -77,6 +79,18 @@ export const lookAt = (
     async () => withImages(space, async (t) => send(t, await imageRef(t, await loadImage(space, renderId)))),
     onStage,
   );
+
+/** What the model writes to `text` under `instructions`, opened. */
+export async function written(
+  space: Space,
+  ask: { instructions: string; text: string },
+  onStage?: (stage: string) => void,
+) {
+  const job = await withImages(space, (t) => api.write(t.wire, ask));
+  const { text } = await follow(job.id, onStage ?? (() => {}));
+  if (!text) throw new Error("it finished but no answer came back");
+  return openText(space, text);
+}
 
 /** The stage of what runs for `key`, as it goes; null when it is done. */
 export const setStage = (key: string, stage: string | null) => put(key, { stage: stage ?? undefined });

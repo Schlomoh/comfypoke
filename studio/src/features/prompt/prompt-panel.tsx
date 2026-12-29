@@ -12,6 +12,7 @@ import { ClipPrompt } from "@/features/prompt/clip-prompt";
 import { flash } from "@/features/prompt/flash";
 import { PromptPreview } from "@/features/prompt/prompt-preview";
 import { ClipRows, Rows } from "@/features/prompt/rows";
+import { SceneBox } from "@/features/prompt/scene-box";
 import { StartsFrom } from "@/features/prompt/starts-from";
 import { castTabAtom, openAtom } from "@/features/prompt/state";
 import { recipeAtom } from "@/state/studio";
@@ -63,6 +64,7 @@ export function PromptPanel() {
   return (
     <div>
       {clip}
+      <SceneBox />
       <CastTabs
         active={key}
         onTab={(k) => (k === key ? setOpen({ kind: "link", key: k }) : setTab(k))}

@@ -9,7 +9,7 @@ const random = (n: number) => Math.floor(Math.random() * n);
 
 /** Whether an example would replace nothing: the four rows it fills are empty, switched-off phrases included. */
 export const blank = (r: Recipe) =>
-  ![r.cast[0].who, r.cast[0].look, r.scene.where, r.scene.shot].some((xs) => xs.length);
+  !r.idea?.trim() && ![r.cast[0].who, r.cast[0].look, r.scene.where, r.scene.shot].some((xs) => xs.length);
 
 export function example(r: Recipe, presets: Presets, pick = random): Recipe {
   const one = (row: PresetRow, gender: Gender) => {

@@ -99,6 +99,7 @@ export function fromSize(width: number, height: number) {
 }
 
 export type Recipe = {
+  idea?: string; // what was typed in the Scene box and not sorted into the rows yet: sent as it is
   // how the rows become sentences (compose.ts). 2: the look and framing first. Without it as they were before, so that an
   // old recipe still makes its picture
   wording?: 1 | 2;
