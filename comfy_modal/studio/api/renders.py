@@ -102,10 +102,10 @@ async def inpaint(request: Request):
         raise HTTPException(400, f"malformed image, mask or number: {e}")
     if (mw, mh) != (w, h):
         raise HTTPException(400, f"the mask is {mw}×{mh} and the image {w}×{h}; they must match")
-    text = str(body.get("prompt", "")).strip()
+    text = inputs.text(body, "prompt")
     if not text:
         raise HTTPException(400, "say what goes inside the mask")
-    target = str(body.get("target", "")).strip()[:200]
+    target = inputs.text(body, "target")[:200]
     dresser = inputs.model_pass(body.get("dresser"), text, seed, "the repaint")
     if dresser["family"] != "zimage":
         raise HTTPException(400, "a repaint is drawn by a Z-Image model: its controlnet inpaints")

@@ -20,7 +20,7 @@ async def mask_preview(request: Request):
     """What SAM 3.1 finds in a picture by `text`, by tapped `points` or by both, as a white-on-black mask
     (graphs.mask), for the phone to add to the mask it paints."""
     body = await images.body(request)
-    b64, text = images.image(body), str(body.get("text", "")).strip()
+    b64, text = images.image(body), inputs.text(body, "text")
     try:
         w, h = images.png_size(body)
         points = inputs.points(body.get("points") or {}, w, h)

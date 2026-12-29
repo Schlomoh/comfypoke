@@ -96,6 +96,7 @@ def test_the_bodies_below_are_fine_but_for_the_one_value(route, good):
     ("upscale", {"megapixels": HUGE}), ("upscale", {"retouch": {**GOOD, "denoise": HUGE}}),
     ("mask", {"points": {"positive": [{"x": float("inf"), "y": 1}]}}), ("body", {"box": [0, 0, float("inf"), 1]}),
     ("generate", {"prompt": []}), ("animate", {"prompt": False}), ("animate", {"sound": 0}), ("animate", {"keep": {}}),
+    ("inpaint", {"prompt": False}), ("inpaint", {"target": {}}), ("mask", {"text": False}),
 ])
 def test_no_route_starts_a_job_on_a_value_no_field_holds(route, bad):
     r, started = _start(route, bad)
