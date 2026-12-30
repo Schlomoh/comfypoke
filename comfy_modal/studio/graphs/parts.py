@@ -166,11 +166,12 @@ class Pictures(NamedTuple):
 def _pictured(g: G, b: Base, latent: Ref, text: str, negative: str, cfg: float, pictures: Pictures) -> Base:
     """`b` for a render of `latent` with what `pictures` show: the model patched with them and the prompt read together with
     them. Only for that render: a pass after it is of another size, and goes on with `b`."""
-    shown = [g.add("ImageScaleToTotalPixels", upscale_method="lanczos", megapixels=1.0, resolution_steps=16, image=_image(g, p))
-             for p in pictures if p]
+    shown = [_image(g, p) for p in pictures if p]
     sources, seen = {}, {}
     for end, image in zip(("", "_b"), shown):
-        sources |= {f"source_image{end}": image, f"source_latent{end}": g.add("VAEEncode", pixels=image, vae=b.vae, stage="encoding")}
+        # the node fits the picture itself to the size drawn; the latent only has to be there, so a small one does
+        small = g.add("ImageScaleToTotalPixels", upscale_method="lanczos", megapixels=0.25, resolution_steps=16, image=image)
+        sources |= {f"source_image{end}": image, f"source_latent{end}": g.add("VAEEncode", pixels=small, vae=b.vae, stage="encoding")}
         seen |= {f"image{end}": image}
     # the nodes count from the last picture: ref_boost and ref_position are the person's, or the only picture's
     model = g.add("Krea2EditModelPatch", model=g.add("LoraLoaderModelOnly", lora_name=PICTURES_LORA, strength_model=1.0, model=b.model),

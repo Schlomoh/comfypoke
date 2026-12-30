@@ -18,13 +18,14 @@ import { inPicture } from "@/domain/people/cast";
 import { facePeople, referenceAt, sideOf, toPlace, unplaced } from "@/domain/people/face";
 import { plan, runCount, summary } from "@/domain/recipe/batch";
 import { compose } from "@/domain/recipe/compose";
-import { picturesOf } from "@/domain/recipe/pictures";
+import { picturesIn, picturesOf } from "@/domain/recipe/pictures";
 import { DRAFT_MP, legacyUnet, size, type Recipe } from "@/domain/recipe/recipe";
 import { useJobs } from "@/state/jobs";
 import { useTriggers } from "@/state/recipe";
 import type { FaceOf } from "@/state/senders";
 import { focusAtom, placeAtom, recipeAtom, rendersAtom } from "@/state/studio";
 import { wide } from "@/ui/media";
+import { notify } from "@/ui/notify";
 
 /** The Upscale section's settings as what a job carries. */
 export const upscaleOf = ({ upscale: { megapixels, prompt, denoise } }: Recipe): Upscale => ({
@@ -33,14 +34,15 @@ export const upscaleOf = ({ upscale: { megapixels, prompt, denoise } }: Recipe):
   denoise,
 });
 
-/** Seconds one render of this model takes on this device: the median of the last 15, or null before the first. */
+/** Seconds one render of this model takes on this device: the median of the last 15 from as many pictures, or of any before
+ * the first of those; null before the first of all. */
 export function useRenderTime() {
-  const unet = useAtomValue(recipeAtom).unet;
+  const recipe = useAtomValue(recipeAtom);
+  const { unet } = recipe;
   const renders = useAtomValue(rendersAtom) ?? [];
-  const times = renders
-    .filter((r) => !r.reframe && (r.unet ?? legacyUnet(r.model)) === unet)
-    .slice(0, 15)
-    .map((r) => r.seconds);
+  const all = renders.filter((r) => !r.reframe && (r.unet ?? legacyUnet(r.model)) === unet);
+  const alike = all.filter((r) => (r.recipe ? picturesIn(r.recipe) : 0) === picturesIn(recipe));
+  const times = (alike.length ? alike : all).slice(0, 15).map((r) => r.seconds);
   return times.length ? median(times) : null;
 }
 
@@ -55,6 +57,7 @@ function blockedBy(
   if (!family) return "pick a family for this model";
   if (!prompt) return "add a phrase to generate";
   const shown = picturesOf(recipe, catalog.catalog, { family, last: last ?? family, swaps: FACE_FAMILIES });
+  if (shown.blocked) return shown.blocked;
   if (shown.place && place !== "none")
     return place === "coming"
       ? "the picture of the place is still being made"
@@ -189,7 +192,10 @@ export function useGenerate() {
       return true;
     } catch (e) {
       if (e instanceof Locked) lockApp();
-      else setError(errorText(e));
+      else {
+        setError(errorText(e)); // beside Generate, out of sight of a draft's own button
+        if (from) notify(`Could not render it again: ${errorText(e)}`, { bad: true });
+      }
       return false;
     } finally {
       setSending(false);

@@ -4,19 +4,41 @@ import type { Catalog } from "@/domain/looks/catalog";
 import { faceFor, inPicture } from "@/domain/people/cast";
 import { amongOthers, type Person, type Recipe } from "@/domain/recipe/recipe";
 
-/** Why a face photo is swapped on although it was to be drawn in, or null. Drawn in, nothing tells whose face it is. */
-export const notDrawn = (r: Recipe) =>
-  inPicture(r).length > 1 || amongOthers(r) ? "With several people in the picture it is swapped on." : null;
+/** Whether the picture shows more than the one person: drawn in, nothing tells whose face a photo is. */
+const several = (r: Recipe) => inPicture(r).length > 1 || amongOthers(r);
+
+/** How a face photo gets in, in the words of its note, or null when it goes by what was picked. Set in a picture it is always
+ * drawn in: a head swap takes the largest face, which can be that of somebody there already. */
+export function howInstead(r: Recipe) {
+  if (r.place) return "Set in a picture, the person is drawn in from the photo.";
+  return several(r) && r.likeness === "drawn" ? "With several people in the picture it is swapped on." : null;
+}
+
+type Shown = {
+  place?: string;
+  drawn?: Person;
+  swapped?: Person;
+  blocked?: string; // why it cannot be made, in a few words
+};
 
 /** `family`: the model that draws the picture. `last`: the one that goes over it last, which a head swap runs on. */
 export function picturesOf(
   r: Recipe,
   { pictures = [] }: Pick<Catalog, "pictures">,
   { family, last, swaps }: { family: string; last: string; swaps: readonly string[] },
-): { place?: string; drawn?: Person; swapped?: Person } {
+): Shown {
   const takes = pictures.includes(family);
   const who = faceFor(r);
-  const place = takes && r.place ? { place: r.place } : {};
-  if (who && takes && r.likeness === "drawn" && !notDrawn(r)) return { ...place, drawn: who };
-  return who && swaps.includes(last) ? { ...place, swapped: who } : place;
+  if (takes && r.place) {
+    if (!who) return { place: r.place };
+    if (several(r))
+      return { place: r.place, blocked: "with a face photo, one person at a time comes into a picture" };
+    return { place: r.place, drawn: who };
+  }
+  if (who && takes && r.likeness === "drawn" && !several(r)) return { drawn: who };
+  return who && swaps.includes(last) ? { swapped: who } : {};
 }
+
+/** How many pictures a render of a model that takes them is drawn from: each makes it slower. */
+export const picturesIn = (r: Recipe) =>
+  Number(!!r.place) + Number(!!faceFor(r) && !several(r) && (!!r.place || r.likeness === "drawn"));

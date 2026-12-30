@@ -37,7 +37,7 @@ async def generate(request: Request):
     reference = inputs.reference(body, (finish or p)["family"])  # the head swap runs on the last pass's model
     pictures = inputs.pictures(body, p["family"])
     p["reference"] = bool(reference)
-    p["face_pass"] = None if reference or (pictures and pictures.person) else inputs.face_pass(body.get("face_pass"))  # a face photo says how the face looks: the pass would redraw it without
+    p["face_pass"] = None if reference or pictures else inputs.face_pass(body.get("face_pass"))  # a photo says how the face looks, and in a picture it can be of somebody who was there
     people = inputs.face_people(body.get("face_people")) if p["face_pass"] else None
     # what edits and retouches of this render run with by default: its last pass (setup.passOf)
     p["finish"] = finish and {k: finish[k] for k in ("unet", "family", "steps", "cfg", "denoise")} | {

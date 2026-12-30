@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseRecipe } from "@/domain/parse";
-import { picturesOf } from "@/domain/recipe/pictures";
+import { howInstead, picturesIn, picturesOf } from "@/domain/recipe/pictures";
 import { EMPTY, newPerson, phrase, type Recipe } from "@/domain/recipe/recipe";
 import { imageReused } from "@/domain/recipe/restore";
 
@@ -12,15 +12,36 @@ const krea = { pictures: ["krea2"] };
 const by = { family: "krea2", last: "krea2", swaps: ["krea2"] };
 
 describe("what a render takes from pictures", () => {
-  it("is the place, and the person drawn from their photo or with it swapped on", () => {
-    expect(picturesOf(one, krea, by)).toEqual({ place: "shop", drawn: mia });
-    expect(picturesOf({ ...one, likeness: "swap" }, krea, by)).toEqual({ place: "shop", swapped: mia });
-    expect(picturesOf({ ...one, cast: [tom] }, krea, by)).toEqual({ place: "shop" });
+  const free = { ...one, place: null };
+  const others = { ...free, scene: { ...free.scene, others: [phrase("two friends")] } };
+  const two = { ...free, cast: [mia, tom] };
+  it("is the person drawn from their photo, or with it swapped on", () => {
+    expect(picturesOf(free, krea, by)).toEqual({ drawn: mia });
+    expect(picturesOf({ ...free, likeness: "swap" }, krea, by)).toEqual({ swapped: mia });
+    expect(howInstead(free)).toBeNull();
   });
   it("swaps the photo on where nothing tells whose it is while the picture is drawn", () => {
-    const others = { ...one, scene: { ...one.scene, others: [phrase("two friends")] } };
-    for (const r of [{ ...one, cast: [mia, tom] }, others])
-      expect(picturesOf(r, krea, by)).toEqual({ place: "shop", swapped: mia });
+    for (const r of [two, others]) {
+      expect(picturesOf(r, krea, by)).toEqual({ swapped: mia });
+      expect(howInstead(r)).toContain("swapped on");
+    }
+  });
+  it("never swaps a face in a picture, where it could land on somebody there", () => {
+    const swap = { ...one, likeness: "swap" as const };
+    expect(picturesOf(swap, krea, by)).toEqual({ place: "shop", drawn: mia });
+    expect(howInstead(swap)).toContain("drawn in");
+    for (const r of [two, others]) {
+      const shown = picturesOf({ ...r, place: "shop" }, krea, by);
+      expect(shown.swapped).toBeUndefined();
+      expect(shown.blocked).toContain("one person at a time");
+    }
+    expect(picturesOf({ ...one, cast: [tom, { ...tom, id: "c" }] }, krea, by)).toEqual({ place: "shop" });
+  });
+  it("is counted, as each picture makes a render slower", () => {
+    const n = [one, free, { ...one, cast: [tom] }, { ...free, likeness: "swap" as const }, two].map(
+      picturesIn,
+    );
+    expect(n).toEqual([2, 1, 1, 0, 0]);
   });
   it("goes by the model that draws, and the swap by the last one", () => {
     const zimage = { ...by, family: "zimage" };

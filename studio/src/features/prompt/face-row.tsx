@@ -12,7 +12,7 @@ import { useCatalog } from "@/data/queries";
 import { errorText } from "@/domain/format";
 import { resolve } from "@/domain/looks/catalog";
 import { faceFor, withPerson } from "@/domain/people/cast";
-import { notDrawn } from "@/domain/recipe/pictures";
+import { howInstead } from "@/domain/recipe/pictures";
 import { inUse, type Person, type Recipe } from "@/domain/recipe/recipe";
 import { FaceCrop, type FaceSource } from "@/features/frame/face-crop";
 import { ImageSource } from "@/features/prompt/image-source";
@@ -49,11 +49,14 @@ const LIKENESS = [
   { value: "swap", label: "Swapped on" },
 ] as const;
 
-const drawnNote = (r: Recipe) =>
-  r.likeness === "drawn"
-    ? (notDrawn(r) ??
-      "The person is drawn from the photo, in the light of the scene. Clothes in the photo come along: crop to the face to leave them out.")
+const drawnNote = (r: Recipe) => {
+  const clothes = "Clothes in the photo come along: crop to the face to leave them out.";
+  const instead = howInstead(r);
+  if (instead) return r.place ? `${instead} ${clothes}` : instead;
+  return r.likeness === "drawn"
+    ? `The person is drawn from the photo, in the light of the scene. ${clothes}`
     : "The head is put on after the picture is drawn, and the rest stays.";
+};
 
 export function FaceRow({ person }: { person: Person }) {
   const space = useSpace();
@@ -139,7 +142,7 @@ export function FaceRow({ person }: { person: Person }) {
           onPhoto={(photo) => setFrom({ photo })}
         />
       )}
-      {drawable && person.face && (
+      {drawable && person.face && !recipe.place && (
         <Segmented
           value={recipe.likeness}
           options={LIKENESS}

@@ -76,7 +76,8 @@ the app lives and why it works the way it does.
 - A person's face photo (`data/db/faces.ts`, sealed) gets into a render in one of two ways (`recipe.likeness`): as `person` it
   is drawn in (`graphs._pictured`: Krea 2 Identity Edit V2), as `reference` a head swap puts it on after the render or repaint
   (`graphs._headswap`: the BFS LoRA). Both go through comfyui-krea2edit; one face per render, Krea 2 only.
-  `domain/recipe/pictures.ts` decides which: nothing tells whose a drawn-in face is, so with several people it is swapped on.
+  `domain/recipe/pictures.ts` decides which: nothing tells whose a drawn-in face is, so with several people it is swapped on. In a
+  picture (`recipe.place`) it is never swapped, and no face pass runs: both take a face that can be of somebody there already.
 - `recipe.place`, a render's id, is the picture a render is set in (`place`). The model patched with pictures is for that one
   sampling: a finish or face pass after it is of another size and goes on with the bare one.
 - A face photo is cut out of any picture, of the library or the device (`features/frame/face-crop.tsx`), and only the cut
