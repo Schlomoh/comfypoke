@@ -187,6 +187,8 @@ export function StartsFrom() {
   const from = video.start || waits ? "image" : "words";
   const choose = (to: (typeof FROM)[number]["value"]) => {
     if (to === "references") return referenced(true);
+    if (video.referenced)
+      notify("Not from references any more", { action: { label: "Undo", run: () => referenced(true) } });
     referenced(false);
     if (to === "words") words();
     else if (!video.start) {
@@ -201,7 +203,7 @@ export function StartsFrom() {
     >
       <Segmented
         value={video.referenced ? "references" : from}
-        options={video.referenced ? FROM : FROM.slice(0, 2)}
+        options={video.referenced || video.refs.length ? FROM : FROM.slice(0, 2)}
         onChange={choose}
       />
       {video.referenced && <References />}
