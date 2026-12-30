@@ -123,13 +123,13 @@ def test_the_side_of_the_one_person_among_others_reaches_the_graph(ref):
 def test_pictures_of_the_place_and_the_person_reach_the_graph():
     from comfy_modal.studio import graphs
     krea = {"unet": "krea2_turbo_bf16.safetensors", "face_pass": 0.3}
-    for sent, face_pass in (({"place": upload(640, 480)}, 0.3), ({"person": upload(64, 64)}, None), ({"place": upload(640, 480), "person": upload(64, 64)}, None)):
+    for sent, face_pass in (({}, 0.3), ({"place": upload(640, 480)}, None), ({"person": upload(64, 64)}, None), ({"place": upload(640, 480), "person": upload(64, 64)}, None)):
         with mock.patch.object(graphs, "graph", wraps=graphs.graph) as made:
             r, started = _start("generate", {**krea, **sent})
         assert started == 1, r.text
-        shown = made.call_args.kwargs["pictures"]
+        shown = made.call_args.kwargs["pictures"] or (None, None)
         assert [isinstance(p, str) for p in shown] == ["place" in sent, "person" in sent]  # the image, not its name
-        assert made.call_args.args[12] == face_pass  # the pass would redraw the face without its photo
+        assert made.call_args.args[12] == face_pass  # the pass would redraw the face without its photo, or somebody else's
     r, started = _start("generate", {"unet": "z_image_turbo_bf16.safetensors", "place": upload(640, 480)})
     assert r.status_code == 400 and not started and "Krea 2" in r.text
 

@@ -126,13 +126,14 @@ def test_a_render_takes_the_place_and_the_person_from_pictures():
     g = graphs.graph("krea2", "krea2_turbo_bf16.safetensors", "she reads", "", 512, 768, 1, 8, 1.0, [("own.safetensors", 1.0)],
                      pictures=graphs.Pictures("cGxhY2U=", "cGVyc29u"))
     of = lambda cls: [n["inputs"] for n in g.values() if n["class_type"] == cls]  # noqa: E731
-    shows = lambda link: g[g[link[0]]["inputs"]["image"][0]]["inputs"]["data"]  # noqa: E731
+    shows = lambda link: g[link[0]]["inputs"]["data"]  # noqa: E731 - the picture itself, at its own size
     [patch], [seen], [sampled] = of("Krea2EditModelPatch"), of("Krea2EditGroundedEncode"), of("KSampler")
     # the node takes the person last: turned round, the place would be drawn into the person
     assert [shows(patch[k]) for k in ("source_image", "source_image_b")] == [shows(seen[k]) for k in ("image", "image_b")] == ["cGxhY2U=", "cGVyc29u"]
     assert patch["ref_position"].startswith("beside") and patch["ref_position_a"].startswith("aligned")
     assert g[sampled["model"][0]]["inputs"] == patch and g[sampled["positive"][0]]["inputs"] == seen and seen["prompt"] == "she reads"
-    assert patch["target_latent"] == sampled["latent_image"]
+    assert patch["target_latent"] == sampled["latent_image"] and patch["fit_mode"] == "fit" and g[patch["vae"][0]]["class_type"] == "VAELoader"
+    assert (patch["ref_boost"], patch["ref_boost_a"]) == (2.0, 1.0)  # the person's and the place's
     assert [n["lora_name"] for n in of("LoraLoaderModelOnly")] == ["own.safetensors", graphs.PICTURES_LORA]
 
 
@@ -140,7 +141,14 @@ def test_one_picture_is_the_place_or_the_person():
     for pictures, where in ((graphs.Pictures(place=IMG), "aligned"), (graphs.Pictures(person=IMG), "beside")):
         g = graphs.graph("krea2", "krea2_turbo_bf16.safetensors", "a cat", "", 512, 768, 1, 8, 1.0, [], pictures=pictures)
         [patch] = [n["inputs"] for n in g.values() if n["class_type"] == "Krea2EditModelPatch"]
-        assert patch["ref_position"].startswith(where) and "source_image_b" not in patch
+        assert patch["ref_position"].startswith(where) and "source_image_b" not in patch and patch["ref_boost"] == (2.0 if pictures.person else 1.0)
+
+
+def test_a_negative_prompt_is_read_with_the_pictures_too():
+    g = graphs.graph("krea2", "krea2_raw_bf16.safetensors", "a cat", "blurry", 512, 768, 1, 30, 3.5, [], pictures=graphs.Pictures(IMG, IMG))
+    [sampled] = [n["inputs"] for n in g.values() if n["class_type"] == "KSampler"]
+    pos, neg = g[sampled["positive"][0]]["inputs"], g[sampled["negative"][0]]["inputs"]
+    assert neg["prompt"] == "blurry" and {**neg, "prompt": "a cat"} == pos
 
 
 def test_a_pass_after_the_render_is_not_patched_with_its_pictures():

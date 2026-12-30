@@ -186,7 +186,8 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   is in the square is kept, and sent with a render. "Find the face", offered while the GPU is awake, sends the whole
   picture once, encrypted, to look for faces. Crop cuts a photo again later. The photo gets into a picture in one of two ways:
   "Drawn in" draws the person from it, in the light of the scene, and "Swapped on" puts the head on afterwards. Clothes in the
-  photo come along when it is drawn in: crop to the face to leave them out. With several people it is always swapped on.
+  photo come along when it is drawn in: crop to the face to leave them out. With several people it is always swapped on, and
+  in a picture that is set in another always drawn in, one person at a time.
 - "Set in a picture", on the Scene tab or from an image's ⋯, keeps that picture's place and whoever is in it, and draws somebody
   new into it. Several people come in one after another: set the next picture in the last one. Both use Krea 2 Identity Edit V2,
   which is free for non-commercial use only and may not be used for sexual pictures of real people without their consent.
