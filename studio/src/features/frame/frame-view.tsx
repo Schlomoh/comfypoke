@@ -89,48 +89,45 @@ export function FrameView({ src, size, place, frame, other, onFrame }: Props) {
       onWheel={(e) => onFrame(resized(frame, Math.exp(e.deltaY / 500), { x: 0.5, y: 0.5 }, size))}
       className="grid min-h-0 flex-1 cursor-move touch-none place-items-center overflow-hidden select-none"
     >
-      <div
-        className="relative overflow-hidden bg-raised"
-        style={{ width: px(size.width), height: px(size.height) }}
-      >
-        <img
-          src={src}
-          alt=""
-          draggable={false}
-          className="pointer-events-none absolute max-w-none"
-          style={{
-            left: px(picture.x),
-            top: px(picture.y),
-            width: px(picture.width),
-            height: px(picture.height),
-          }}
-        />
-        <div
-          className="absolute border border-white shadow-[0_0_0_9999px_rgb(0_0_0/0.6)]"
-          style={{ left: px(frame.x), top: px(frame.y), width: px(frame.w), height: px(frame.h) }}
-        />
-        {other && (
-          <div
-            className="absolute border border-dashed border-accent"
-            style={{ left: px(other.x), top: px(other.y), width: px(other.w), height: px(other.h) }}
+      {/* one box places both layers: Safari does not center an absolute child of a grid */}
+      <div className="relative" style={{ width: px(size.width), height: px(size.height) }}>
+        <div className="absolute inset-0 overflow-hidden bg-raised">
+          <img
+            src={src}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute max-w-none"
+            style={{
+              left: px(picture.x),
+              top: px(picture.y),
+              width: px(picture.width),
+              height: px(picture.height),
+            }}
           />
-        )}
-      </div>
-      {/* over the picture's edge, so a corner there can still be held */}
-      <div
-        className="pointer-events-none absolute"
-        style={{ width: px(size.width), height: px(size.height) }}
-      >
-        {CORNERS.map((c, i) => (
-          <span
-            key={`${c.x}${c.y}`}
-            data-corner={i}
-            className={cn("pointer-events-auto absolute -m-5.5 grid size-11 place-items-center", c.cursor)}
-            style={{ left: px(frame.x + c.x * frame.w), top: px(frame.y + c.y * frame.h) }}
-          >
-            <span className="pointer-events-none size-3 border border-black/50 bg-white" />
-          </span>
-        ))}
+          <div
+            className="absolute border border-white shadow-[0_0_0_9999px_rgb(0_0_0/0.6)]"
+            style={{ left: px(frame.x), top: px(frame.y), width: px(frame.w), height: px(frame.h) }}
+          />
+          {other && (
+            <div
+              className="absolute border border-dashed border-accent"
+              style={{ left: px(other.x), top: px(other.y), width: px(other.w), height: px(other.h) }}
+            />
+          )}
+        </div>
+        {/* over the picture's edge, so a corner there can still be held */}
+        <div className="pointer-events-none absolute inset-0">
+          {CORNERS.map((c, i) => (
+            <span
+              key={`${c.x}${c.y}`}
+              data-corner={i}
+              className={cn("pointer-events-auto absolute -m-5.5 grid size-11 place-items-center", c.cursor)}
+              style={{ left: px(frame.x + c.x * frame.w), top: px(frame.y + c.y * frame.h) }}
+            >
+              <span className="pointer-events-none size-3 border border-black/50 bg-white" />
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );
