@@ -1,5 +1,5 @@
 // Video mode's first question: the image the clip starts from, words alone, or words and what reference images show. Set
-// from here, or by Animate or Use as reference on any image.
+// from here, or by Start frame on any image.
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
@@ -161,6 +161,8 @@ function EndsOn({ start: from }: { start: Start }) {
   );
 }
 
+// References only where a recipe from before still has them: a person or a place is put into a picture first (Image mode), as H3
+// tends to open a clip on a reference picture itself
 const FROM = [
   { value: "words", label: "Words" },
   { value: "image", label: "Image" },
@@ -195,11 +197,11 @@ export function StartsFrom() {
   return (
     <Section
       title="Starts from"
-      tip="An image is the clip's first frame: it shows who and where, so only what moves and what is heard are written. From words, the people and the scene are described as for an image. References are images the clip takes somebody, an outfit, a place or a style from, in a shot of its own."
+      tip="An image is the clip's first frame: it shows who and where, so only what moves and what is heard are written. From words, the people and the scene are described as for an image. For somebody from a photo, or a place from a picture, make the picture in Image mode first."
     >
       <Segmented
         value={video.referenced ? "references" : from}
-        options={offered?.references || video.referenced ? FROM : FROM.slice(0, 2)}
+        options={video.referenced ? FROM : FROM.slice(0, 2)}
         onChange={choose}
       />
       {video.referenced && <References />}

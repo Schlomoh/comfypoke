@@ -1,11 +1,11 @@
-// What the next picture or clip is made from an image shown anywhere: its start, its end, what it refers to, where it is set. Each
+// What the next picture or clip is made from an image shown anywhere: its start, its end, where it is set. Each
 // sets the recipe, opens the prompt, and can be undone.
 import { useSetAtom, useStore } from "jotai";
 
 import { useCatalog } from "@/data/queries";
 import { isPicture, type Render } from "@/domain/library/render";
 import { endWaiting, laterShots, startOf } from "@/domain/recipe/recipe";
-import { animated, ending, referring, unanimated, unended, unreferred } from "@/domain/recipe/restore";
+import { animated, ending, unanimated, unended } from "@/domain/recipe/restore";
 import { comingAtom, focusAtom, recipeAtom, rendersAtom, tabAtom, viewerAtom } from "@/state/studio";
 import { notify } from "@/ui/notify";
 
@@ -67,24 +67,6 @@ export function useNext() {
     });
   };
 
-  /** Makes a render a reference of the next clip, in Video mode, where what it is for is said. */
-  const refer = (r: Render) => {
-    const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
-    const id = crypto.randomUUID();
-    setRecipe((x) => referring(x, r.id, id));
-    store.set(viewerAtom, null);
-    setTab("prompt");
-    notify("The next clip takes from this image: say what", {
-      action: {
-        label: "Undo",
-        run: () => {
-          setRecipe((x) => unreferred(x, before, id));
-          setTab(tab);
-        },
-      },
-    });
-  };
-
   /** Sets the next picture in this one, in Image mode, at the rows that say who comes in. */
   const setIn = (r: Render) => {
     const [{ mode, place }, tab] = [store.get(recipeAtom), store.get(tabAtom)];
@@ -102,5 +84,5 @@ export function useNext() {
     });
   };
 
-  return { animate, endOn, refer, setIn };
+  return { animate, endOn, setIn };
 }

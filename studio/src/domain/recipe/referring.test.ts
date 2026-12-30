@@ -7,18 +7,15 @@ import { checkpointOf, checkpointsFor, clipBlocked, sampling, withCheckpoint } f
 import { H3 } from "@/domain/recipe/h3.fixture";
 import { EMPTY, inUse, withReferences, type Recipe } from "@/domain/recipe/recipe";
 import { clip, jen, mia, ref } from "@/domain/recipe/references.fixture";
-import {
-  animated,
-  clipReused,
-  imageReused,
-  referring,
-  reused,
-  unanimated,
-  unreferred,
-} from "@/domain/recipe/restore";
+import { animated, clipReused, imageReused, reference, reused, unanimated } from "@/domain/recipe/restore";
 
 const words = EMPTY.video;
 const files = (referenced: boolean) => checkpointsFor({ ...words, referenced }, H3).map((m) => m.file);
+/** The clip taking from one more image, as its "+ a picture" adds it. */
+const taking = (r: Recipe, image: string): Recipe => ({
+  ...r,
+  video: { ...withReferences(r.video, true), refs: [...r.video.refs, reference(r, image)] },
+});
 const whoIn = (r: Recipe) => r.video.refs.map((x) => x.who);
 const describedAs = (r: Recipe, id: string, is: string) => ({
   ...r,
@@ -51,12 +48,7 @@ describe("its checkpoint", () => {
     const both = { turbo: true, unet: "remix_h3_turbo.safetensors", refUnet: "h3_hybrid_turbo.safetensors" };
     const on = { ...EMPTY, video: { ...words, ...both } };
     const inRefs = { ...on, video: { ...on.video, referenced: true } };
-    for (const r of [
-      referring(on, "a"),
-      animated(inRefs, "a"),
-      unanimated(on, inRefs),
-      unreferred(inRefs, on, "a"),
-    ])
+    for (const r of [taking(on, "a"), animated(inRefs, "a"), unanimated(on, inRefs)])
       expect(sampling(r.video, H3).turbo).toBe(false);
     expect(animated(on, "a").video.turbo).toBe(true); // the checkpoint stays, and so does what was set for it
     const v = { ...words, turbo: true, refUnet: "h3_hybrid_turbo.safetensors" };
@@ -64,16 +56,15 @@ describe("its checkpoint", () => {
   });
 });
 
-describe("putting it in and taking it back", () => {
-  it("adds an image once, of whoever nothing shows yet, then as a place", () => {
-    const one = referring({ ...EMPTY, cast: [mia, jen] }, "a.png");
-    const two = referring(referring(one, "b.png"), "b.png");
-    expect(two.mode).toBe("video");
+describe("what a clip takes from images", () => {
+  it("is of whoever nothing shows yet, then a place", () => {
+    const one = taking({ ...EMPTY, cast: [mia, jen] }, "a.png");
+    const two = taking(one, "b.png");
     expect(two.video.refs.map((x) => [x.image, x.use, x.who])).toEqual([
       ["a.png", "person", "mia"],
       ["b.png", "person", "jen"],
     ]);
-    expect(referring(two, "c.png").video.refs[2]).toMatchObject({ use: "place", who: null });
+    expect(taking(two, "c.png").video.refs[2]).toMatchObject({ use: "place", who: null });
   });
   it("goes along with a saved character and asks again about anybody else", () => {
     const ann = { ...jen, id: "p1", savedId: "ann" };
@@ -89,15 +80,6 @@ describe("putting it in and taking it back", () => {
   });
   it("takes back with Undo only what it did, and leaves what was changed since", () => {
     const before = clip([ref("person")], { cast: [mia] });
-    const other = { ...EMPTY, cast: [{ ...mia, name: "Bob" }] };
-    const added = imageReused(referring(before, "b.png", "new"), other);
-    expect(unreferred(added, before, "new").video.refs).toMatchObject([{ id: "person", who: null }]);
-    const again = referring(before, "person.png", "new"); // was there already
-    expect(unreferred(again, before, "new").video.refs).toHaveLength(1);
-    const since = [ref("outfit", { id: "since", image: "b.png" }), ref("place")]; // the same image again, and another
-    const more = referring(before, "b.png", "new");
-    const all = { ...more, video: { ...more.video, refs: [...more.video.refs, ...since] } };
-    expect(unreferred(all, before, "new").video.refs.map((x) => x.id)).toEqual(["person", "since", "place"]);
     const bob = { ...mia, name: "Bob", savedId: "bob" };
     const now = describedAs(replaceOwner(before, "mia", bob), "person", "with freckles");
     expect(putBack(now, "mia", mia, before).video.refs).toMatchObject([{ who: "mia", is: "with freckles" }]);
@@ -110,10 +92,10 @@ describe("putting it in and taking it back", () => {
     expect(putBack(scene, "scene", before.scene, before).video.refs).toEqual(scene.video.refs);
   });
   it("is somebody's as soon as it is put to such a use", () => {
-    const one = referring({ ...EMPTY, cast: [mia, jen] }, "a.png");
+    const one = taking({ ...EMPTY, cast: [mia, jen] }, "a.png");
     expect(reused(one, ref("place"), "person").who).toBe("jen");
     expect(reused(one, ref("place"), "style").who).toBeNull();
-    expect(reused(referring(one, "b.png"), ref("place"), "outfit").who).toBe("mia");
+    expect(reused(taking(one, "b.png"), ref("place"), "outfit").who).toBe("mia");
   });
   it("starts from an image all the same when told to, and back", () => {
     const before = clip([ref("person")]);

@@ -65,7 +65,7 @@ function UpscaleConfirm({ render, className }: { render: Render; className?: str
 
 function More({ render }: { render: Render }) {
   const space = useSpace();
-  const { reuse, edit, endOn, refer, setIn, upscaleMany, remove } = useImageActions();
+  const { reuse, edit, endOn, setIn, upscaleMany, remove } = useImageActions();
   const { video, pictures } = useCatalog().catalog;
   const setReframe = useSetAtom(reframeAtom);
   const behind = pictureBehind(render, useAtomValue(rendersAtom) ?? []);
@@ -86,9 +86,6 @@ function More({ render }: { render: Render }) {
       )}
       {pictures && isPicture(render) && (
         <MenuItem onClick={() => setIn(render)}>Set a picture in this</MenuItem>
-      )}
-      {video?.references && isPicture(render) && (
-        <MenuItem onClick={() => refer(render)}>Use as reference in a clip</MenuItem>
       )}
       {isPicture(render) && <MenuItem onClick={() => setReframe({ id: render.id })}>Reframe…</MenuItem>}
       <MenuItem onClick={() => moveTo([render])}>Move to folder…</MenuItem>
@@ -178,11 +175,15 @@ export function ImageActions({ render, fill }: { render: Render; fill?: boolean 
   return (
     <>
       <BestButton render={render} className="w-12 shrink-0" />
-      {/* on a phone Animate takes its place, and it moves into the menu */}
+      {/* on a phone the start frame takes its place, and it moves into the menu */}
       <UpscaleConfirm render={render} className={cn(wide, video && "max-sm:hidden")} />
       {video && (
-        <Button className={wide} onClick={() => animate(render)} title="Make a clip that starts from it (A)">
-          Animate
+        <Button
+          className={wide}
+          onClick={() => animate(render)}
+          title="Use it as the start frame of a clip (A)"
+        >
+          Start frame
         </Button>
       )}
       {render.draft ? (
