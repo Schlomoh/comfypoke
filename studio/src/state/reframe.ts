@@ -7,10 +7,11 @@ import { useSpace } from "@/data/db/space";
 import { cutOut } from "@/data/frame";
 import { lockApp } from "@/data/queries";
 import { errorText } from "@/domain/format";
-import { asIs, moveBetween, type Pair } from "@/domain/library/pair";
+import { asIs, type Pair } from "@/domain/library/pair";
 import { recordOf } from "@/domain/library/record";
 import { workOn } from "@/domain/library/reframe";
 import type { Render } from "@/domain/library/render";
+import type { Move } from "@/domain/recipe/camera-move";
 import { paired, unpaired } from "@/domain/recipe/restore";
 import { useJobs } from "@/state/jobs";
 import type { Framed } from "@/state/senders";
@@ -19,8 +20,9 @@ import { notify } from "@/ui/notify";
 
 type How = { signal: AbortSignal; cutOnly?: boolean };
 type Size = { width: number; height: number };
-/** `done`: what was made in this layer already, by its frame and words. */
-type Both = Pair<Framed> & How & { size: Size; done: Map<string, string> };
+/** `land`: the end is made into a picture as well, for the clip to end on. `move`: how the camera goes there. `done`: what
+ * was made in this layer already, by its frame and words. */
+type Both = Pair<Framed> & How & { size: Size; done: Map<string, string>; land: boolean; move: Move | null };
 
 const cutsOnly = (f: Framed) => !workOn(f, f).any;
 const failed = (e: unknown, signal: AbortSignal) => {
@@ -72,8 +74,8 @@ export function useReframe() {
     }
   };
 
-  /** Makes the two images a clip starts and ends on, and sets the next clip to go from one to the other. */
-  const makePair = async (r: Render, photo: Blob, { size, signal, done, ...f }: Both) => {
+  /** Makes the image a clip starts on, and the one it ends on when it is to land there, and sets the next clip to go that way. */
+  const makePair = async (r: Render, photo: Blob, { size, signal, done, land, move, ...f }: Both) => {
     /** One of the two, or the one made of the same frame and words when the other failed before. */
     const one = async (t: Framed) => {
       if (asIs(t, size)) return r.id;
@@ -86,15 +88,14 @@ export function useReframe() {
       return id;
     };
     try {
-      const ends = { start: await one(f.start), end: await one(f.end) };
+      const ends = { start: await one(f.start), end: land ? await one(f.end) : null };
       signal.throwIfAborted(); // what is made already comes in as a picture of its own
       const [before, tab] = [store.get(recipeAtom), store.get(tabAtom)];
-      const move = moveBetween({ start: f.start.box, end: f.end.box });
       const made = paired(before, ends, { move, different: f.end.different });
       store.set(recipeAtom, made);
       store.set(viewerAtom, null);
       store.set(tabAtom, "prompt");
-      notify("The next clip goes from the one to the other: see What happens for how", {
+      notify("The next clip starts there: see What happens and Camera", {
         action: {
           label: "Undo",
           run: () => {

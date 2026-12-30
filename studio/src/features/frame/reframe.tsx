@@ -1,14 +1,16 @@
-// Reframe: a picture framed anew, closer or past its edges, and what is different in it; or a clip's start and end framed on it
-// together.
+// Reframe: a picture framed anew, closer or past its edges, and what is different in it; or a clip's start framed on it, with
+// where its camera ends.
 import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useObjectUrl } from "@/data/db/renders";
 import { useCatalog, useGpu } from "@/data/queries";
 import { lineage } from "@/domain/library/lineage";
-import { asIs, pairBlocked, type End } from "@/domain/library/pair";
+import { asIs, framesBlocked, moveTo, moveToward, pairBlocked, type End } from "@/domain/library/pair";
 import { framed, pictureSaid, reframeBlocked, workOn } from "@/domain/library/reframe";
 import type { Render } from "@/domain/library/render";
+import { sayMove } from "@/domain/recipe/camera-move";
+import { cap } from "@/domain/recipe/compose";
 import { FrameLayer, type Opened } from "@/features/frame/frame-layer";
 import { FrameView } from "@/features/frame/frame-view";
 import { SHAPES, useFraming } from "@/features/frame/use-framing";
@@ -16,18 +18,18 @@ import { useReframe } from "@/state/reframe";
 import { reframeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
-import { Labeled, LineArea, Textarea } from "@/ui/field";
+import { Input, Labeled, LineArea, Textarea } from "@/ui/field";
 import { Segmented } from "@/ui/segmented";
 import { SliderRow } from "@/ui/slider";
 import { Note } from "@/ui/text";
 
 const WHAT = [
   { value: "one", label: "One picture" },
-  { value: "pair", label: "A clip's start and end" },
+  { value: "pair", label: "Start of a clip" },
 ] as const;
 const WHICH = [
   { value: "start", label: "Start" },
-  { value: "end", label: "End" },
+  { value: "end", label: "Camera ends here" },
 ] as const;
 
 type Props = { render: Render; opened: Opened; pair: boolean; onClose: () => void };
@@ -39,7 +41,9 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
   const { video } = useCatalog().catalog;
   const { make, makePair } = useReframe();
   const [pair, setPair] = useState(asPair);
-  const [which, setWhich] = useState<End>(asPair ? "end" : "start");
+  const [which, setWhich] = useState<End>("start");
+  const [land, setLand] = useState(false); // on the second frame exactly, made into a picture as well
+  const [there, setThere] = useState("");
   const at = pair ? which : "start";
   const f = useFraming(size, at);
   const known = useMemo(() => pictureSaid(lineage(all ?? [], render.id).chain), [all, render.id]);
@@ -52,20 +56,35 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
   const take = pair && at === "end" ? end : start;
   const { box, past, different } = take;
   const work = workOn(take, take);
+  const aims = pair && at === "end" && !land; // this frame says where the camera goes, and makes nothing
   const whole = pair && asIs(take, size);
+  const making = pair ? [start, ...(land ? [end] : [])].filter((t) => !asIs(t, size)) : [take];
   const out = work.any ? framed(box) : { width: box.w, height: box.h };
-  const seconds = (pair ? [start, end].filter((t) => !asIs(t, size)) : [take])
-    .map((t) => workOn(t, t).seconds)
-    .reduce((a, b) => a + b, 0);
+  const seconds = making.map((t) => workOn(t, t).seconds).reduce((a, b) => a + b, 0);
   const cost = gpu ? ` · $${((seconds * gpu.rate_per_hour) / 3600).toFixed(3)}` : "";
-  const blocked = pair ? pairBlocked({ start, end }, size) : reframeBlocked(take, size, take);
-  const words = (pair ? [start, end] : [take]).some((t) => t.past || t.different.trim());
+  const byFrame = f.touched || land; // the second frame as it was put there says nothing
+  const move = byFrame ? moveTo({ start: start.box, end: end.box }, there) : moveToward(there);
+  const blocked = (() => {
+    if (!pair) return reframeBlocked(take, size, take);
+    return land ? pairBlocked({ start, end }, size) : framesBlocked({ start, end }, size, move);
+  })();
+  const words = making.some((t) => t.past || t.different.trim());
+  const result = (() => {
+    if (aims && !move) return "Set the frame where the camera ends, or leave it: no move is then said";
+    if (aims && move) return `${cap(sayMove(move))}: a direction, not an exact frame`;
+    return whole ? "This picture as it is" : `${box.w}×${box.h} → ${out.width}×${out.height}`;
+  })();
   const facts = [
-    whole ? "This picture as it is" : `${box.w}×${box.h} → ${out.width}×${out.height}`,
-    seconds ? `about ${seconds} s${pair ? " for both" : ""}${cost}` : "no GPU",
+    result,
+    seconds ? `about ${seconds} s${pair && land ? " for both" : ""}${cost}` : "no GPU",
   ].join(" · ");
 
   const one = work.any ? "Reframe" : "Cut it out";
+  const more = (() => {
+    if (pair && land && !end.different.trim())
+      return ". The same moment twice makes people go back to how they were: say what has happened by then.";
+    return different.trim() && !aims ? ". A change redraws faces too: less strength keeps them." : "";
+  })();
 
   const closed = useRef(new AbortController());
   const made = useRef(new Map<string, string>());
@@ -78,7 +97,7 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
     const { signal } = closed.current;
     setBusy(true);
     const done = pair
-      ? await makePair(render, photo, { start, end, size, signal, done: made.current })
+      ? await makePair(render, photo, { start, end, size, signal, done: made.current, land, move })
       : await make(render, photo, take, { signal, cutOnly });
     if (signal.aborted) return; // another image may be open by now
     if (done) onClose();
@@ -105,19 +124,33 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
         )}
         {pair && <Segmented value={which} options={WHICH} onChange={setWhich} title="The frame in hand" />}
         <Segmented value={f.shape} options={SHAPES} onChange={f.pickShape} title="Shape" />
-        <Checkbox
-          on={f.past}
-          onChange={f.goPast}
-          label={<span className="text-[13px]">Past the edges: the rest is drawn</span>}
-        />
-        <Labeled label={pair ? `Different at the ${at}, if anything` : "Different, if anything"}>
+        {!aims && (
+          <Checkbox
+            on={f.past}
+            onChange={f.goPast}
+            label={<span className="text-[13px]">Past the edges: the rest is drawn</span>}
+          />
+        )}
+        {aims && (
+          <Labeled label="What the camera ends on">
+            <Input value={there} onChange={(e) => setThere(e.target.value)} placeholder="her hands" />
+          </Labeled>
+        )}
+        <Labeled label={pair && at === "end" ? "What has happened by then" : "Different, if anything"}>
           <LineArea
             value={different}
             onText={(t) => f.put({ different: t })}
             placeholder="she has turned to the window"
           />
         </Labeled>
-        {different.trim() && (
+        {pair && at === "end" && (
+          <Checkbox
+            on={land}
+            onChange={setLand}
+            label={<span className="text-[13px]">Land exactly on this picture</span>}
+          />
+        )}
+        {different.trim() && !aims && (
           <SliderRow
             label="Strength"
             min={0.2}
@@ -137,10 +170,7 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
             />
           </Labeled>
         )}
-        <Note tone={blocked ? "warn" : undefined}>
-          {blocked ??
-            `${facts}${different.trim() ? ". A change redraws faces too: less strength keeps them." : ""}`}
-        </Note>
+        <Note tone={blocked ? "warn" : undefined}>{blocked ?? `${facts}${more}`}</Note>
         <div className="flex justify-end gap-2">
           {!pair && work.sharpen && !past && !work.change && (
             <Button
@@ -152,7 +182,7 @@ function Body({ render, opened: { photo, size }, pair: asPair, onClose }: Props)
             </Button>
           )}
           <Button variant="primary" disabled={!!blocked || busy} onClick={() => void go()} className="w-32">
-            {pair ? "Make both" : one}
+            {pair ? "Set up clip" : one}
           </Button>
         </div>
       </div>

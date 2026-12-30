@@ -1,8 +1,8 @@
-// A clip's start and end framed on one picture (features/frame/reframe.tsx): what the two frames say of how the camera moves, and
-// why they cannot be made.
+// A clip's start framed on a picture, and where its camera ends (features/frame/reframe.tsx): what the two frames say of how the
+// camera moves, and why they cannot be used. Only to land exactly on the second is it made into a picture too.
 import type { Frame } from "@/domain/library/frame";
 import { cutBlocked, isWhole, type Ask, type Cut } from "@/domain/library/reframe";
-import type { Move } from "@/domain/recipe/camera-move";
+import { targetIn, type Move } from "@/domain/recipe/camera-move";
 
 type Size = { width: number; height: number };
 type Take = Cut & Ask;
@@ -32,6 +32,46 @@ export function moveBetween({ start: a, end: b }: Pair<Frame>): Move | null {
 const same = (a: Take, b: Take) =>
   (["x", "y", "w", "h"] as const).every((k) => a.box[k] === b.box[k]) &&
   a.different.trim() === b.different.trim();
+
+/** How far the middle of a stretch is from the middle of another, by the length of that. */
+const off = (at: number, size: number, from: number, all: number) => (at + size / 2 - from - all / 2) / all;
+const word = (by: number, before: string, after: string) => {
+  if (Math.abs(by) < 0.1) return "";
+  return by < 0 ? before : after;
+};
+/** Where in the first frame the second one is, for a prompt; "" in its middle. */
+function whereIn({ start: a, end: b }: Pair<Frame>) {
+  const side = word(off(b.x, b.w, a.x, a.w), "left", "right");
+  const height = word(off(b.y, b.h, a.y, a.h), "upper", "lower");
+  if (side && height) return `${height} ${side}`;
+  return side || (height && `${height} part`);
+}
+
+/** The camera's move from the start to where it ends, with what is there in the person's words, or else where that is. */
+export function moveTo(frames: Pair<Frame>, there: string): Move | null {
+  const move = moveBetween(frames);
+  if (!move) return null;
+  const where = whereIn(frames);
+  const what = targetIn(there);
+  if (move.verb === "pulls out") return move; // it goes away from what it showed
+  if (what) return { ...move, toward: what };
+  return move.verb === "pushes in" && where ? { ...move, toward: `the ${where} of the picture` } : move;
+}
+
+/** The camera's move to something in words alone, with no second frame set. */
+export function moveToward(there: string): Move | null {
+  const toward = targetIn(there);
+  return toward ? { verb: "pushes in", size: "medium", speed: "normal", toward } : null;
+}
+
+/** Why the start cannot be made, or nothing was framed; null when it can be used. `move`: how the camera goes from there. */
+export function framesBlocked({ start, end }: Pair<Take>, size: Size, move: Move | null) {
+  const why = cutBlocked(start, size, start);
+  if (why) return `Start: ${why}`;
+  return move || end.different.trim() || !asIs(start, size)
+    ? null
+    : "frame the start, or where the camera ends";
+}
 
 /** Why the two cannot be made, or null. The whole picture is fine for one of them: it is used as it is. */
 export function pairBlocked({ start, end }: Pair<Take>, size: Size) {

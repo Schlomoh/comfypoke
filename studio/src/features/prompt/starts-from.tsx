@@ -10,7 +10,7 @@ import { describe } from "@/domain/format";
 import { isPicture, type Render } from "@/domain/library/render";
 import { endCut } from "@/domain/recipe/clip";
 import { endWaiting, inUse, laterShots, withReferences } from "@/domain/recipe/recipe";
-import { turned, unturned } from "@/domain/recipe/restore";
+import { turned, unframed, unturned } from "@/domain/recipe/restore";
 import { KEEP } from "@/domain/recipe/script";
 import { ImageSource, LibraryPicker } from "@/features/prompt/image-source";
 import { References } from "@/features/prompt/references";
@@ -92,9 +92,9 @@ function Chosen({
       {video?.both_frames && (
         <Button
           onClick={() => setReframe({ id: render.id, pair: true })}
-          title="Two frames on this picture, or past its edges: where the clip starts and where it ends"
+          title="Where on this picture, or past its edges, the clip starts, and where its camera ends"
         >
-          Frame its start and end…
+          Frame its start…
         </Button>
       )}
       {rows && <Keeps />}
@@ -174,9 +174,12 @@ export function StartsFrom() {
   const offered = useCatalog().catalog.video;
   const [picking, setPicking] = useState(false);
   const put = (id: string) =>
-    setRecipe((r) => ({ ...r, video: { ...withReferences(r.video, false), start: id } }));
+    setRecipe((r) => ({ ...r, video: { ...withReferences(unframed(r).video, false), start: id } }));
   const words = () =>
-    setRecipe((r) => ({ ...r, video: { ...withReferences(r.video, false), start: null, end: null } }));
+    setRecipe((r) => ({
+      ...r,
+      video: { ...withReferences(unframed(r).video, false), start: null, end: null },
+    }));
   const referenced = (on: boolean) => setRecipe((r) => ({ ...r, video: withReferences(r.video, on) }));
   const waits = offered?.both_frames && endWaiting(video);
   const from = video.start || waits ? "image" : "words";
