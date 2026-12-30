@@ -60,7 +60,7 @@ explains where things are and how to change them without breaking the deployment
 ## Changing things
 
 - Models and node packs: `comfy_modal/catalog.py`, then deploy. Everything the image installs is pinned
-  (`tests/test_pins.py` checks): a pack by registry version in `NODE_PACKS`, a model repo by commit in `REVISIONS`
+  (`tests/test_pins.py` checks): a pack by registry version in `NODE_PACKS` or by commit in `GIT_PACKS`, a model repo by commit in `REVISIONS`
   (never rename a repo there, its cache folder would download again), Python packages in
   `comfy_modal/requirements-image.txt`, which Dependabot watches. A bump is deliberate: read the pack's changes first.
   The image installs ComfyUI without ComfyUI-Manager. Files from Civitai or Hugging Face go straight

@@ -116,7 +116,7 @@ export const inPicture = (r: Recipe) =>
       r.together.some((i) => i.on && i.t.trim() && involves(i, c.id)),
   );
 
-/** The person whose face photo a render swaps in: the first one in the picture with a photo. The head swap takes one. */
+/** The person whose face photo a render uses, the first one in the picture with a photo: it takes one. */
 export const faceFor = (r: Recipe) => inPicture(r).find((c) => c.face);
 
 // ---- what people do with each other

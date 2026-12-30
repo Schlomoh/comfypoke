@@ -13,6 +13,8 @@ export type Request = Omit<Params, "family" | "seed" | "steps" | "cfg" | "refere
   cfg: number | null;
   stop_after?: boolean; // stop the GPU once the queue is empty; the latest request decides, absent leaves it as it is
   reference?: ImageRef; // face photo the head swap puts on the person
+  person?: ImageRef; // or the one the person is drawn from
+  place?: ImageRef; // the picture it is set in
   reference_at?: { slot: number; sides: string[] } | null; // whose head it is, in a picture of several
   face_side?: string; // where the one person of a picture with others in it stands, whose face is meant
   // the face pass with several people: each one's description, own LoRAs, side and face photo (graphs._facepasses)

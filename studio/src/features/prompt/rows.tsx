@@ -11,6 +11,7 @@ import type { Phrase } from "@/domain/recipe/recipe";
 import { PERSON_ROWS, TOGETHER, type RowId } from "@/domain/recipe/rows";
 import { valuesOf } from "@/domain/recipe/versions";
 import { PersonSetup } from "@/features/prompt/person-setup";
+import { PlacePicture } from "@/features/prompt/place-picture";
 import { isFrame, useSceneLines } from "@/features/prompt/scene-lines";
 import { openAtom } from "@/features/prompt/state";
 import { recipeAtom } from "@/state/studio";
@@ -127,7 +128,7 @@ export function Rows({ tab, onOpen, onTogether }: RowsProps) {
     ofScene.push({ ...TOGETHER, phrases: together, say: (p) => said.get(p.id) ?? p.t, onOpen: onTogether });
   return (
     <section className="flex flex-col gap-3 border-b border-line px-4 py-3">
-      {person && <PersonSetup person={person} />}
+      {person ? <PersonSetup person={person} /> : <PlacePicture />}
       <Lines
         lines={
           person

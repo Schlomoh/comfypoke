@@ -6,6 +6,7 @@ import random
 from fastapi import HTTPException
 
 from .. import graphs
+from .images import MAX_IMAGE
 
 MAX_PROMPT = 16000  # characters; it guards memory, and a prompt made from several people's descriptions is long
 MAX_REFERENCE = 4 * 2**20  # base64 characters; the phone sends the photo at most 768 px a side
@@ -100,6 +101,18 @@ def reference(body: dict, family: str) -> str | None:
     if family not in graphs.HEADSWAP_FAMILIES:
         raise HTTPException(400, f"face photos work with {', '.join(graphs.FAMILIES[f]['label'] for f in graphs.HEADSWAP_FAMILIES)} only")
     return ref
+
+
+def pictures(body: dict, family: str) -> graphs.Pictures | None:
+    """What a render takes the place and the person from (graphs.Pictures), or None."""
+    shown = graphs.Pictures(body.get("place") or None, body.get("person") or None)
+    if not any(shown):
+        return None
+    if any(len(p) > MAX_IMAGE for p in shown if p):
+        raise HTTPException(400, "a picture must be under 40 MB")
+    if family not in graphs.PICTURES_FAMILIES:
+        raise HTTPException(400, f"pictures of a place or a person work with {', '.join(graphs.FAMILIES[f]['label'] for f in graphs.PICTURES_FAMILIES)} only")
+    return shown
 
 
 def reference_at(raw) -> dict | None:

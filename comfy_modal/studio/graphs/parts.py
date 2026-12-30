@@ -151,6 +151,38 @@ def _headswap(g: G, b: Base, image: Ref, face_b64: str, seed: int, which: dict |
                  inpainted_image=g.add("VAEDecode", samples=swapped, vae=b.vae, stage="decoding"), stage="decoding")
 
 
+# Pictures a render takes the place and the person from: Krea 2 Identity Edit V2 (catalog.py), with the settings its maker gives for a
+# person put into a scene. The place is held to the layout; the person stands beside it, so that they can be drawn anew in it.
+PICTURES_LORA = "krea2_identity_edit_v2_r128.safetensors"
+PICTURES_FAMILIES = ("krea2",)
+
+
+class Pictures(NamedTuple):
+    """Base64, one of them or both."""
+    place: str | None = None
+    person: str | None = None
+
+
+def _pictured(g: G, b: Base, latent: Ref, text: str, negative: str, cfg: float, pictures: Pictures) -> Base:
+    """`b` for a render of `latent` with what `pictures` show: the model patched with them and the prompt read together with
+    them. Only for that render: a pass after it is of another size, and goes on with `b`."""
+    shown = [_image(g, p) for p in pictures if p]
+    sources, seen = {}, {}
+    for end, image in zip(("", "_b"), shown):
+        # the node fits the picture itself to the size drawn; the latent only has to be there, so a small one does
+        small = g.add("ImageScaleToTotalPixels", upscale_method="lanczos", megapixels=0.25, resolution_steps=16, image=image)
+        sources |= {f"source_image{end}": image, f"source_latent{end}": g.add("VAEEncode", pixels=small, vae=b.vae, stage="encoding")}
+        seen |= {f"image{end}": image}
+    # the nodes count from the last picture: ref_boost and ref_position are the person's, or the only picture's
+    model = g.add("Krea2EditModelPatch", model=g.add("LoraLoaderModelOnly", lora_name=PICTURES_LORA, strength_model=1.0, model=b.model),
+                  ref_boost=2.0 if pictures.person else 1.0, ref_boost_a=1.0, fit_mode="fit", vae=b.vae, target_latent=latent,
+                  ref_position="beside (right of target)" if pictures.person else "aligned (trained)", ref_position_a="aligned (trained)", **sources)
+    pos = g.add("Krea2EditGroundedEncode", clip=b.clip, prompt=text, grounding_px=768, system_prompt="", stage="encoding", **seen)
+    neg = (g.add("Krea2EditGroundedEncode", clip=b.clip, prompt=negative, grounding_px=768, system_prompt="", **seen) if cfg > 1
+           else g.add("ConditioningZeroOut", conditioning=pos))
+    return b._replace(model=model, positive=pos, negative=neg)
+
+
 # The face pass: a face a few dozen pixels high in a full-body render gets a few dozen pixels of the model's attention,
 # which is where likeness goes first. A box twice the face is cut out, redrawn at 1024 by the last pass's model with its
 # prompt and LoRAs (a character's LoRA included), lightly, and only the face is blended back. Skipped under a face

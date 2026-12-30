@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FACE_FAMILIES, Locked } from "@/data/api";
 import { loadFace } from "@/data/db/faces";
 import { useLoraNotes } from "@/data/db/lora-notes";
+import { loadImage } from "@/data/db/renders";
 import { useSetups } from "@/data/db/setups";
 import { useSpace } from "@/data/db/space";
 import { lockApp, useCatalog, useGpu } from "@/data/queries";
@@ -13,16 +14,18 @@ import type { Render, Upscale } from "@/domain/library/render";
 import { resolve } from "@/domain/looks/catalog";
 import { ownedBy, runnable, triggersOf } from "@/domain/looks/loras";
 import { toPass } from "@/domain/looks/setup";
-import { faceFor, inPicture } from "@/domain/people/cast";
+import { inPicture } from "@/domain/people/cast";
 import { facePeople, referenceAt, sideOf, toPlace, unplaced } from "@/domain/people/face";
 import { plan, runCount, summary } from "@/domain/recipe/batch";
 import { compose } from "@/domain/recipe/compose";
+import { picturesIn, picturesOf } from "@/domain/recipe/pictures";
 import { DRAFT_MP, legacyUnet, size, type Recipe } from "@/domain/recipe/recipe";
 import { useJobs } from "@/state/jobs";
 import { useTriggers } from "@/state/recipe";
 import type { FaceOf } from "@/state/senders";
-import { focusAtom, recipeAtom, rendersAtom } from "@/state/studio";
+import { focusAtom, placeAtom, recipeAtom, rendersAtom } from "@/state/studio";
 import { wide } from "@/ui/media";
+import { notify } from "@/ui/notify";
 
 /** The Upscale section's settings as what a job carries. */
 export const upscaleOf = ({ upscale: { megapixels, prompt, denoise } }: Recipe): Upscale => ({
@@ -31,14 +34,15 @@ export const upscaleOf = ({ upscale: { megapixels, prompt, denoise } }: Recipe):
   denoise,
 });
 
-/** Seconds one render of this model takes on this device: the median of the last 15, or null before the first. */
+/** Seconds one render of this model takes on this device: the median of the last 15 from as many pictures, or of any before
+ * the first of those; null before the first of all. */
 export function useRenderTime() {
-  const unet = useAtomValue(recipeAtom).unet;
+  const recipe = useAtomValue(recipeAtom);
+  const { unet } = recipe;
   const renders = useAtomValue(rendersAtom) ?? [];
-  const times = renders
-    .filter((r) => !r.reframe && (r.unet ?? legacyUnet(r.model)) === unet)
-    .slice(0, 15)
-    .map((r) => r.seconds);
+  const all = renders.filter((r) => !r.reframe && (r.unet ?? legacyUnet(r.model)) === unet);
+  const alike = all.filter((r) => (r.recipe ? picturesIn(r.recipe) : 0) === picturesIn(recipe));
+  const times = (alike.length ? alike : all).slice(0, 15).map((r) => r.seconds);
   return times.length ? median(times) : null;
 }
 
@@ -46,13 +50,20 @@ export function useRenderTime() {
 function blockedBy(
   recipe: Recipe,
   catalog: ReturnType<typeof useCatalog>,
-  { prompt, last }: { prompt: string; last?: string },
+  { prompt, last, place }: { prompt: string; last?: string; place: "none" | "coming" | "gone" },
 ) {
   if (!catalog.catalog.models.length) return catalog.error ? "model list unavailable" : "loading models…";
   const family = resolve(recipe, catalog.catalog).family?.id;
   if (!family) return "pick a family for this model";
   if (!prompt) return "add a phrase to generate";
-  return unplaced(recipe, FACE_FAMILIES.includes(last ?? family) && !!faceFor(recipe));
+  const shown = picturesOf(recipe, catalog.catalog, { family, last: last ?? family, swaps: FACE_FAMILIES });
+  if (shown.blocked) return shown.blocked;
+  if (shown.place && place !== "none")
+    return place === "coming"
+      ? "the picture of the place is still being made"
+      : "the picture of the place was deleted";
+  // no face pass and no swap runs then, so nobody has to be told apart
+  return shown.place || shown.drawn ? null : unplaced(recipe, !!shown.swapped);
 }
 
 export type Generate = ReturnType<typeof useGenerate>;
@@ -77,7 +88,12 @@ export function useGenerate() {
   const runs = runCount(recipe);
   const seconds = each == null ? null : each * runs;
   const aspect = size(recipe.aspect, recipe.draft ? Math.min(recipe.mp, DRAFT_MP) : recipe.mp);
-  const blocked = blockedBy(recipe, catalog, { prompt, last: finishing ? finishing.family : undefined });
+  const place = useAtomValue(placeAtom);
+  const blocked = blockedBy(recipe, catalog, {
+    prompt,
+    last: finishing ? finishing.family : undefined,
+    place,
+  });
 
   /** One job per version and seed of `r`, sharing a batch; a draft renders small, `from` is the draft made big. */
   const send = async (
@@ -85,7 +101,16 @@ export function useGenerate() {
     { draft, from, title }: { draft: boolean; from?: Render; title?: string },
   ): Promise<boolean> => {
     const sent = resolve(r, catalog.catalog);
-    if (sending || !sent.family) return false;
+    if (sending) return false;
+    if (!sent.family) {
+      // Generate says so beside its button; a draft's own has no room for it
+      if (from)
+        notify(
+          catalog.error ? "The model list is unavailable." : "The models are still loading: try again.",
+          { bad: true },
+        );
+      return false;
+    }
     setError("");
     setSending(true);
     const active = runnable(r.loras, notes, sent.family.id);
@@ -100,9 +125,15 @@ export function useGenerate() {
     const fin = r.finish && setups.find((s) => s.id === r.finish?.setup);
     const finish = fin && r.finish ? { ...toPass(fin), denoise: r.finish.strength } : null;
     const last = finish?.family ?? sent.family.id; // the head swap runs on the last pass's model
-    const face = FACE_FAMILIES.includes(last) ? faceFor(r)?.face : null;
+    const using = picturesOf(r, catalog.catalog, { family: sent.family.id, last, swaps: FACE_FAMILIES });
+    const [face, own] = [using.swapped?.face, using.drawn?.face]; // the face photo, by how it gets in
+    const facePass = using.place || own ? null : r.facePass; // it could take somebody else's face, or redraw theirs without the photo
     try {
-      const photo = face ? await loadFace(space, face) : undefined;
+      const shown = {
+        swapped: face ? await loadFace(space, face) : undefined,
+        drawn: own ? await loadFace(space, own) : undefined,
+        place: using.place ? await loadImage(space, using.place) : undefined,
+      };
       // one job per version and seed; stop_after rides on each, so the last one sent decides
       const jobs = plan(r, words).map((run) => ({ ...run, title }));
       // a photo gone from the device only means that face is told apart by where the person stands
@@ -124,7 +155,7 @@ export function useGenerate() {
         : words;
       /** The face pass's people, when it runs and the picture has several. */
       const peopleOf = async (rec: Recipe): Promise<FaceOf[] | undefined> => {
-        const people = r.facePass !== null && !face ? facePeople(rec, faceWords, lorasOf) : null;
+        const people = facePass !== null && !face ? facePeople(rec, faceWords, lorasOf) : null;
         if (!people) return undefined;
         return Promise.all(
           people.map(async (p) => ({ person: p, photo: p.face ? await photoOf(p.face) : undefined })),
@@ -148,7 +179,7 @@ export function useGenerate() {
             stop_after: r.stopAfter,
             finish,
             // more people than the pass tells apart: none, rather than every face redrawn with everyone's LoRAs
-            face_pass: inPicture(run.recipe).length > 1 && !people ? null : r.facePass, // skipped under a face photo
+            face_pass: inPicture(run.recipe).length > 1 && !people ? null : facePass, // skipped under a face photo
             reference_at: face ? referenceAt(run.recipe) : null, // whose head the photo goes on
             ...(them ? { face_side: sideOf(them) } : {}),
           },
@@ -163,7 +194,7 @@ export function useGenerate() {
             from,
             album: from ? from.album : r.album, // a draft made big stays in its draft's stack, and so its album
           },
-          photo,
+          shown,
           people,
         );
         if (i === 0) setFocus(started.id);
@@ -172,7 +203,10 @@ export function useGenerate() {
       return true;
     } catch (e) {
       if (e instanceof Locked) lockApp();
-      else setError(errorText(e));
+      else {
+        setError(errorText(e)); // beside Generate, out of sight of a draft's own button
+        if (from) notify(`Could not render it again: ${errorText(e)}`, { bad: true });
+      }
       return false;
     } finally {
       setSending(false);

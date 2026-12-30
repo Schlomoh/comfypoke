@@ -15,7 +15,7 @@ export function FacePassSection({ className }: { className?: string }) {
     <Section
       title="Face"
       className={className}
-      tip="Redraws the face at full resolution after each render, with the same model, prompt and LoRAs, lightly: a small face gets the detail of a close-up. Only for a picture of one person, and skipped when a face photo is on, since the head swap redraws the head already."
+      tip="Redraws the face at full resolution after each render, with the same model, prompt and LoRAs, lightly: a small face gets the detail of a close-up. Only for a picture of one person. Skipped when a face photo is on, which says how the face looks, and in a picture that is set in another, where the face could be somebody else's."
     >
       <Checkbox
         on={strength !== null}

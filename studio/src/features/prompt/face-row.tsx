@@ -1,5 +1,5 @@
-// A person's face photo, cut out of any picture: a head swap after each render puts it on them (graphs._headswap) while the
-// rows decide the rest. It is stored sealed on this device and sent only with a render.
+// A person's face photo, cut out of any picture: they are drawn from it (graphs._pictured), or a head swap puts it on them
+// after each render (graphs._headswap), while the rows decide the rest. It is stored sealed on this device and sent only with a render.
 import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
@@ -12,6 +12,7 @@ import { useCatalog } from "@/data/queries";
 import { errorText } from "@/domain/format";
 import { resolve } from "@/domain/looks/catalog";
 import { faceFor, withPerson } from "@/domain/people/cast";
+import { howInstead } from "@/domain/recipe/pictures";
 import { inUse, type Person, type Recipe } from "@/domain/recipe/recipe";
 import { FaceCrop, type FaceSource } from "@/features/frame/face-crop";
 import { ImageSource } from "@/features/prompt/image-source";
@@ -19,6 +20,7 @@ import { recipeAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Chip, ChipRow } from "@/ui/chip";
 import { notify } from "@/ui/notify";
+import { Segmented } from "@/ui/segmented";
 import { Heading, Note } from "@/ui/text";
 
 function note(person: Person, recipe: Recipe, family: string | undefined) {
@@ -38,6 +40,20 @@ function note(person: Person, recipe: Recipe, family: string | undefined) {
     return "A clear, front-facing face works best, cut out of any picture. It stays on this device, encrypted.";
   return null;
 }
+
+const LIKENESS = [
+  { value: "drawn", label: "Drawn in" },
+  { value: "swap", label: "Swapped on" },
+] as const;
+
+const drawnNote = (r: Recipe) => {
+  const clothes = "Clothes in the photo come along: crop to the face to leave them out.";
+  const instead = howInstead(r);
+  if (instead) return r.place ? `${instead} ${clothes}` : instead;
+  return r.likeness === "drawn"
+    ? `The person is drawn from the photo, in the light of the scene. ${clothes}`
+    : "The head is put on after the picture is drawn, and the rest stays.";
+};
 
 export function FaceRow({ person }: { person: Person }) {
   const space = useSpace();
@@ -81,7 +97,9 @@ export function FaceRow({ person }: { person: Person }) {
       },
     });
   };
-  const text = note(person, recipe, resolve(recipe, catalog).family?.id);
+  const family = resolve(recipe, catalog).family?.id;
+  const drawable = !inUse(recipe).clip && !!family && !!catalog.pictures?.includes(family);
+  const text = note(person, recipe, family) ?? (drawable ? drawnNote(recipe) : null);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -119,6 +137,14 @@ export function FaceRow({ person }: { person: Person }) {
           title={`${person.name}'s face from`}
           onPick={(render) => setFrom({ render })}
           onPhoto={(photo) => setFrom({ photo })}
+        />
+      )}
+      {drawable && person.face && !recipe.place && (
+        <Segmented
+          value={recipe.likeness}
+          options={LIKENESS}
+          onChange={(likeness) => setRecipe((r) => ({ ...r, likeness }))}
+          title="How the photo gets into the picture"
         />
       )}
       <FaceCrop from={from} onCut={keep} onClose={() => setFrom(null)} />

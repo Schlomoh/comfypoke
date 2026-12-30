@@ -21,6 +21,8 @@ import type { FacePerson } from "@/domain/people/face";
 
 /** A person of the face pass and their face photo, when they have one. */
 export type FaceOf = { person: FacePerson; photo?: Blob };
+/** What a render takes from pictures (domain/recipe/pictures.ts): the face photo either way, and the place. */
+export type Shown = { swapped?: Blob; drawn?: Blob; place?: Blob };
 const CLIP_LIMIT = 30 * 2 ** 20 - 64; // what the studio takes at once (images.py), less the seal
 /** The images a clip is sent beside its start. */
 type ClipImages = { references?: Blob[]; end?: Blob };
@@ -30,13 +32,14 @@ type Send = { stopAfter?: boolean; signal: AbortSignal };
 type Attach = (id: string, retry?: boolean, source?: string) => void;
 
 export function createSenders(space: Space, attach: Attach) {
-  /** A render; `face`, the photo its head swap puts on the person, goes as an image reference, as do the face photos
-   * the face pass tells `people` apart by. */
-  const generate = async (p: Request, meta: JobMeta, face?: Blob, people?: FaceOf[]) => {
+  /** A render. Its pictures go as image references, as do the face photos the face pass tells `people` apart by. */
+  const generate = async (p: Request, meta: JobMeta, shown: Shown, people?: FaceOf[]) => {
     const r = await withImages(space, async (t) =>
       api.generate(t.wire, {
         ...p,
-        ...(face ? { reference: await imageRef(t, face) } : {}),
+        ...(shown.swapped ? { reference: await imageRef(t, shown.swapped) } : {}),
+        ...(shown.drawn ? { person: await imageRef(t, shown.drawn) } : {}),
+        ...(shown.place ? { place: await imageRef(t, shown.place) } : {}),
         ...(people
           ? {
               face_people: await Promise.all(

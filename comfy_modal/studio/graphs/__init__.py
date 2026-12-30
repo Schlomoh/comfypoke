@@ -16,7 +16,7 @@ to go with finished ones, whose MP4 leaves the same way through StudioVideoOutpu
 """
 from .enhance import BOTH_UP_TO, enhance, enhanced
 from .models import FAMILIES, LOADERS, MODEL_EXTENSIONS, UPSCALE_MEGAPIXELS, VERIFIED, catalog_files, describe, guess, shipped
-from .parts import FACE_PASS, FACE_PEOPLE, FINISH, HEADSWAP_FAMILIES, HEADSWAP_LORA
+from .parts import FACE_PASS, FACE_PEOPLE, FINISH, HEADSWAP_FAMILIES, HEADSWAP_LORA, PICTURES_FAMILIES, PICTURES_LORA, Pictures
 from .people import DRESS_HOLD, areas, body, faces, people
 from .reframe import AREA, CHANGE, FILL, framed, reframe, small
 from .renders import face, graph, inpaint, mask, upscale
@@ -25,5 +25,5 @@ from .video import EDGE, FIRST_FRAME, FPS, H3, LENGTHS, LONGEST, MAX_REFERENCES,
 from .write import write
 
 __all__ = ["AREA", "BOTH_UP_TO", "CHANGE", "DRESS_HOLD", "EDGE", "FACE_PASS", "FACE_PEOPLE", "FAMILIES", "FILL", "FINISH", "FIRST_FRAME", "FPS", "H3", "HEADSWAP_FAMILIES", "HEADSWAP_LORA", "LENGTHS", "LONGEST",
-           "LOADERS", "MAX_REFERENCES", "MAX_STEPS", "MODEL_EXTENSIONS", "QUALITY", "REF", "REF_TURBO", "Run", "SAMPLERS", "SCHEDULERS", "Stop", "UPSCALE_MEGAPIXELS", "VERIFIED", "VIDEO_FAMILY", "animate", "areas", "body", "both_frames", "canvas", "catalog_files", "describe", "drawn_at", "enhance", "enhanced", "face", "faces", "framed",
+           "LOADERS", "MAX_REFERENCES", "MAX_STEPS", "MODEL_EXTENSIONS", "PICTURES_FAMILIES", "PICTURES_LORA", "Pictures", "QUALITY", "REF", "REF_TURBO", "Run", "SAMPLERS", "SCHEDULERS", "Stop", "UPSCALE_MEGAPIXELS", "VERIFIED", "VIDEO_FAMILY", "animate", "areas", "body", "both_frames", "canvas", "catalog_files", "describe", "drawn_at", "enhance", "enhanced", "face", "faces", "framed",
            "graph", "guess", "inpaint", "mask", "part", "people", "reframe", "shipped", "small", "upscale", "write"]

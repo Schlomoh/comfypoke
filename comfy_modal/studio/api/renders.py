@@ -26,7 +26,7 @@ async def models():
     files = dict.fromkeys([*graphs.VERIFIED, *graphs.catalog_files(), *(f for f in checkpoints if not config.is_h3(f))])
     listed = sorted((graphs.describe(f) for f in files), key=lambda m: (not m["verified"], m["file"].lower()))
     return {"models": listed, "families": [{"id": k, **{x: f[x] for x in ("label", "steps", "cfg")}} for k, f in graphs.FAMILIES.items()],
-            "loras": loras, "video": video.offered(checkpoints, loras)}
+            "loras": loras, "pictures": list(graphs.PICTURES_FAMILIES), "video": video.offered(checkpoints, loras)}
 
 
 @router.post("/api/generate")
@@ -35,15 +35,17 @@ async def generate(request: Request):
     p = inputs.params(body)
     finish = inputs.finish(body.get("finish"), p["prompt"], p["seed"])
     reference = inputs.reference(body, (finish or p)["family"])  # the head swap runs on the last pass's model
+    pictures = inputs.pictures(body, p["family"])
     p["reference"] = bool(reference)
-    p["face_pass"] = None if reference else inputs.face_pass(body.get("face_pass"))  # a face photo's head swap redraws the face anyway
+    p["face_pass"] = None if reference or pictures else inputs.face_pass(body.get("face_pass"))  # a photo says how the face looks, and in a picture it can be of somebody who was there
     people = inputs.face_people(body.get("face_people")) if p["face_pass"] else None
     # what edits and retouches of this render run with by default: its last pass (setup.passOf)
     p["finish"] = finish and {k: finish[k] for k in ("unet", "family", "steps", "cfg", "denoise")} | {
         "loras": [{"name": n, "strength": w} for n, w in finish["loras"]]}
     prompt = graphs.graph(p["family"], p["unet"], p["prompt"], p["negative"], p["width"], p["height"], p["seed"], p["steps"], p["cfg"],
                           [(x["name"], x["strength"]) for x in p["loras"]], reference, finish, p["face_pass"], people,
-                          inputs.face_side(body.get("face_side")) or (inputs.reference_at(body.get("reference_at")) if reference else None))
+                          inputs.face_side(body.get("face_side")) or (inputs.reference_at(body.get("reference_at")) if reference else None),
+                          pictures=pictures)
     return start(body, p, prompt)
 
 
