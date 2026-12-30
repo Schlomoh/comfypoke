@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { Render } from "@/domain/library/render";
 import { parseRecipe } from "@/domain/parse";
+import { SHOT, STYLE } from "@/domain/presets/scene";
 import { plan, runCount } from "@/domain/recipe/batch";
+import { LOOKS, putLook } from "@/domain/recipe/camera";
 import { clipBlocked } from "@/domain/recipe/clip";
+import { compose } from "@/domain/recipe/compose";
 import { H3 } from "@/domain/recipe/h3.fixture";
 import { marking, markedParts } from "@/domain/recipe/marked";
 import { EMPTY, phrase, type Recipe, type VideoSettings } from "@/domain/recipe/recipe";
@@ -47,6 +50,43 @@ describe("what H3 reads", () => {
   it("keeps what it is told to, or leaves that to the model", () => {
     expect(kept("the pose.")).toContain("continues, keeping the pose.");
     for (const nothing of ["", " . "]) expect(kept(nothing)).toContain("<Picture 1> continues.");
+  });
+});
+
+describe("a look in a clip", () => {
+  const [phone] = LOOKS;
+  const scene = { ...EMPTY.scene, ...putLook(EMPTY.scene, phone) };
+  it("is a video, not the photo it is of a picture, as is a version of it", () => {
+    const now = { ...clip({}), scene };
+    for (const text of [script(now, NONE), gist(now, NONE)])
+      expect(text).toContain("phone video, true-to-life colors, casually filmed from a few steps away");
+    for (const l of LOOKS) {
+      const style = [phrase("a drawing", [l.style])];
+      const all = script({ ...clip({}), scene: { ...EMPTY.scene, style } }, NONE, (p) => p.versions[0]);
+      expect(all).not.toMatch(/photo/i);
+      expect(all).toContain(l.clip.slice(1));
+    }
+  });
+  it("is one with every preset too", () => {
+    for (const g of [...STYLE, ...SHOT])
+      for (const t of g.items) {
+        const now = { ...clip({}), scene: { ...EMPTY.scene, style: [phrase(t)] } };
+        expect(script(now, NONE)).not.toMatch(/photo|snapshot/i);
+      }
+  });
+  it("is one when it is compared, in what is sent of each", () => {
+    const style = [phrase(phone.style, [LOOKS[3].style])];
+    const refs = { ...clip({ referenced: true }), scene: { ...EMPTY.scene, style } };
+    for (const r of [{ ...clip({}), scene: { ...EMPTY.scene, style } }, refs]) {
+      const sent = plan(r, NONE).map((x) => `${x.prompt} ${x.script}`);
+      expect(sent).toHaveLength(2);
+      for (const text of sent) expect(text).not.toMatch(/photo/i);
+    }
+  });
+  it("stays a photo in an image's prompt, and leaves what is typed alone", () => {
+    expect(compose({ ...EMPTY, scene }, NONE)).toContain("nedited everyday photo");
+    const style = [phrase("a photo album on a table")];
+    expect(script({ ...clip({}), scene: { ...EMPTY.scene, style } }, NONE)).toContain("photo album");
   });
 });
 
