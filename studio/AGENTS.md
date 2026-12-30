@@ -185,7 +185,8 @@ the app lives and why it works the way it does.
 - Video mode has a panel of its own (`features/prompt/clip-panel.tsx`): one list that asks for each thing once, whatever part of
   the recipe keeps it. What happens is Motion, everyone's Doing and Together (`domain/people/happens.ts`), the camera Shot's
   and Motion's phrases, and a reference is with its person or the place (`references.tsx`). The recipe and prompt know nothing of it.
-- "Starts from" is words, an image (its first frame) or references: `video.referenced` with `video.refs`, and everyone in the
+- "Starts from" is words or an image (its first frame). References are offered only in a recipe that has them, from before
+  Image mode took people and places from pictures: `video.referenced` with `video.refs`, and everyone in the
   cast with a face photo. `domain/recipe/references.ts` numbers the images; its order is the order they are sent in
   (`state/generate-clip.ts`), so nothing else may count them. Each way keeps its own checkpoint (`checkpointOf`).
 - Clips play through `features/stage/render-view.tsx` wherever a render is shown large. `ui/use-player.ts` decides when: never

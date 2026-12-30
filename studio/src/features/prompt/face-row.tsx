@@ -30,7 +30,10 @@ function note(person: Person, recipe: Recipe, family: string | undefined) {
       return person.face
         ? "A reference of the clip, by itself."
         : "With a face photo, the clip shows this face. Or add a picture of them below.";
-    return person.face && "A clip from words leaves it out. Start from References to use it.";
+    return (
+      person.face &&
+      "A clip from words leaves it out. Make a picture with it, and use that as the start frame."
+    );
   }
   if (family && !FACE_FAMILIES.includes(family))
     return "Face photos work with Krea 2 only; this model leaves it out.";

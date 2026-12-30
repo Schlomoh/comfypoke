@@ -262,9 +262,9 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   deleting the source deletes its upscales too. The phone sends the image with the request
   (`comfy_nodes/studio_image` decodes it), so nothing touches the io volume.
 - Image / Video, beside the run line, switches what Generate makes. A clip (MiniMax H3, 5, 8 or 10 s at about 768p, with
-  sound) starts from an image, with Animate (or A) on any of them, from words, or from References: up to nine images it takes a person, an outfit, a place, an object or a style from, in a
-  new shot, the face photos of the cast among them. The prompt is one list: what happens, who is there with the pictures of
-  them, the place and look, the camera with its move, and what is heard. From an image the people and the scene are not written, as the picture shows them. A line of speech is who, how
+  sound) starts from an image, with Start frame (or A) on any of them, or from words. For somebody from a photo in a place from a
+  picture, make that picture in Image mode first and start from it: H3 can take references itself, but tends to open the clip on
+  one of them. Clips made that way before stay, and Reuse brings their references back. The prompt is one list: what happens, who is there, the place and look, the camera with its move, and what is heard. From an image the people and the scene are not written, as the picture shows them. A line of speech is who, how
   and the words: `the woman, softly: I missed this.` What H3 reads is shown under the rows word for word, and "write by
   hand" lets you change all of it, for a cut or anything the rows do not say. Clips have their own checkpoint, LoRAs,
   turbo, steps and sampler (Look), length and seeds, at most four at once. Fast takes about a minute for 5 s of a square clip on the L40S, Best about two
