@@ -141,6 +141,12 @@ describe("what H3 reads of a part", () => {
     expect(scriptOf({ ...video, script: close }, "x", {}, [])).toContain(
       "Rain.\n\nnon_diegetic_music: Piano.",
     );
+    for (const gap of ["\n", "\n\n"]) {
+      const empty = `overall_soundscape:${gap}non_diegetic_music: Piano.`;
+      expect(scriptOf({ ...video, script: empty }, "x", {}, [])).toMatch(
+        /soundscape: Natural ambient.*\n\nnon_diegetic_music: Piano\.$/,
+      );
+    }
     expect(scriptOf({ seconds: 5 }, "x", {}, [])).toMatch(/Natural ambient.*\n\nnon_diegetic_music: N\/A$/);
   });
 });

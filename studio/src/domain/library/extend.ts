@@ -63,9 +63,9 @@ export function samplingOf(r: Render, video: VideoModel, there: readonly string[
 }
 
 const heard = (script: string | undefined, field: string) =>
-  new RegExp(`${field}:\\s*([^]*?)\\s*(?:\\n\\n|\\n\\s*(?:overall_soundscape|non_diegetic_music):|$)`).exec(
-    script ?? "",
-  )?.[1];
+  new RegExp(
+    `${field}:\\s*(?!overall_soundscape:|non_diegetic_music:)([^]*?)\\s*(?:\\n\\n|\\n\\s*(?:overall_soundscape|non_diegetic_music):|$)`,
+  ).exec(script ?? "")?.[1];
 
 /** What the part has on each side, and the picture it is reminded with of who is in it: H3 sees only the clip's last second, and
  * who is turned away then comes back as somebody else. */
