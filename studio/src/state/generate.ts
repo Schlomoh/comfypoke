@@ -62,7 +62,8 @@ function blockedBy(
     return place === "coming"
       ? "the picture of the place is still being made"
       : "the picture of the place was deleted";
-  return shown.drawn ? null : unplaced(recipe, !!shown.swapped);
+  // no face pass and no swap runs then, so nobody has to be told apart
+  return shown.place || shown.drawn ? null : unplaced(recipe, !!shown.swapped);
 }
 
 export type Generate = ReturnType<typeof useGenerate>;
@@ -100,7 +101,16 @@ export function useGenerate() {
     { draft, from, title }: { draft: boolean; from?: Render; title?: string },
   ): Promise<boolean> => {
     const sent = resolve(r, catalog.catalog);
-    if (sending || !sent.family) return false;
+    if (sending) return false;
+    if (!sent.family) {
+      // Generate says so beside its button; a draft's own has no room for it
+      if (from)
+        notify(
+          catalog.error ? "The model list is unavailable." : "The models are still loading: try again.",
+          { bad: true },
+        );
+      return false;
+    }
     setError("");
     setSending(true);
     const active = runnable(r.loras, notes, sent.family.id);
@@ -117,6 +127,7 @@ export function useGenerate() {
     const last = finish?.family ?? sent.family.id; // the head swap runs on the last pass's model
     const using = picturesOf(r, catalog.catalog, { family: sent.family.id, last, swaps: FACE_FAMILIES });
     const [face, own] = [using.swapped?.face, using.drawn?.face]; // the face photo, by how it gets in
+    const facePass = using.place || own ? null : r.facePass; // it could take somebody else's face, or redraw theirs without the photo
     try {
       const shown = {
         swapped: face ? await loadFace(space, face) : undefined,
@@ -144,7 +155,7 @@ export function useGenerate() {
         : words;
       /** The face pass's people, when it runs and the picture has several. */
       const peopleOf = async (rec: Recipe): Promise<FaceOf[] | undefined> => {
-        const people = r.facePass !== null && !face ? facePeople(rec, faceWords, lorasOf) : null;
+        const people = facePass !== null && !face ? facePeople(rec, faceWords, lorasOf) : null;
         if (!people) return undefined;
         return Promise.all(
           people.map(async (p) => ({ person: p, photo: p.face ? await photoOf(p.face) : undefined })),
@@ -168,7 +179,7 @@ export function useGenerate() {
             stop_after: r.stopAfter,
             finish,
             // more people than the pass tells apart: none, rather than every face redrawn with everyone's LoRAs
-            face_pass: inPicture(run.recipe).length > 1 && !people ? null : r.facePass, // skipped under a face photo
+            face_pass: inPicture(run.recipe).length > 1 && !people ? null : facePass, // skipped under a face photo
             reference_at: face ? referenceAt(run.recipe) : null, // whose head the photo goes on
             ...(them ? { face_side: sideOf(them) } : {}),
           },

@@ -37,6 +37,11 @@ describe("what a render takes from pictures", () => {
     }
     expect(picturesOf({ ...one, cast: [tom, { ...tom, id: "c" }] }, krea, by)).toEqual({ place: "shop" });
   });
+  it("is counted in recipes as they were stored, whatever they hold", () => {
+    const blocks = { blocks: { subject: { text: "a cat", on: true } }, model: "turbo" };
+    const { likeness: _, place: __, together: ___, ...early } = one;
+    expect([blocks, early, {}].map(picturesIn)).toEqual([0, 0, 0]);
+  });
   it("is counted, as each picture makes a render slower", () => {
     const n = [one, free, { ...one, cast: [tom] }, { ...free, likeness: "swap" as const }, two].map(
       picturesIn,

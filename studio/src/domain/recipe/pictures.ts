@@ -39,6 +39,10 @@ export function picturesOf(
   return who && swaps.includes(last) ? { swapped: who } : {};
 }
 
-/** How many pictures a render of a model that takes them is drawn from: each makes it slower. */
-export const picturesIn = (r: Recipe) =>
-  Number(!!r.place) + Number(!!faceFor(r) && !several(r) && (!!r.place || r.likeness === "drawn"));
+/** How many pictures a render of a model that takes them is drawn from: each makes it slower. Also of a recipe as it is stored:
+ * one from before there were pictures says nothing of them, and may have no people to look through either. */
+export function picturesIn(r: Partial<Pick<Recipe, "place" | "likeness">> & object) {
+  if (!r.place && r.likeness !== "drawn") return 0;
+  const whole = r as Recipe;
+  return Number(!!r.place) + Number(!!faceFor(whole) && !several(whole));
+}
