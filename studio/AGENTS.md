@@ -76,10 +76,11 @@ the app lives and why it works the way it does.
   black past the edges with a second picture white there (`data/frame.ts`), to `/api/reframe` (`graphs/reframe.py`). `framed`
   and the 0.9 in `workOn` say again what the server does. A reframed picture (`Render.reframe`) is its own work: it stays when
   its source is deleted. No pass goes over it unless a change is asked for: a light one was enough to change the faces.
-- A clip's start and end are framed there together (`domain/library/pair.ts`, `makePair` in `state/reframe.ts`). A job's id is
-  its render's, so the recipe names both at once and `comingAtom` tells one still being made from one deleted.
+- A clip's start is framed there too, with where its camera ends (`domain/library/pair.ts`, `makePair` in `state/reframe.ts`; what it writes into Motion and its Undo: `domain/recipe/framed-motion.ts`). The
+  second frame is words (`moveTo`), and a picture only to land on: both cut from one still are one moment, and people went back to
+  the same pose. A job's id is its render's, so the recipe names it at once and `comingAtom` tells one being made from one deleted.
 - In a clip the looks are called videos (`filmed` in `camera.ts`), a compared one too: the rows, and an image's prompt, keep
-  their words.
+  their words. What an image shows is not said of it from its recipe: a crop, a repaint or a change shows something else.
 
 ## Looks and LoRAs
 

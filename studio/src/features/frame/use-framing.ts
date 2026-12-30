@@ -26,6 +26,7 @@ export function useFraming({ width, height }: { width: number; height: number },
     const plain = { different: "", strength: 0.5 };
     return { start: { ...plain, frame }, end: { ...plain, frame: resized(frame, 0.6, MIDDLE, size) } };
   });
+  const [touched, setTouched] = useState(false); // the end by hand: until then it says nothing
   const room = roomOf(size, past);
   const both = (change: (f: Frame) => Frame) =>
     setTakes(({ start, end }) => ({
@@ -35,10 +36,14 @@ export function useFraming({ width, height }: { width: number; height: number },
   return {
     shape,
     past,
+    touched,
     room,
     takes,
     cuts: { start: cutOf(takes.start.frame, room, size), end: cutOf(takes.end.frame, room, size) },
-    put: (to: Partial<Take>) => setTakes((t) => ({ ...t, [at]: { ...t[at], ...to } })),
+    put: (to: Partial<Take>) => {
+      if (at === "end" && to.frame) setTouched(true);
+      setTakes((t) => ({ ...t, [at]: { ...t[at], ...to } }));
+    },
     pickShape: (to: Shape) => {
       const picked = SHAPES.find((s) => s.value === to);
       setShape(to);
