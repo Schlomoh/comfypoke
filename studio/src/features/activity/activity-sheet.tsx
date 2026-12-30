@@ -4,7 +4,16 @@ import { useAtom, useAtomValue } from "jotai";
 
 import { useGpu } from "@/data/queries";
 import { describe } from "@/domain/format";
-import { isEnhance, isReframe, isUpscale, progress, running, status, type Job } from "@/domain/library/job";
+import {
+  isEnhance,
+  isPart,
+  isReframe,
+  isUpscale,
+  progress,
+  running,
+  status,
+  type Job,
+} from "@/domain/library/job";
 import { GpuPanel } from "@/features/activity/gpu-panel";
 import { useNow } from "@/features/activity/use-now";
 import { WorkspaceControls } from "@/features/workspaces/workspace-controls";
@@ -19,6 +28,7 @@ import { Heading, Note, Progress } from "@/ui/text";
 function what(j: Job) {
   if (!j.params) return "";
   if (isEnhance(j)) return "a clip, enhanced";
+  if (isPart(j)) return "a clip, continued";
   if (isReframe(j)) return `reframe to ${j.params.width}×${j.params.height}`;
   return isUpscale(j) ? `upscale to ${j.params.width}×${j.params.height}` : describe(j.params);
 }

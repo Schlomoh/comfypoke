@@ -259,3 +259,46 @@ def test_a_black_clip_is_said_in_words():
         runner._handle(j, ("json", {"type": "execution_error", "data": {"exception_message": "StudioVideoSharpen failed: BlackPicture"}}))
         assert "black clip" in j.events[-1][1]["message"]
     asyncio.run(main())
+
+
+def test_a_part_goes_on_from_the_clips_last_frames_and_is_joined_to_it():
+    g = graphs.extend(IMG, "she walks off", 1024, 768, 5, 7, [])
+    [tail], [guide], [joined] = _of(g, "StudioVideoTail"), _of(g, "MiniMaxH3AddGuide"), _of(g, "StudioVideoJoin")
+    assert tail["frames"] == joined["overlap"] == graphs.video.TAIL and tail["frames"] % 17 == 5  # else H3 crops the guide
+    assert guide["frame_idx"] == 0 and {g[guide[k][0]]["class_type"] for k in ("image", "audio")} == {"StudioVideoTail"}
+    assert _links(g, "BasicGuider").count("MiniMaxH3AddGuide") == 1  # what is sampled is the guided one
+    assert g[joined["images"][0]]["class_type"] == "StudioVideoBase64" and g[joined["next_images"][0]]["class_type"] == "VAEDecode"
+    [out] = _of(g, "StudioVideoOutput")
+    assert {g[out[k][0]]["class_type"] for k in ("images", "audio")} == {"StudioVideoJoin"} and out["crf"] == graphs.video.CRF
+    assert not _of(g, "MiniMaxH3ImageToVideo")[0].get("first_frame") and seal.unlisted(g) == []
+    assert {s: round(a * 24) for s, a in graphs.ADDS.items()} == {5: 102, 8: 170, 10: 221}
+
+
+def test_every_size_a_clip_is_made_at_can_go_on_and_a_sharper_one_not():
+    for w in range(256, 4097, 60):
+        for h in range(max(256, w // 3 + 1), min(4096, 3 * w), 60):
+            assert graphs.drawn_at(*graphs.canvas(w, h)), (w, h)
+    assert not graphs.drawn_at(1888, 1080) and not graphs.drawn_at(1080, 1080)
+
+
+def test_the_route_extends_a_clip():
+    def post(body):
+        started = {}
+        with mock.patch("comfy_modal.studio.api.video.start", lambda b, p, g: started.update(params=p, graph=g) or {"id": "1"}):
+            r = client().post("/api/extend", content=json.dumps({"key": {"key": "k", "kid": images.TRANSPORT_KID}, **body}),
+                              headers={"Origin": SELF, "Content-Type": "application/json"})
+        return r, started
+    good = {"clip": upload(1344, 768), "script": "she walks off", "prompt": "She walks off", "seconds": 8, "steps": 8, "turbo": True, "seed": 3}
+    r, s = post(good)
+    assert r.status_code == 200, r.text
+    assert (s["params"]["kind"], s["params"]["family"], s["params"]["video"]["seconds"], s["params"]["width"]) == ("extend", "h3", 8, 1344)
+    assert _of(s["graph"], "MiniMaxH3ImageToVideo")[0]["length"] == graphs.LENGTHS[8]
+    for bad in ({"clip": None}, {"script": " "}, {"seconds": 7}, {"clip": upload(1888, 1080)}, {"unet": graphs.REF}):
+        r, s = post({**good, **bad})
+        assert r.status_code == 400 and not s, bad
+
+
+def test_the_app_knows_how_much_a_part_adds():
+    with mock.patch("comfy_modal.studio.api.renders.uploads", mock.AsyncMock(return_value=[])):
+        said = client().get("/api/models").json()["video"]["extend"]
+    assert said == {"adds": {str(s): a for s, a in graphs.ADDS.items()}, "longest": graphs.LONGEST}

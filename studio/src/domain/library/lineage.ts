@@ -7,6 +7,7 @@ export function kindOf(r: Render) {
   if (r.reframe) return "reframe";
   if (r.uploaded) return "photo";
   if (r.enhance) return "enhanced";
+  if (r.continued) return "continued";
   if (r.video) return "clip";
   if (r.edit) return r.edit.dress ? "outfit" : "edit";
   if (r.upscale) return "upscale";

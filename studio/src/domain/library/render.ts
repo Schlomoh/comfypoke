@@ -41,6 +41,9 @@ export type Upscale = { megapixels: number; prompt: string; denoise: number }; /
 export type Enhance = { sharper: boolean; smoother: boolean };
 export const enhancedSaid = (e: Enhance) =>
   [e.sharper && "1080p", e.smoother && "48 fps"].filter(Boolean).join(" · ");
+/** A part a clip went on with: what was to happen in it, and how many seconds it was made at. */
+export type Part = { text: string; seconds: number };
+export const clipSaid = ({ seconds }: Clip) => `${Math.round(seconds)} s`;
 /** How a dressing holds the body still: its fitted mesh tight, loose, or not at all. */
 export type Hold = "tight" | "loose" | "off";
 /** A dressing as recorded: the hold, the setup that dressed it, and the one that finished it (a name, or from the first
@@ -83,6 +86,7 @@ export type Render = Params & {
   uploaded?: string; // a photo brought in from the device, by its file name: its settings are the model edits run with
   upscale?: Upscale;
   enhance?: Enhance; // a clip made from the clip in `source`
+  continued?: Part[]; // a clip with these parts after its first: its own work, as all of it is in it
   edit?: Edit;
   reframe?: Reframe; // framed anew out of `source`: its own work, which stays when that goes
   shown?: string[]; // the saved characters in the picture it was framed out of (domain/people/people-in.ts)
@@ -122,6 +126,8 @@ export type JobMeta = {
   upscaleOf?: Render;
   upscale?: Upscale;
   enhance?: Enhance; // of the clip in `upscaleOf`
+  continueOf?: Render;
+  part?: Part & { total: number }; // `total`: how long the clip in `continueOf` is with it
   editOf?: Render;
   edit?: Edit;
   reframeOf?: Render;
@@ -151,7 +157,7 @@ export function pictureBehind(r: Render, all: readonly Render[]) {
 }
 
 /** Every upscale and edit made from these renders, and from those, with the renders themselves. A render made big
- * from a draft, a clip made from an image, or a picture framed anew, is its own work and stays when that goes. */
+ * from a draft, a clip made from an image or gone on from, or a picture framed anew, is its own work and stays when that goes. */
 export function withUpscales(ids: Iterable<string>, all: readonly Render[]) {
   const out = new Set(ids);
   for (let grew = true; grew;) {

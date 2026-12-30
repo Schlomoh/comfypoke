@@ -26,7 +26,8 @@ def offered(checkpoints: list[str] = (), loras: list[str] = ()) -> dict | None:
     return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "first_frame": graphs.FIRST_FRAME, "both_frames": {s: graphs.both_frames(s) for s in graphs.LENGTHS},
             "models": [{"file": f, "verified": f in own, "turbo": "turbo" in f.lower(), **config.h3_modes(f)} for f in files],
             "loras": [f for f in loras if config.is_h3(f)], "samplers": list(graphs.SAMPLERS), "schedulers": list(graphs.SCHEDULERS),
-            "references": {"unet": graphs.REF, "max": graphs.MAX_REFERENCES} if _references() else None, "max_steps": graphs.MAX_STEPS, "enhance": True, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
+            "references": {"unet": graphs.REF, "max": graphs.MAX_REFERENCES} if _references() else None, "max_steps": graphs.MAX_STEPS, "enhance": True,
+            "extend": {"adds": graphs.ADDS, "longest": graphs.LONGEST}, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
 
 
 def _run(body: dict, references: bool) -> graphs.Run:
@@ -47,6 +48,21 @@ def _run(body: dict, references: bool) -> graphs.Run:
     return run
 
 
+def _seconds(body: dict) -> int:
+    seconds = body.get("seconds")
+    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in graphs.LENGTHS:
+        raise HTTPException(400, f"a clip is one of {list(graphs.LENGTHS)} seconds long")
+    return seconds
+
+
+def _params(kind: str, text: str, script: str, size: tuple[int, int], seconds: int, seed: int, loras: list, run: graphs.Run) -> dict:
+    """What the phone keeps with the clip as it is (Render, and Render.video)."""
+    return {"kind": kind, "unet": run.unet, "family": graphs.VIDEO_FAMILY, "prompt": text, "negative": "",
+            "width": size[0], "height": size[1], "steps": run.steps, "cfg": 1.0, "seed": seed,
+            "loras": [{"name": n, "strength": s} for n, s in loras],
+            "video": {"seconds": seconds, "turbo": run.turbo, "sampler": run.sampler, "scheduler": run.scheduler, "script": script}}
+
+
 @router.post("/api/animate")
 async def animate(request: Request):
     """`script` is what H3 reads and `prompt` the same in short, for the library. With `image`, the clip starts on it and has
@@ -62,9 +78,7 @@ async def animate(request: Request):
     references = body.get("references") or []
     if references and (body.get("image") or not _references() or len(references) > graphs.MAX_REFERENCES):
         raise HTTPException(400, f"a clip takes up to {graphs.MAX_REFERENCES} references in place of a start image, in a deploy with H3's reference model")
-    seconds, run = body.get("seconds"), _run(body, bool(references))
-    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds not in graphs.LENGTHS:
-        raise HTTPException(400, f"a clip is one of {list(graphs.LENGTHS)} seconds long")
+    seconds, run = _seconds(body), _run(body, bool(references))
     b64 = images.image(body) if body.get("image") else None
     last = body.get("last")
     if last and not b64:
@@ -77,11 +91,8 @@ async def animate(request: Request):
         raise HTTPException(400, "a clip's sides are at most 8192, and at most 3 to 1")
     w, h = graphs.canvas(w, h)
     loras, seed = inputs.loras(body.get("loras")), inputs.seed(body.get("seed"))
-    params = {"kind": "animate", "unet": run.unet, "family": graphs.VIDEO_FAMILY, "prompt": text, "negative": "",
-              "width": w, "height": h, "steps": run.steps, "cfg": 1.0, "seed": seed,
-              "loras": [{"name": n, "strength": s} for n, s in loras],
-              "video": {"seconds": seconds, "turbo": run.turbo, "sampler": run.sampler, "scheduler": run.scheduler,
-                        "script": script, **({"references": len(references)} if references else {}), **({"ends": True} if last else {})}}  # kept with the clip as it is (Render.video)
+    params = _params("animate", text, script, (w, h), seconds, seed, loras, run)
+    params["video"] |= {**({"references": len(references)} if references else {}), **({"ends": True} if last else {})}
     return start(body, params, graphs.animate(script, w, h, seconds, seed, loras, b64, run, references, last))
 
 
@@ -103,3 +114,21 @@ async def enhance(request: Request):
     params = {"kind": "enhance", "unet": "enhance", "family": "enhance", "prompt": "", "negative": "", "width": w, "height": h, "steps": 1,
               "cfg": 1.0, "seed": 0, "loras": [], "video": {"seconds": body.get("seconds")}}
     return start(body, params, graphs.enhance(clip, w, h, sharper, smoother))
+
+
+@router.post("/api/extend")
+async def extend(request: Request):
+    """A finished `clip` with another part of `seconds` after it, joined into one (graphs.extend). `script` is what happens in
+    that part; the rest as /api/animate, whose events it comes back as. How long the clip is already only the phone knows."""
+    body = await images.body(request)
+    if not offered():
+        raise HTTPException(400, "this deploy has no video model")
+    clip, script = str(body.get("clip") or ""), inputs.text(body, "script")
+    if not clip or not script:
+        raise HTTPException(400, "send the clip and what happens next")
+    size = images.png_size(body, "clip")
+    if not graphs.drawn_at(*size):
+        raise HTTPException(400, "only a clip as H3 made it can go on: one made sharper is another size")
+    seconds, run, seed, loras = _seconds(body), _run(body, False), inputs.seed(body.get("seed")), inputs.loras(body.get("loras"))
+    params = _params("extend", inputs.text(body, "prompt"), script, size, seconds, seed, loras, run)
+    return start(body, params, graphs.extend(clip, script, *size, seconds, seed, loras, run))

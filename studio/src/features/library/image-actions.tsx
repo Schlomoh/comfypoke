@@ -13,7 +13,7 @@ import { keepOutfit, outfitOf } from "@/features/library/keep-outfit";
 import { useImageActions } from "@/state/actions";
 import { useAlbumActions } from "@/state/albums";
 import { useGenerate } from "@/state/generate";
-import { recipeAtom, reframeAtom, rendersAtom } from "@/state/studio";
+import { continueAtom, recipeAtom, reframeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { cn } from "@/ui/cn";
@@ -135,14 +135,20 @@ function EnhanceConfirm({ render, className }: { render: Render; className?: str
   );
 }
 
-/** A clip is saved, or made sharper and smoother; one that was is as good as it gets. */
+/** A clip goes on, is saved, or made sharper and smoother; one that was is as good as it gets. */
 function ClipActions({ render, className }: { render: Render; className?: string }) {
   const space = useSpace();
   const { video } = useCatalog().catalog;
+  const goOn = useSetAtom(continueAtom);
   return (
     <>
       <BestButton render={render} className="w-12 shrink-0" />
       {video?.enhance && !render.enhance && <EnhanceConfirm render={render} className={className} />}
+      {video?.extend && (
+        <Button className={className} onClick={() => goOn(render.id)} title="Another part after this one">
+          Continue
+        </Button>
+      )}
       <Button className={className} onClick={() => void saveImage(space, render)} title="Save the clip (S)">
         Save
       </Button>

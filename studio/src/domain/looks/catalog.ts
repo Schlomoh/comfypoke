@@ -17,6 +17,8 @@ export type VideoModel = {
   max_steps: number;
   seconds: number[];
   enhance?: boolean; // whether a finished clip can be made sharper and smoother; an older deploy cannot
+  // whether a finished clip can go on: how many seconds a part of so many adds, and how long a clip may get; not in an older deploy
+  extend?: { adds: Record<string, number>; longest: number };
   both_frames?: Record<string, string>; // the same for one that also ends on an image, by its seconds; an older deploy has none
   first_frame: string; // what the server puts before the prompt of a clip from an image
   qualities: { id: string; label: string; steps: number; turbo: boolean }[]; // presets of steps and turbo

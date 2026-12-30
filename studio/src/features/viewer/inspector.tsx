@@ -144,6 +144,7 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
       "Upscale",
       `SeedVR2 ${u.megapixels} MP${u.prompt ? ` · touch-up "${u.prompt}" at ${u.denoise}` : ""}`,
     ]);
+  for (const p of render.continued ?? []) rows.push(["Continued", `${p.text} · ${p.seconds} s`]);
   if (render.enhance) rows.push(["Enhanced", enhancedSaid(render.enhance)]);
   return rows;
 }

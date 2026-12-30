@@ -1,4 +1,4 @@
-"""A clip that leaves over the websocket, for the studio's videos; and one that comes back, to be sharpened.
+"""A clip that leaves over the websocket, for the studio's videos; and one that comes back, to be sharpened or gone on from.
 
 SaveVideo writes to the output folder, which is the io volume, and the studio keeps its runs off that volume (see
 Worker.run). This node encodes the clip in memory and sends it as SaveImageWebsocket sends an image: one binary frame,
@@ -57,6 +57,62 @@ class StudioVideoBase64:
         return (clip.images[..., :3].float(), clip.audio)
 
 
+def _sound(audio, start: float, seconds: float):
+    """A stretch of a sound in samples, silence where it has ended."""
+    import torch
+
+    rate, first = audio["sample_rate"], round(start * audio["sample_rate"])
+    out = audio["waveform"][..., first:first + round(seconds * rate)]
+    return torch.nn.functional.pad(out, (0, round(seconds * rate) - out.shape[-1]))
+
+
+class StudioVideoTail:
+    """The last `frames` of a clip with their sound: what the next part starts on (MiniMaxH3AddGuide)."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"images": ("IMAGE",), "audio": ("AUDIO",), "frames": ("INT", {"default": 22, "min": 1, "max": 3600}),
+                             "fps": ("FLOAT", {"default": 24.0, "min": 1.0, "max": 120.0})}}
+
+    RETURN_TYPES = ("IMAGE", "AUDIO")
+    FUNCTION = "cut"
+    CATEGORY = "video"
+
+    def cut(self, images, audio, frames: int, fps: float):
+        if len(images) < frames:
+            raise ValueError(f"a clip of {len(images)} frames is too short to go on from")
+        sound = _sound(audio, (len(images) - frames) / fps, frames / fps)
+        return (images[-frames:], {"waveform": sound, "sample_rate": audio["sample_rate"]})
+
+
+FADE = 0.02  # seconds over which the old sound becomes the new one: a hard cut can click
+
+
+class StudioVideoJoin:
+    """A clip and the part that goes on from it, whose first `overlap` frames are the clip's last ones again."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"images": ("IMAGE",), "audio": ("AUDIO",), "next_images": ("IMAGE",), "next_audio": ("AUDIO",),
+                             "overlap": ("INT", {"default": 22, "min": 1, "max": 3600}), "fps": ("FLOAT", {"default": 24.0, "min": 1.0, "max": 120.0})}}
+
+    RETURN_TYPES = ("IMAGE", "AUDIO")
+    FUNCTION = "join"
+    CATEGORY = "video"
+
+    def join(self, images, audio, next_images, next_audio, overlap: int, fps: float):
+        import torch
+
+        rate, seam = audio["sample_rate"], overlap / fps
+        old = _sound(audio, 0, len(images) / fps)
+        new = _sound(next_audio, seam - FADE, (len(next_images) - overlap) / fps + FADE).to(old)
+        fade = round(FADE * rate)
+        rise = torch.linspace(0, 1, fade).to(old)
+        old[..., -fade:] = old[..., -fade:] * (1 - rise) + new[..., :fade] * rise
+        sound = torch.cat([old, new[..., fade:]], dim=-1)
+        return (torch.cat([images, next_images[overlap:].to(images)]), {"waveform": sound, "sample_rate": rate})
+
+
 class BlackPicture(RuntimeError):
     """The upscaler gave black for a clip that is not: it does on some drivers, without an error."""
 
@@ -101,5 +157,6 @@ class StudioVideoSharpen:
         return (out,)
 
 
-NODE_CLASS_MAPPINGS = {"StudioVideoOutput": StudioVideoOutput, "StudioVideoBase64": StudioVideoBase64, "StudioVideoSharpen": StudioVideoSharpen}
+NODE_CLASS_MAPPINGS = {"StudioVideoOutput": StudioVideoOutput, "StudioVideoBase64": StudioVideoBase64, "StudioVideoSharpen": StudioVideoSharpen,
+                       "StudioVideoTail": StudioVideoTail, "StudioVideoJoin": StudioVideoJoin}
 NODE_DISPLAY_NAME_MAPPINGS = {"StudioVideoOutput": "Send Video (Websocket)", "StudioVideoSharpen": "RTX Sharpen (Studio)"}

@@ -1,6 +1,13 @@
 // Starting a job: its images sealed and sent, what the server does not know of it kept (@/data/db/pending), and the job
 // followed (`attach`, state/jobs.ts).
-import { api, type AnimateRequest, type ImageRef, type Request, type Started } from "@/data/api";
+import {
+  api,
+  type AnimateRequest,
+  type ExtendRequest,
+  type ImageRef,
+  type Request,
+  type Started,
+} from "@/data/api";
 import { addPending } from "@/data/db/pending";
 import { loadImage, loadVideo } from "@/data/db/renders";
 import type { Space } from "@/data/db/space";
@@ -95,6 +102,17 @@ export function createSenders(space: Space, attach: Attach) {
     attach(res.id, true, r.id);
   };
 
+  /** A clip with another part after it (graphs.extend), a clip of its own beside this one. */
+  const extend = async (r: Render, e: Omit<ExtendRequest, "clip">, part: NonNullable<JobMeta["part"]>) => {
+    const clip = await loadVideo(space, r.id);
+    if (clip.size > CLIP_LIMIT) throw new Error("this clip is over 30 MB, more than can be sent");
+    const res = await withImages(space, async (t) =>
+      api.extend(t.wire, { ...e, clip: await imageRef(t, clip, r) }),
+    );
+    await addPending(space, res.id, { continueOf: r, part });
+    attach(res.id, true, r.id);
+  };
+
   /** A frame cut out of a render, drawn, sharpened or changed (graphs.reframe): a picture of its own beside it. */
   const reframe = async (
     r: Render,
@@ -137,5 +155,5 @@ export function createSenders(space: Space, attach: Attach) {
     return res;
   };
 
-  return { generate, animate, upscale, enhance, reframe, edit };
+  return { generate, animate, upscale, enhance, extend, reframe, edit };
 }

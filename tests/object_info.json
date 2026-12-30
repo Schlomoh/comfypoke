@@ -1318,6 +1318,61 @@
    "IMAGE"
   ]
  },
+ "MiniMaxH3AddGuide": {
+  "input": {
+   "optional": {
+    "audio": [
+     "AUDIO",
+     {
+      "tooltip": "Soundtrack to anchor starting at the same frame index, cropped to the video's remaining duration."
+     }
+    ],
+    "audio_vae": [
+     "VAE",
+     {
+      "tooltip": "Audio VAE, needed when an audio is connected."
+     }
+    ],
+    "image": [
+     "IMAGE",
+     {
+      "tooltip": "Image or video frames to anchor. Multi-frame batches are anchored as a clip and cropped down to the model's valid clip lengths: 5, 22, 39... (17k + 5) frames. Batches shorter than 5 frames use only the first image."
+     }
+    ],
+    "vae": [
+     "VAE",
+     {
+      "tooltip": "Video VAE, needed when an image is connected."
+     }
+    ]
+   },
+   "required": {
+    "frame_idx": [
+     "INT",
+     {
+      "default": 0,
+      "max": 9999,
+      "min": -9999,
+      "tooltip": "Frame index to anchor the image or the clip's first frame at. Negative values are counted from the end of the video."
+     }
+    ],
+    "latent": [
+     "LATENT",
+     {}
+    ],
+    "positive": [
+     "CONDITIONING",
+     {}
+    ]
+   }
+  },
+  "output": [
+   "CONDITIONING"
+  ],
+  "output_name": [
+   "positive"
+  ]
+ },
  "MiniMaxH3ImageToVideo": {
   "input": {
    "optional": {
@@ -2689,6 +2744,48 @@
    "AUDIO"
   ]
  },
+ "StudioVideoJoin": {
+  "input": {
+   "required": {
+    "audio": [
+     "AUDIO"
+    ],
+    "fps": [
+     "FLOAT",
+     {
+      "default": 24.0,
+      "max": 120.0,
+      "min": 1.0
+     }
+    ],
+    "images": [
+     "IMAGE"
+    ],
+    "next_audio": [
+     "AUDIO"
+    ],
+    "next_images": [
+     "IMAGE"
+    ],
+    "overlap": [
+     "INT",
+     {
+      "default": 22,
+      "max": 3600,
+      "min": 1
+     }
+    ]
+   }
+  },
+  "output": [
+   "IMAGE",
+   "AUDIO"
+  ],
+  "output_name": [
+   "IMAGE",
+   "AUDIO"
+  ]
+ },
  "StudioVideoOutput": {
   "input": {
    "optional": {
@@ -2753,6 +2850,42 @@
   ],
   "output_name": [
    "IMAGE"
+  ]
+ },
+ "StudioVideoTail": {
+  "input": {
+   "required": {
+    "audio": [
+     "AUDIO"
+    ],
+    "fps": [
+     "FLOAT",
+     {
+      "default": 24.0,
+      "max": 120.0,
+      "min": 1.0
+     }
+    ],
+    "frames": [
+     "INT",
+     {
+      "default": 22,
+      "max": 3600,
+      "min": 1
+     }
+    ],
+    "images": [
+     "IMAGE"
+    ]
+   }
+  },
+  "output": [
+   "IMAGE",
+   "AUDIO"
+  ],
+  "output_name": [
+   "IMAGE",
+   "AUDIO"
   ]
  },
  "TextEncodeKrea2OstrisEdit": {

@@ -1,5 +1,5 @@
 // How things are written on screen and in file names.
-import type { Clip, Render } from "@/domain/library/render";
+import { clipSaid, type Clip, type Render } from "@/domain/library/render";
 
 /** Model files whose name reads badly without its packing. */
 const NAMES: Record<string, string> = { minimax_h3_fl2va_pruned_int8_convrot: "MiniMax H3" };
@@ -38,7 +38,7 @@ export const describe = (p: Described) =>
     ? `photo · ${p.width}×${p.height}`
     : [
         p.unet ? modelName(p.unet) : p.model,
-        p.video && `${p.video.seconds} s`,
+        p.video && clipSaid(p.video),
         `${p.width}×${p.height}`,
         p.steps && `${p.steps} st`,
         p.cfg && `cfg ${p.cfg}`,

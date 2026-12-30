@@ -85,6 +85,7 @@ def samples() -> dict[str, dict]:
         "face": graphs.face(IMG, IMG),
         "animate image": graphs.animate("she waves", 1024, 768, 5, 1, LORAS, IMG),
         "animate first and last": graphs.animate("she waves", 1024, 768, 5, 1, LORAS, IMG, last_b64=IMG),
+        "extend": graphs.extend(IMG, "she walks off", 1024, 768, 5, 1, LORAS),
         "animate references": graphs.animate("<Subject 1> waves", 1024, 768, 5, 1, LORAS, run=graphs.Run(graphs.REF), references=[IMG, IMG]),
         "animate words best": graphs.animate("a cat jumps", 768, 1024, 10, 1, [], run=graphs.Run("mine_h3.gguf", 20, False, "euler", "beta")),
     }

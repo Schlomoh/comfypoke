@@ -54,6 +54,10 @@ export const FACE_FAMILIES: readonly string[] = ["krea2"]; // as graphs.HEADSWAP
 export type FinishPass = Pass & { negative?: string; denoise: number };
 /** A finished clip made sharper, smoother or both (graphs.enhance). */
 export type EnhanceRequest = Enhance & { clip: ImageRef; seconds: number; stop_after?: boolean };
+/** Another part of a clip (graphs.extend): `script` is what happens in it. */
+export type ExtendRequest = Omit<AnimateRequest, "image" | "last" | "references" | "width" | "height"> & {
+  clip: ImageRef;
+};
 /** A frame cut out of an image (graphs.reframe): `blank`, white where it reaches past the edges, is drawn from `prompt`, and
  * `change` goes over it with the image's own model. */
 export type ReframeRequest = {
@@ -180,6 +184,7 @@ export const api = {
   upscale: (key: WrappedKey, u: UpscaleRequest) => post<Started>("/api/upscale", { ...u, key }),
   animate: (key: WrappedKey, a: AnimateRequest) => post<Started>("/api/animate", { ...a, key }),
   enhance: (key: WrappedKey, e: EnhanceRequest) => post<Started>("/api/enhance", { ...e, key }),
+  extend: (key: WrappedKey, e: ExtendRequest) => post<Started>("/api/extend", { ...e, key }),
   reframe: (key: WrappedKey, r: ReframeRequest) => post<Started>("/api/reframe", { ...r, key }),
   inpaint: (key: WrappedKey, i: InpaintRequest) => post<Started>("/api/inpaint", { ...i, key }),
   /** One person's fitted body as depth, by their face's box (none: whoever is likeliest): what dressing holds to. */
