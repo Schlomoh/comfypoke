@@ -1,7 +1,7 @@
 // Continue: a part made to go with a finished clip, in one clip with it. What happens in it, on which side, how long, what it
 // ends on or begins with there, and which picture it is reminded with of who is in it.
 import { useAtom, useAtomValue, useStore } from "jotai";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Locked } from "@/data/api";
 import { useLoraNotes } from "@/data/db/lora-notes";
@@ -44,10 +44,11 @@ type PickedProps = {
   note: string;
   offer?: (r: Render) => boolean;
   onPick: (id: string | null) => void;
+  children?: ReactNode; // more ways to one
 };
 
 /** A picture or a clip that was picked, or the ways to one. */
-function Picked({ label, picked, note, offer, onPick }: PickedProps) {
+function Picked({ label, picked, note, offer, onPick, children }: PickedProps) {
   const url = useThumb(picked?.id ?? "");
   return (
     <div className="flex flex-col gap-1.5">
@@ -63,7 +64,10 @@ function Picked({ label, picked, note, offer, onPick }: PickedProps) {
           </Button>
         </div>
       ) : (
-        <ImageSource title={label} onPick={onPick} offer={offer} />
+        <div className="flex flex-wrap gap-2">
+          {children}
+          <ImageSource title={label} onPick={onPick} offer={offer} />
+        </div>
       )}
     </div>
   );
@@ -97,7 +101,7 @@ function Body({ clip, video, onClose }: { clip: Clipped; video: Offered; onClose
     ? { first: other, last: clip, reminder }
     : { first: clip, last: other, reminder };
   const { own, ...how } = samplingOf(clip, video, catalog.loras, !!reminder);
-  const total = lengthWith([clip.video, ...(other?.video ? [other.video] : [])], seconds, video.extend);
+  const total = lengthWith([clip, ...(other?.video ? [other] : [])], seconds, video.extend);
   const tooLong = total > video.extend.longest;
   const time = firstGuess(seconds, how.steps, clip);
   const cost = gpu ? ` · $${((time * gpu.rate_per_hour) / 3600).toFixed(2)}` : "";
@@ -162,7 +166,9 @@ function Body({ clip, video, onClose }: { clip: Clipped; video: Offered; onClose
           picked={reminder}
           note="A picture the face, hair and clothes are kept by."
           onPick={setReminder}
-        />
+        >
+          <Button onClick={() => setReminder(clip.id)}>The clip's first frame</Button>
+        </Picked>
       ) : (
         <Note>
           The model takes no picture to keep the face by: who is turned away where the part starts can come

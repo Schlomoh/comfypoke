@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
+import { clipBefore } from "@/domain/library/extend";
 import { isPicture, pictureBehind, type Render } from "@/domain/library/render";
 import { BestButton } from "@/features/library/best-button";
 import { saveImage } from "@/features/library/files";
@@ -143,11 +144,12 @@ function ClipActions({ render, className }: { render: Render; className?: string
   const space = useSpace();
   const { video } = useCatalog().catalog;
   const goOn = useSetAtom(continueAtom);
+  const goes = !!clipBefore(render, useAtomValue(rendersAtom) ?? []); // not once the clip an enhanced one was made of is gone
   return (
     <>
       <BestButton render={render} className="w-12 shrink-0" />
       {video?.enhance && !render.enhance && <EnhanceConfirm render={render} className={className} />}
-      {video?.extend && (
+      {video?.extend && goes && (
         <Button
           className={className}
           onClick={() => goOn(render.id)}

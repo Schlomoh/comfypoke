@@ -339,6 +339,11 @@ def test_the_route_makes_a_part_beside_what_is_sent():
     assert _of(s["graph"], "MiniMaxH3ImageToVideo")[0]["length"] == graphs.LENGTHS[8]
     r, s = post({**good, "reference": png, "unet": graphs.REF})
     assert r.status_code == 200 and _of(s["graph"], "MiniMaxH3ReferenceToVideo"), r.text
+    for more, ends, picture in (({}, [True], None), ({"last": png}, [True], "last_frame"), ({"clip": None, "next": b}, [False], None),
+                                ({"clip": None, "image": png, "next": b}, [False], "first_frame"), ({"next": b}, [True, False], None)):
+        g = post({**good, **more})[1]["graph"]
+        assert [n["end"] for n in _of(g, "StudioVideoEdge")] == ends and [not n["keep_next"] for n in _of(g, "StudioVideoJoin")] == ends, more
+        assert {"first_frame", "last_frame"} & set(_of(g, "MiniMaxH3ImageToVideo")[0]) == ({picture} if picture else set()), more
     for more, joins in (({"last": png}, 1), ({"clip": None, "image": png, "next": b}, 1), ({"next": b}, 2)):
         r, s = post({**good, **more})
         assert r.status_code == 200 and len(_of(s["graph"], "StudioVideoJoin")) == joins, r.text

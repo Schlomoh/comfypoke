@@ -22,9 +22,13 @@ export function clipBefore(r: Render, all: readonly Render[]) {
 export const canMeet = (clip: Render, r: Render) =>
   isPicture(r) || (r.id !== clip.id && !r.enhance && r.width === clip.width && r.height === clip.height);
 
-/** How long the clips get with a part of `seconds`: it draws the edge of each again, which is cut off. */
-export const lengthWith = (clips: readonly Clip[], seconds: number, { lengths, overlap }: Extend) =>
-  clips.reduce((sum, c) => sum + c.seconds - overlap, lengths[seconds] ?? 0);
+/** How long the clips get with a part of `seconds`: it draws the edge of each again, which is cut off. A clip made in one go is
+ * recorded by its nominal seconds, a joined one by its real ones. */
+export const lengthWith = (clips: readonly Render[], seconds: number, { lengths, overlap }: Extend) =>
+  clips.reduce((sum, { video, continued }) => {
+    const said = video?.seconds ?? 0;
+    return sum + (continued ? said : (lengths[said] ?? said)) - overlap;
+  }, lengths[seconds] ?? 0);
 
 /** The clip's checkpoint, or its last part's, while it is on the volume. */
 export const checkpointOf = (r: Render, video: VideoModel) =>
@@ -59,7 +63,9 @@ export function samplingOf(r: Render, video: VideoModel, there: readonly string[
 }
 
 const heard = (script: string | undefined, field: string) =>
-  new RegExp(`${field}:\\s*([^]*?)\\s*(?:\\n\\n|$)`).exec(script ?? "")?.[1];
+  new RegExp(`${field}:\\s*([^]*?)\\s*(?:\\n\\n|\\n\\s*(?:overall_soundscape|non_diegetic_music):|$)`).exec(
+    script ?? "",
+  )?.[1];
 
 /** What the part has on each side, and the picture it is reminded with of who is in it: H3 sees only the clip's last second, and
  * who is turned away then comes back as somebody else. */

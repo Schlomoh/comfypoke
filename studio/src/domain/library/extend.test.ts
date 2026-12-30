@@ -54,8 +54,10 @@ describe("the clip a part goes with", () => {
     expect(clipBefore(picture, [picture])).toBeUndefined();
   });
   it("gets longer by less than the part is made at, and less again between two", () => {
-    expect(lengthWith([video], 8, extend)).toBeCloseTo(5 + 8 - 0.92);
-    expect(lengthWith([video, video], 8, extend)).toBeCloseTo(10 + 8 - 2 * 0.92);
+    expect(lengthWith([clip], 8, extend)).toBeCloseTo(5.17 + 8 - 0.92);
+    expect(lengthWith([clip, clip], 8, extend)).toBeCloseTo(2 * 5.17 + 8 - 2 * 0.92);
+    const joined = { ...clip, video: { ...video, seconds: 10 }, continued: [] }; // ten, not the 10.13 of one made in one go
+    expect(lengthWith([joined], 8, extend)).toBeCloseTo(10 + 8 - 0.92);
   });
   it("can meet any picture, and another clip of its size", () => {
     expect(canMeet(clip, picture)).toBe(true);
@@ -135,6 +137,10 @@ describe("what H3 reads of a part", () => {
   it("finds the sound in a script from references too, and does without", () => {
     const refs = "summary:\nx\n\noverall_soundscape:\nWind.\n\nnon_diegetic_music:\nN/A";
     expect(scriptOf({ ...video, script: refs }, "x", {}, [])).toContain("overall_soundscape: Wind.\n\n");
+    const close = "overall_soundscape: Rain.\nnon_diegetic_music: Piano.";
+    expect(scriptOf({ ...video, script: close }, "x", {}, [])).toContain(
+      "Rain.\n\nnon_diegetic_music: Piano.",
+    );
     expect(scriptOf({ seconds: 5 }, "x", {}, [])).toMatch(/Natural ambient.*\n\nnon_diegetic_music: N\/A$/);
   });
 });
