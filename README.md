@@ -241,7 +241,7 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   at about a megapixel, a few seconds of GPU each; Upscale makes it bigger. Cutting alone needs no GPU.
 - "A clip's start and end", in Reframe or from the image a clip starts from, puts two frames on one picture and makes both.
   The next clip then goes from the one to the other, with the camera move the frames show (closer pushes in, wider pulls out,
-  beside pans) unless one is picked, and what is different at the end in Motion.
+  beside pans) unless one is picked, and what is different at the end under What happens.
 - Upscale runs SeedVR2 7B, workflow 03's one-step restorer, to 2, 4 or 8 MP. With a touch-up
   prompt, the image's own model first redraws it lightly at its size (the words added to its
   prompt, strength 0.05 to 0.8), then SeedVR2 upscales the result. Settings are in the Model
@@ -250,9 +250,9 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   deleting the source deletes its upscales too. The phone sends the image with the request
   (`comfy_nodes/studio_image` decodes it), so nothing touches the io volume.
 - Image / Video, beside the run line, switches what Generate makes. A clip (MiniMax H3, 5, 8 or 10 s at about 768p, with
-  sound) starts from an image, with Animate (or A) on any of them, or from words. Motion, Speech, Sound and Music are rows of
-  their own; or from References: up to nine images it takes a person, an outfit, a place, an object or a style from, in a
-  new shot, the face photos of the cast among them. From an image the people and the scene are not written, as the picture shows them. A line of speech is who, how
+  sound) starts from an image, with Animate (or A) on any of them, from words, or from References: up to nine images it takes a person, an outfit, a place, an object or a style from, in a
+  new shot, the face photos of the cast among them. The prompt is one list: what happens, who is there with the pictures of
+  them, the place and look, the camera with its move, and what is heard. From an image the people and the scene are not written, as the picture shows them. A line of speech is who, how
   and the words: `the woman, softly: I missed this.` What H3 reads is shown under the rows word for word, and "write by
   hand" lets you change all of it, for a cut or anything the rows do not say. Clips have their own checkpoint, LoRAs,
   turbo, steps and sampler (Look), length and seeds, at most four at once. Fast takes about a minute for 5 s of a square clip on the L40S, Best about two

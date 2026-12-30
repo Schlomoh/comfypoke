@@ -94,7 +94,7 @@ export function useReframe() {
       store.set(recipeAtom, made);
       store.set(viewerAtom, null);
       store.set(tabAtom, "prompt");
-      notify("The next clip goes from the one to the other: see Motion for how", {
+      notify("The next clip goes from the one to the other: see What happens for how", {
         action: {
           label: "Undo",
           run: () => {

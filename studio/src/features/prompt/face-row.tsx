@@ -27,7 +27,7 @@ function note(person: Person, recipe: Recipe, family: string | undefined) {
     if (recipe.video.referenced)
       return person.face
         ? "A reference of the clip, by itself."
-        : "With a face photo, the clip shows this face. Or add an image of them under Starts from.";
+        : "With a face photo, the clip shows this face. Or add a picture of them below.";
     return person.face && "A clip from words leaves it out. Start from References to use it.";
   }
   if (family && !FACE_FAMILIES.includes(family))

@@ -67,13 +67,14 @@ function useSummary(person: Person) {
     .join(" · ");
 }
 
-export function PersonSetup({ person }: { person: Person }) {
+/** `face`: whether the face photo is in here, and not among the person's pictures (references.tsx). */
+export function PersonSetup({ person, face = true }: { person: Person; face?: boolean }) {
   const recipe = useAtomValue(recipeAtom);
   const [open, setOpen] = useAtom(setupOpenAtom);
   return (
     <Disclosure summary={useSummary(person)} open={open} onToggle={setOpen}>
       <GenderPicker person={person} />
-      <FaceRow key={person.id} person={person} />
+      {face && <FaceRow key={person.id} person={person} />}
       {person.savedId && <CharacterLoras person={person} />}
       {(recipe.cast.length > 1 || amongOthers(recipe)) && (
         <Placement person={person} others={amongOthers(recipe)} />
