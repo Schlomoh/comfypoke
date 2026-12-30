@@ -56,6 +56,13 @@ the app lives and why it works the way it does.
   (`camera-move.ts`) are in the words of MiniMax's guide.
 - Enhance (`/api/enhance`, `graphs/enhance.py`) sends the MP4 sealed, as an image is. It doubles, then sharpens. An enhanced
   clip is recorded through `upscaleOf` with `Render.enhance`, and goes when the clip it came from is deleted.
+- Continue (`/api/extend`, `graphs.part`, `domain/library/extend.ts`) sends a clip's MP4 the same way. A part meets a clip in its
+  last or first 22 frames (`EDGE`, 17k + 5) and their sound, which H3 gets as a guide (`MiniMaxH3AddGuide`) and draws again;
+  `StudioVideoJoin` cuts the repeat off. H3 draws the guided frames brighter by a varying amount and slightly off in place, so
+  the node blends the last 4 and eases the colors over 24 (`_seam`): a plain cut flashes. A reminder (`reference`) makes it the
+  graph from references, whose <Picture 1> is then that picture. The longer clip has all of it, so it stays when the one before
+  is deleted; its record is the first clip's, each part with its own settings in `Render.continued`. An enhanced clip goes on
+  from the one before Enhance, whose size and speed are H3's.
 - A clip's later shots (`video.shots`, `domain/recipe/shots.ts`) become H3's timed cuts; the first shot is the rows', speech
   included. `endOf` says whether it ends on an image, whose line with the clip's real length the server writes
   (`graphs.both_frames`); an end can be picked before its start (`endWaiting`).

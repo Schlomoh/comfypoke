@@ -1,10 +1,12 @@
-// Going on with a finished clip (features/library/continue-sheet.tsx): from which clip, sampled how, how long it gets, and what
-// H3 is told of the next part. The server draws the part from the clip's last frames and joins the two (graphs.extend).
-import type { Clip, Render } from "@/domain/library/render";
+// A part made to go with a finished clip (features/library/continue-sheet.tsx): with which clip, sampled how, how long all of it
+// gets, and what H3 is told. The server draws the part from where it meets the clips and joins them (graphs.part).
+import { isPicture, type Clip, type Render } from "@/domain/library/render";
 import type { VideoModel } from "@/domain/looks/catalog";
 import { cap, verbatim } from "@/domain/recipe/compose";
 
-/** The clip a part goes after: one made sharper or smoother goes on from the clip it was made of, as H3 drew that. */
+type Extend = NonNullable<VideoModel["extend"]>;
+
+/** The clip a part goes with: of one made sharper or smoother the clip it was made of, as H3 drew that. */
 export function clipBefore(r: Render, all: readonly Render[]) {
   const seen = new Set<string>();
   let at: Render | undefined = r;
@@ -16,24 +18,33 @@ export function clipBefore(r: Render, all: readonly Render[]) {
   return at?.video && !at.enhance ? at : undefined;
 }
 
-/** How long a clip gets with a part of `seconds`: less than both, as the part begins with the clip's last frames again. */
-export const lengthWith = (clip: Clip, seconds: number, { adds }: NonNullable<VideoModel["extend"]>) =>
-  clip.seconds + (adds[seconds] ?? 0);
+/** Whether a part can have `r` on its other side: any picture, which is cut to the clip's shape, or another clip of its size. */
+export const canMeet = (clip: Render, r: Render) =>
+  isPicture(r) || (r.id !== clip.id && !r.enhance && r.width === clip.width && r.height === clip.height);
 
-/** What the part is sampled with: what the clip was, LoRAs included. `own` is false when its checkpoint is gone or draws only
- * from references: then the deploy's own, without the LoRAs, which were made to go with the other. `there`: the LoRAs on the
- * volume, as one may be gone. */
-export function samplingOf(r: Render, video: VideoModel, there: readonly string[]) {
-  const { turbo, quality, sampler, scheduler } = r.video ?? {};
-  if (video.models.some((m) => m.file === r.unet && m.frames))
+/** How long the clips get with a part of `seconds`: it draws the edge of each again, which is cut off. */
+export const lengthWith = (clips: readonly Clip[], seconds: number, { lengths, overlap }: Extend) =>
+  clips.reduce((sum, c) => sum + c.seconds - overlap, lengths[seconds] ?? 0);
+
+/** The clip's checkpoint, or its last part's, while it is on the volume. */
+export const checkpointOf = (r: Render, video: VideoModel) =>
+  video.models.find((m) => m.file === (r.continued?.at(-1) ?? r).unet);
+
+/** What the part is sampled with: what the clip was, or its last part, LoRAs included. `own` is false when that checkpoint is
+ * gone or cannot do it: one that draws from references has to be `reminded` with a picture, and any other cannot be. Then it is
+ * the deploy's own, without the LoRAs, which were made to go with the other. `there`: the LoRAs on the volume, as one may be gone. */
+export function samplingOf(r: Render, video: VideoModel, there: readonly string[], reminded: boolean) {
+  const last = r.continued?.at(-1) ?? r;
+  const { turbo, quality, sampler, scheduler } = last.video ?? {};
+  if (checkpointOf(r, video)?.[reminded ? "references" : "frames"])
     return {
       own: true,
-      unet: r.unet,
-      steps: r.steps,
+      unet: last.unet,
+      steps: last.steps,
       turbo: turbo ?? quality !== "best", // the first clips kept only the quality's name
       sampler: sampler ?? video.samplers[0],
       scheduler: scheduler ?? video.schedulers[0],
-      loras: r.loras.filter((l) => there.includes(l.name)),
+      loras: last.loras.filter((l) => there.includes(l.name)),
     };
   const usual = video.qualities.find((q) => q.turbo) ?? video.qualities[0];
   return {
@@ -50,16 +61,40 @@ export function samplingOf(r: Render, video: VideoModel, there: readonly string[
 const heard = (script: string | undefined, field: string) =>
   new RegExp(`${field}:\\s*([^]*?)\\s*(?:\\n\\n|$)`).exec(script ?? "")?.[1];
 
-/** What H3 reads of the part: that it is the same shot, what happens in it, and what is heard as it was. `lead`: the LoRAs'
- * trigger words. */
-export function scriptAfter(clip: Clip, text: string, lead: readonly string[]) {
+/** What the part has on each side, and the picture it is reminded with of who is in it: H3 sees only the clip's last second, and
+ * who is turned away then comes back as somebody else. */
+export type Sides = { first?: Render; last?: Render; reminder?: Render };
+
+/** What H3 reads of the part: that it is one shot with what it meets, what happens in it, and the clip's sound. `lead`: the
+ * LoRAs' trigger words. <Picture 1> is the reminder, or else the picture on a side, whose line at the start the server writes. */
+export function scriptOf(
+  clip: Clip,
+  text: string,
+  { first, last, reminder }: Sides,
+  lead: readonly string[],
+) {
+  const said = cap(verbatim(text));
+  const from = !reminder && first && isPicture(first);
+  const to = !reminder && last && isPicture(last);
   const words = [
     ...lead.map((t) => `${verbatim(t)}.`),
-    "The same shot goes on without a cut, with the same people, clothes, place and light.",
-    `${cap(verbatim(text))}.`,
+    from ? "The scene shown in <Picture 1> continues." : "",
+    `${first?.video ? "The same shot goes on" : "One shot"} without a cut, with the same people, clothes, place and light.`,
+    reminder ? "It shows <Subject 1>." : "",
+    said && `${said}.`,
+    to ? "By the end it arrives at the scene shown in <Picture 1>." : "",
   ];
+  const shot = `[Shot 1] ${words.filter(Boolean).join(" ")}`;
+  const described = reminder
+    ? [
+        "subject_definitions:\n<Subject 1> is whoever is seen in <Picture 1>.",
+        `summary:\n[reference generation] The target video shows <Subject 1>.${said && ` ${said}.`}`,
+        "retention_analysis:\n<Subject 1> (appears in [Shot 1]): fully_preserved - the face, hair and clothes are retained.",
+        `detailed_description:\n${shot}`,
+      ]
+    : [`integrated_multimodal_description: ${shot}`];
   return [
-    `integrated_multimodal_description: [Shot 1] ${words.join(" ")}`,
+    ...described,
     `overall_soundscape: ${heard(clip.script, "overall_soundscape") || "Natural ambient sound that fits the scene."}`,
     `non_diegetic_music: ${heard(clip.script, "non_diegetic_music") || "N/A"}`,
   ].join("\n\n");

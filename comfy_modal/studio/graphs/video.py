@@ -108,23 +108,52 @@ def _sent(g: G, frames: Ref, sound: Ref | list) -> dict:
     return g.prompt()
 
 
-# A clip gone on from: H3 is given its last frames and their sound as a guide at the start of the next part, draws those again
-# and carries on with the movement. A guide clip is 17k + 5 frames; the repeat is cut off, so a part adds that much less.
-TAIL = 22
+# A part made to go with finished clips: after one, before one, or between two. H3 is given the clip's frames and their sound at the
+# side where they meet as a guide (MiniMaxH3AddGuide), draws those again and with them the movement. The repeat is cut off, so a
+# part adds that much less for each clip it meets. A guide clip is 17k + 5 frames.
+EDGE = 22
 LONGEST = 30  # seconds in all: about 10 MB at CRF, and 9 GB of frames in the worker's memory
-ADDS = {seconds: (frames - TAIL) / FPS for seconds, frames in LENGTHS.items()}
+LAST_FRAME = "How the reference pictures align with the target video \u2014 Picture 1 (from Shot 1) aligns with the {end:.2f}-second mark of the target video."
 
 
-def extend(clip_b64: str, script: str, width: int, height: int, seconds: int, seed: int, loras: list[tuple[str, float]], run: Run = Run()) -> dict:
-    """The clip with a part of `seconds` (ADDS says how much longer it gets) after it, as one. `width` and `height` are the clip's own.
+class Stop(NamedTuple):
+    """What a part begins or ends on: a finished clip, or a picture."""
+    b64: str
+    clip: bool
+
+
+def part(script: str, width: int, height: int, seconds: int, seed: int, loras: list[tuple[str, float]], run: Run = Run(),
+         before: Stop | None = None, after: Stop | None = None, reminder: str | None = None) -> dict:
+    """A part of `seconds`, joined to the clips among `before` and `after` as one. `width` and `height` are those clips' own.
     All of it is encoded again: at CRF three rounds of that cost 0.004 of SSIM, where joining the streams would depend on how
-    the older part was encoded."""
+    the older clip was encoded. H3 sees only the edge of a clip: who is turned away there comes back as somebody else. `reminder` is
+    a picture of them, <Picture 1> to the script, for a checkpoint that takes references (`run.unet`)."""
     g = G()
-    model, clip, vae = _loaded(g, run, loras, TURBO)
-    before, sound_vae = g.add("StudioVideoBase64", data=clip_b64, stage="loading"), _sound_vae(g)
-    scene = g.add("MiniMaxH3ImageToVideo", clip=clip, vae=vae, prompt=script, width=width, height=height, length=LENGTHS[seconds], stage="encoding")
-    tail = g.add("StudioVideoTail", images=before, audio=before.out(1), frames=TAIL, fps=float(FPS))
-    guided = g.add("MiniMaxH3AddGuide", positive=scene, vae=vae, audio_vae=sound_vae, latent=scene.out(1), image=tail, audio=tail.out(1), frame_idx=0, stage="encoding")
+    model, clip, vae = _loaded(g, run, loras, REF_TURBO if reminder else TURBO)
+    sound_vae, length = _sound_vae(g), LENGTHS[seconds]
+    pictures = {name: g.add("ImageScale", image=_image(g, stop.b64), upscale_method="lanczos", width=width, height=height, crop="center")
+                for name, stop in (("first_frame", before), ("last_frame", after)) if stop and not stop.clip}
+    scene = dict(clip=clip, vae=vae, width=width, height=height, length=length, stage="encoding")
+    line = {"first_frame": FIRST_FRAME, "last_frame": LAST_FRAME.format(end=length / FPS)}
+    if reminder:  # this node has no frames of its own: a picture is pinned as the clips are
+        scene = g.add("MiniMaxH3ReferenceToVideo", {"ref_images.ref_image_0": _image(g, reminder)}, ref_image_size="match", prompt=script, **scene)
+    else:
+        scene = g.add("MiniMaxH3ImageToVideo", prompt="\n\n".join([*(line[name] for name in pictures), script]), **scene, **pictures)
+    guided, met = scene, {}
+    for name, picture in pictures.items() if reminder else ():
+        guided = g.add("MiniMaxH3AddGuide", positive=guided, vae=vae, latent=scene.out(1), image=picture,
+                       frame_idx=0 if name == "first_frame" else length - 1, stage="encoding")
+    for end, stop in ((True, before), (False, after)):  # the end of the clip before, the beginning of the one after
+        if stop and stop.clip:
+            met[end] = whole = g.add("StudioVideoBase64", data=stop.b64, stage="loading")
+            edge = g.add("StudioVideoEdge", images=whole, audio=whole.out(1), end=end, frames=EDGE, fps=float(FPS))
+            guided = g.add("MiniMaxH3AddGuide", positive=guided, vae=vae, audio_vae=sound_vae, latent=scene.out(1), image=edge, audio=edge.out(1),
+                           frame_idx=0 if end else length - EDGE, stage="encoding")
     frames, sound = _sampled(g, model, guided, scene.out(1), run, seed, vae, sound_vae)
-    joined = g.add("StudioVideoJoin", images=before, audio=before.out(1), next_images=frames, next_audio=sound, overlap=TAIL, fps=float(FPS), stage="saving")
-    return _sent(g, joined, joined.out(1))
+    for end, whole in met.items():
+        (one, one_sound), (two, two_sound) = [(whole, whole.out(1)), (frames, sound)][:: 1 if end else -1]
+        # H3 draws the repeat a little brighter and off in place: the node eases the one into the other
+        frames = g.add("StudioVideoJoin", images=one, audio=one_sound, next_images=two, next_audio=two_sound, keep_next=not end, overlap=EDGE,
+                       fps=float(FPS), stage="saving")
+        sound = frames.out(1)
+    return _sent(g, frames, sound)

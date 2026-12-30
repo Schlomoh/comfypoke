@@ -170,6 +170,11 @@ GPU worker directly, so the ComfyUI GUI container stays asleep. Unlock it once w
   seconds on a warm GPU); left in the box it is sent as it is. It only uses your words, and says which found no place.
 - Enhance, on a finished clip: 1080p, 48 frames a second, or both, as a clip beside it. RTX Video Super Resolution and RIFE;
   about 15 s of GPU for 5 s. It adds crispness, not realism: that comes from the steps, the prompt and the LoRAs.
+- Continue, on a finished clip: a part made to go after it or before it, joined to it as a longer clip beside it, up to 30 s. Say
+  what happens in it. It can also end on (or start from) a picture, or another clip of the same size, so that clips and pictures
+  chain into one. H3 draws the part from the second where it meets the clip, so movement and sound carry over, and a 5 s part
+  adds about 4. That second is all it sees: with a checkpoint that takes references, a picture of who is in it (the clip's first
+  frame, unless you pick another) keeps the face when somebody turns away and back.
 - A clip can cut to a second and third shot (what happens, how close, how long), or, starting from an image, end on another
   one. Not both: H3 draws one path from the first frame to the last. "End a clip on this" in an image's ⋯ picks the end,
   before or after the start; "turn round" swaps the two.

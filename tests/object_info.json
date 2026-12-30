@@ -2744,6 +2744,48 @@
    "AUDIO"
   ]
  },
+ "StudioVideoEdge": {
+  "input": {
+   "required": {
+    "audio": [
+     "AUDIO"
+    ],
+    "end": [
+     "BOOLEAN",
+     {
+      "default": true
+     }
+    ],
+    "fps": [
+     "FLOAT",
+     {
+      "default": 24.0,
+      "max": 120.0,
+      "min": 1.0
+     }
+    ],
+    "frames": [
+     "INT",
+     {
+      "default": 22,
+      "max": 3600,
+      "min": 1
+     }
+    ],
+    "images": [
+     "IMAGE"
+    ]
+   }
+  },
+  "output": [
+   "IMAGE",
+   "AUDIO"
+  ],
+  "output_name": [
+   "IMAGE",
+   "AUDIO"
+  ]
+ },
  "StudioVideoJoin": {
   "input": {
    "required": {
@@ -2760,6 +2802,12 @@
     ],
     "images": [
      "IMAGE"
+    ],
+    "keep_next": [
+     "BOOLEAN",
+     {
+      "default": false
+     }
     ],
     "next_audio": [
      "AUDIO"
@@ -2850,42 +2898,6 @@
   ],
   "output_name": [
    "IMAGE"
-  ]
- },
- "StudioVideoTail": {
-  "input": {
-   "required": {
-    "audio": [
-     "AUDIO"
-    ],
-    "fps": [
-     "FLOAT",
-     {
-      "default": 24.0,
-      "max": 120.0,
-      "min": 1.0
-     }
-    ],
-    "frames": [
-     "INT",
-     {
-      "default": 22,
-      "max": 3600,
-      "min": 1
-     }
-    ],
-    "images": [
-     "IMAGE"
-    ]
-   }
-  },
-  "output": [
-   "IMAGE",
-   "AUDIO"
-  ],
-  "output_name": [
-   "IMAGE",
-   "AUDIO"
   ]
  },
  "TextEncodeKrea2OstrisEdit": {

@@ -6,10 +6,10 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { loadImage, loadVideo, updateRender } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
-import { extension, shortName } from "@/domain/format";
+import { extension, partRow, shortName } from "@/domain/format";
 import { byId, pathName } from "@/domain/library/albums";
 import { parameters } from "@/domain/library/png";
-import { enhancedSaid, isPicture, type Render } from "@/domain/library/render";
+import { clipSaid, enhancedSaid, isPicture, type Render } from "@/domain/library/render";
 import { FaceMatch } from "@/features/viewer/face-match";
 import { Linked } from "@/features/viewer/linked";
 import { useAlbumActions } from "@/state/albums";
@@ -106,7 +106,7 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
   const clip = render.video;
   if (clip)
     rows.push(
-      ["Length", `${clip.seconds} s`],
+      ["Length", clipSaid(clip)],
       ...(clip.sampler
         ? ([
             ["Turbo LoRA", clip.turbo ? "on" : "off"],
@@ -144,7 +144,7 @@ function facts(render: Render, bytes?: number): [string, ReactNode][] {
       "Upscale",
       `SeedVR2 ${u.megapixels} MP${u.prompt ? ` · touch-up "${u.prompt}" at ${u.denoise}` : ""}`,
     ]);
-  for (const p of render.continued ?? []) rows.push(["Continued", `${p.text} · ${p.seconds} s`]);
+  for (const p of render.continued ?? []) rows.push(partRow(p));
   if (render.enhance) rows.push(["Enhanced", enhancedSaid(render.enhance)]);
   return rows;
 }

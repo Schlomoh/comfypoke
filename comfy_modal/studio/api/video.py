@@ -26,8 +26,8 @@ def offered(checkpoints: list[str] = (), loras: list[str] = ()) -> dict | None:
     return {"id": graphs.VIDEO_FAMILY, "label": "MiniMax H3", "unet": graphs.H3, "seconds": list(graphs.LENGTHS), "first_frame": graphs.FIRST_FRAME, "both_frames": {s: graphs.both_frames(s) for s in graphs.LENGTHS},
             "models": [{"file": f, "verified": f in own, "turbo": "turbo" in f.lower(), **config.h3_modes(f)} for f in files],
             "loras": [f for f in loras if config.is_h3(f)], "samplers": list(graphs.SAMPLERS), "schedulers": list(graphs.SCHEDULERS),
-            "references": {"unet": graphs.REF, "max": graphs.MAX_REFERENCES} if _references() else None, "max_steps": graphs.MAX_STEPS, "enhance": True,
-            "extend": {"adds": graphs.ADDS, "longest": graphs.LONGEST}, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
+            "references": {"unet": graphs.REF, "max": graphs.MAX_REFERENCES} if _references() else None, "max_steps": graphs.MAX_STEPS, "enhance": True, "enhance_both": graphs.BOTH_UP_TO,
+            "extend": {"lengths": {n: frames / graphs.FPS for n, frames in graphs.LENGTHS.items()}, "overlap": graphs.EDGE / graphs.FPS, "longest": graphs.LONGEST}, "qualities": [{"id": k, **q} for k, q in graphs.QUALITY.items()]}
 
 
 def _run(body: dict, references: bool) -> graphs.Run:
@@ -110,25 +110,38 @@ async def enhance(request: Request):
     w, h = images.png_size(body, "clip")
     if not (64 <= w <= 4096 and 64 <= h <= 4096):
         raise HTTPException(400, "a clip to enhance is 64 to 4096 on a side")
+    if sharper and smoother and isinstance(body.get("seconds"), (int, float)) and body["seconds"] > graphs.BOTH_UP_TO:
+        raise HTTPException(400, f"sharper and smoother at once goes up to {graphs.BOTH_UP_TO} seconds: pick one")
     w, h = graphs.enhanced(w, h) if sharper else (w, h)
     params = {"kind": "enhance", "unet": "enhance", "family": "enhance", "prompt": "", "negative": "", "width": w, "height": h, "steps": 1,
               "cfg": 1.0, "seed": 0, "loras": [], "video": {"seconds": body.get("seconds")}}
     return start(body, params, graphs.enhance(clip, w, h, sharper, smoother))
 
 
+def _stop(body: dict, clip: str, picture: str) -> graphs.Stop | None:
+    if body.get(clip) and body.get(picture):
+        raise HTTPException(400, f"a part has the {clip} or the {picture} on one side, not both")
+    return graphs.Stop(str(body.get(clip) or body[picture]), bool(body.get(clip))) if body.get(clip) or body.get(picture) else None
+
+
 @router.post("/api/extend")
 async def extend(request: Request):
-    """A finished `clip` with another part of `seconds` after it, joined into one (graphs.extend). `script` is what happens in
-    that part; the rest as /api/animate, whose events it comes back as. How long the clip is already only the phone knows."""
+    """A part of `seconds` made to go with finished clips, and joined to them as one (graphs.part): after `clip`, before `next`, or
+    between the two; on the side without a clip it may begin on `image` or end on `last`. `reference` is a picture of who is in it. `script` is what happens in it; the
+    rest as /api/animate, whose events it comes back as. How long the clips are only the phone knows."""
     body = await images.body(request)
     if not offered():
         raise HTTPException(400, "this deploy has no video model")
-    clip, script = str(body.get("clip") or ""), inputs.text(body, "script")
-    if not clip or not script:
-        raise HTTPException(400, "send the clip and what happens next")
-    size = images.png_size(body, "clip")
+    before, after = _stop(body, "clip", "image"), _stop(body, "next", "last")
+    script, sizes = inputs.text(body, "script"), {images.png_size(body, name) for name in ("clip", "next") if body.get(name)}
+    if not sizes or not script:
+        raise HTTPException(400, "send a clip and what happens in the part")
+    if len(sizes) > 1:
+        raise HTTPException(400, "the two clips are not the same size")
+    [size] = sizes
     if not graphs.drawn_at(*size):
         raise HTTPException(400, "only a clip as H3 made it can go on: one made sharper is another size")
-    seconds, run, seed, loras = _seconds(body), _run(body, False), inputs.seed(body.get("seed")), inputs.loras(body.get("loras"))
+    reminder = str(body.get("reference") or "") or None
+    seconds, run, seed, loras = _seconds(body), _run(body, bool(reminder)), inputs.seed(body.get("seed")), inputs.loras(body.get("loras"))
     params = _params("extend", inputs.text(body, "prompt"), script, size, seconds, seed, loras, run)
-    return start(body, params, graphs.extend(clip, script, *size, seconds, seed, loras, run))
+    return start(body, params, graphs.part(script, *size, seconds, seed, loras, run, before, after, reminder))

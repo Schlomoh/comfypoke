@@ -41,8 +41,11 @@ export type Upscale = { megapixels: number; prompt: string; denoise: number }; /
 export type Enhance = { sharper: boolean; smoother: boolean };
 export const enhancedSaid = (e: Enhance) =>
   [e.sharper && "1080p", e.smoother && "48 fps"].filter(Boolean).join(" · ");
-/** A part a clip went on with: what was to happen in it, and how many seconds it was made at. */
-export type Part = { text: string; seconds: number };
+/** A part made to go with a clip, joined to it: what was to happen in it, how many seconds it was made at, and with what, which
+ * need not be the clip's own. */
+export type Part = Pick<Params, "unet" | "steps" | "loras" | "seed" | "video"> & Asked;
+/** `before`: it comes before the clip, not after. `other`: the image or clip on its other side. */
+export type Asked = { text: string; seconds: number; before?: boolean; other?: string };
 export const clipSaid = ({ seconds }: Clip) => `${Math.round(seconds)} s`;
 /** How a dressing holds the body still: its fitted mesh tight, loose, or not at all. */
 export type Hold = "tight" | "loose" | "off";
@@ -127,7 +130,7 @@ export type JobMeta = {
   upscale?: Upscale;
   enhance?: Enhance; // of the clip in `upscaleOf`
   continueOf?: Render;
-  part?: Part & { total: number }; // `total`: how long the clip in `continueOf` is with it
+  part?: Asked & { total: number }; // `total`: how long the clip in `continueOf` is with it
   editOf?: Render;
   edit?: Edit;
   reframeOf?: Render;

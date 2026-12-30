@@ -16,10 +16,17 @@ import { Note } from "@/ui/text";
 
 const PAGE = 60; // each tile is decrypted as it shows
 
-type PickerProps = { open: boolean; title: string; onClose: () => void; onPick: (r: Render) => void };
+type PickerProps = {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  onPick: (r: Render) => void;
+  offer?: (r: Render) => boolean;
+};
 
-export function LibraryPicker({ open, title, onClose, onPick }: PickerProps) {
-  const images = (useAtomValue(rendersAtom) ?? []).filter(isPicture);
+/** `offer`: what can be picked, pictures unless said. */
+export function LibraryPicker({ open, title, onClose, onPick, offer = isPicture }: PickerProps) {
+  const images = (useAtomValue(rendersAtom) ?? []).filter(offer);
   const [shown, setShown] = useState(PAGE);
   return (
     <Sheet open={open} onClose={onClose} title={title}>
@@ -50,9 +57,10 @@ type SourceProps = {
   onPick: (id: string) => void;
   /** Takes a photo from the device as it is; without it, the photo joins the library and is picked from there. */
   onPhoto?: (photo: File) => void;
+  offer?: PickerProps["offer"];
 };
 
-export function ImageSource({ title, onPick, onPhoto }: SourceProps) {
+export function ImageSource({ title, onPick, onPhoto, offer }: SourceProps) {
   const stage = useAtomValue(stageAtom).render;
   const space = useSpace();
   const [picking, setPicking] = useState(false);
@@ -84,6 +92,7 @@ export function ImageSource({ title, onPick, onPhoto }: SourceProps) {
         title={title}
         onClose={() => setPicking(false)}
         onPick={(r) => onPick(r.id)}
+        offer={offer}
       />
     </div>
   );

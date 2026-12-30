@@ -240,7 +240,7 @@ def test_the_route_enhances_a_clip_by_what_is_asked():
     r, s = post(good)
     assert r.status_code == 200 and (s["params"]["width"], s["params"]["height"]) == (1888, 1080), r.text
     assert (_of(s["graph"], "StudioVideoSharpen")[0]["width"], s["params"]["video"]) == (1888, {"seconds": 5})
-    for bad in ({"sharper": False}, {"sharper": "yes"}, {"clip": None}, {"clip": upload(5000, 768)}):
+    for bad in ({"sharper": False}, {"sharper": "yes"}, {"clip": None}, {"clip": upload(5000, 768)}, {"smoother": True, "seconds": 20}):
         r, s = post({**good, **bad})
         assert r.status_code == 400 and not s, bad
 
@@ -261,17 +261,60 @@ def test_a_black_clip_is_said_in_words():
     asyncio.run(main())
 
 
+CLIP, PICTURE = graphs.Stop("Y2xpcA==", True), graphs.Stop(IMG, False)
+
+
+def _part(before=None, after=None):
+    g = graphs.part("she walks off", 1024, 768, 5, 7, [], before=before, after=after)
+    assert seal.unlisted(g) == []
+    return g, _of(g, "StudioVideoJoin"), sorted(_of(g, "MiniMaxH3AddGuide"), key=lambda n: n["frame_idx"])
+
+
 def test_a_part_goes_on_from_the_clips_last_frames_and_is_joined_to_it():
-    g = graphs.extend(IMG, "she walks off", 1024, 768, 5, 7, [])
-    [tail], [guide], [joined] = _of(g, "StudioVideoTail"), _of(g, "MiniMaxH3AddGuide"), _of(g, "StudioVideoJoin")
-    assert tail["frames"] == joined["overlap"] == graphs.video.TAIL and tail["frames"] % 17 == 5  # else H3 crops the guide
-    assert guide["frame_idx"] == 0 and {g[guide[k][0]]["class_type"] for k in ("image", "audio")} == {"StudioVideoTail"}
+    g, [joined], [guide] = _part(CLIP)
+    [edge] = _of(g, "StudioVideoEdge")
+    assert edge["frames"] == joined["overlap"] == graphs.EDGE and edge["frames"] % 17 == 5  # else H3 crops the guide
+    assert edge["end"] and guide["frame_idx"] == 0 and {g[guide[k][0]]["class_type"] for k in ("image", "audio")} == {"StudioVideoEdge"}
     assert _links(g, "BasicGuider").count("MiniMaxH3AddGuide") == 1  # what is sampled is the guided one
     assert g[joined["images"][0]]["class_type"] == "StudioVideoBase64" and g[joined["next_images"][0]]["class_type"] == "VAEDecode"
     [out] = _of(g, "StudioVideoOutput")
-    assert {g[out[k][0]]["class_type"] for k in ("images", "audio")} == {"StudioVideoJoin"} and out["crf"] == graphs.video.CRF
-    assert not _of(g, "MiniMaxH3ImageToVideo")[0].get("first_frame") and seal.unlisted(g) == []
-    assert {s: round(a * 24) for s, a in graphs.ADDS.items()} == {5: 102, 8: 170, 10: 221}
+    assert not joined["keep_next"] and {g[out[k][0]]["class_type"] for k in ("images", "audio")} == {"StudioVideoJoin"} and out["crf"] == graphs.video.CRF
+    [scene] = _of(g, "MiniMaxH3ImageToVideo")
+    assert "first_frame" not in scene and "last_frame" not in scene and scene["prompt"] == "she walks off"
+
+
+def test_a_part_before_a_clip_ends_on_its_first_frames():
+    g, [joined], [guide] = _part(after=CLIP)
+    assert not _of(g, "StudioVideoEdge")[0]["end"] and guide["frame_idx"] + graphs.EDGE == graphs.LENGTHS[5]
+    assert joined["keep_next"] and g[joined["images"][0]]["class_type"] == "VAEDecode" and g[joined["next_images"][0]]["class_type"] == "StudioVideoBase64"
+
+
+def test_a_part_between_two_clips_meets_both():
+    g, joins, [first, last] = _part(CLIP, graphs.Stop("bmV4dA==", True))
+    assert (first["frame_idx"], last["frame_idx"]) == (0, graphs.LENGTHS[5] - graphs.EDGE)
+    assert g[last["positive"][0]]["class_type"] == "MiniMaxH3AddGuide"  # one guide after the other: both are sampled
+    [inner], [outer] = [j for j in joins if not j["keep_next"]], [j for j in joins if j["keep_next"]]
+    data = lambda link: g[link[0]]["inputs"].get("data")  # noqa: E731
+    assert data(inner["images"]) == CLIP.b64 and data(outer["next_images"]) == "bmV4dA==" and g[outer["images"][0]]["inputs"] == inner
+
+
+def test_a_picture_is_the_first_or_last_frame_and_said_so():
+    g, _, _ = _part(CLIP, PICTURE)
+    [scene] = _of(g, "MiniMaxH3ImageToVideo")
+    assert "last_frame" in scene and "first_frame" not in scene and "5.17-second mark" in scene["prompt"]
+    g, _, _ = _part(PICTURE, CLIP)
+    [scene] = _of(g, "MiniMaxH3ImageToVideo")
+    assert "first_frame" in scene and "last_frame" not in scene and scene["prompt"].startswith(graphs.FIRST_FRAME)
+
+
+def test_a_part_is_reminded_of_who_is_in_it():
+    g = graphs.part("she sits", 1024, 768, 5, 7, [], graphs.Run(graphs.REF), CLIP, PICTURE, "ZmFjZQ==")
+    [scene] = _of(g, "MiniMaxH3ReferenceToVideo")
+    assert g[scene["ref_images.ref_image_0"][0]]["inputs"]["data"] == "ZmFjZQ==" and scene["prompt"] == "she sits"
+    picture, clip = sorted(_of(g, "MiniMaxH3AddGuide"), key=lambda n: -n["frame_idx"])
+    assert picture["frame_idx"] == graphs.LENGTHS[5] - 1 and "audio" not in picture and clip["frame_idx"] == 0
+    assert g[_of(g, "BasicGuider")[0]["conditioning"][0]]["inputs"] == clip and g[clip["positive"][0]]["inputs"] == picture
+    assert graphs.REF_TURBO[0] in [n["lora_name"] for n in _of(g, "LoraLoaderModelOnly")] and seal.unlisted(g) == []
 
 
 def test_every_size_a_clip_is_made_at_can_go_on_and_a_sharper_one_not():
@@ -281,24 +324,32 @@ def test_every_size_a_clip_is_made_at_can_go_on_and_a_sharper_one_not():
     assert not graphs.drawn_at(1888, 1080) and not graphs.drawn_at(1080, 1080)
 
 
-def test_the_route_extends_a_clip():
+def test_the_route_makes_a_part_beside_what_is_sent():
     def post(body):
         started = {}
         with mock.patch("comfy_modal.studio.api.video.start", lambda b, p, g: started.update(params=p, graph=g) or {"id": "1"}):
             r = client().post("/api/extend", content=json.dumps({"key": {"key": "k", "kid": images.TRANSPORT_KID}, **body}),
                               headers={"Origin": SELF, "Content-Type": "application/json"})
         return r, started
-    good = {"clip": upload(1344, 768), "script": "she walks off", "prompt": "She walks off", "seconds": 8, "steps": 8, "turbo": True, "seed": 3}
+    a, b, png = upload(1344, 768), upload(1344, 768), upload(640, 480)
+    good = {"clip": a, "script": "she walks off", "prompt": "She walks off", "seconds": 8, "steps": 8, "turbo": True, "seed": 3}
     r, s = post(good)
     assert r.status_code == 200, r.text
     assert (s["params"]["kind"], s["params"]["family"], s["params"]["video"]["seconds"], s["params"]["width"]) == ("extend", "h3", 8, 1344)
     assert _of(s["graph"], "MiniMaxH3ImageToVideo")[0]["length"] == graphs.LENGTHS[8]
-    for bad in ({"clip": None}, {"script": " "}, {"seconds": 7}, {"clip": upload(1888, 1080)}, {"unet": graphs.REF}):
+    r, s = post({**good, "reference": png, "unet": graphs.REF})
+    assert r.status_code == 200 and _of(s["graph"], "MiniMaxH3ReferenceToVideo"), r.text
+    for more, joins in (({"last": png}, 1), ({"clip": None, "image": png, "next": b}, 1), ({"next": b}, 2)):
+        r, s = post({**good, **more})
+        assert r.status_code == 200 and len(_of(s["graph"], "StudioVideoJoin")) == joins, r.text
+    for bad in ({"clip": None}, {"clip": None, "image": png, "last": png}, {"image": png}, {"next": b, "last": png}, {"next": upload(768, 1344)},
+                {"script": " "}, {"seconds": 7}, {"clip": upload(1888, 1080)}, {"unet": graphs.REF}, {"reference": png, "unet": graphs.H3}):
         r, s = post({**good, **bad})
         assert r.status_code == 400 and not s, bad
 
 
-def test_the_app_knows_how_much_a_part_adds():
+def test_the_app_knows_how_long_a_part_is():
     with mock.patch("comfy_modal.studio.api.renders.uploads", mock.AsyncMock(return_value=[])):
-        said = client().get("/api/models").json()["video"]["extend"]
-    assert said == {"adds": {str(s): a for s, a in graphs.ADDS.items()}, "longest": graphs.LONGEST}
+        said = client().get("/api/models").json()["video"]
+    assert said["extend"]["lengths"]["5"] == 124 / 24 and said["extend"]["overlap"] == 22 / 24 and said["extend"]["longest"] == graphs.LONGEST
+    assert said["enhance_both"] == graphs.BOTH_UP_TO

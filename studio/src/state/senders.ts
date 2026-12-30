@@ -12,6 +12,7 @@ import { addPending } from "@/data/db/pending";
 import { loadImage, loadVideo } from "@/data/db/renders";
 import type { Space } from "@/data/db/space";
 import { imageRef, withImages, type Transport } from "@/data/images";
+import type { Sides } from "@/domain/library/extend";
 import type { Frame } from "@/domain/library/frame";
 import { wordsOf } from "@/domain/library/reframe";
 import type { Edit, Enhance, JobMeta, Render, Upscale } from "@/domain/library/render";
@@ -102,13 +103,35 @@ export function createSenders(space: Space, attach: Attach) {
     attach(res.id, true, r.id);
   };
 
-  /** A clip with another part after it (graphs.extend), a clip of its own beside this one. */
-  const extend = async (r: Render, e: Omit<ExtendRequest, "clip">, part: NonNullable<JobMeta["part"]>) => {
-    const clip = await loadVideo(space, r.id);
-    if (clip.size > CLIP_LIMIT) throw new Error("this clip is over 30 MB, more than can be sent");
-    const res = await withImages(space, async (t) =>
-      api.extend(t.wire, { ...e, clip: await imageRef(t, clip, r) }),
-    );
+  /** A part made to go with `r` and joined to it (graphs.part), a clip of its own beside it. */
+  const extend = async (
+    r: Render,
+    e: ExtendRequest,
+    { sides, part, signal }: { sides: Sides; part: NonNullable<JobMeta["part"]>; signal: AbortSignal },
+  ) => {
+    /** One side as the request names it, by whether a clip or a picture is there. */
+    const side = async (
+      t: Transport,
+      at: Render | undefined,
+      clip: "clip" | "next",
+      image: "image" | "last",
+    ) => {
+      if (!at) return {};
+      if (!at.video) return { [image]: await imageRef(t, await loadImage(space, at.id)) };
+      const mp4 = await loadVideo(space, at.id);
+      if (mp4.size > CLIP_LIMIT) throw new Error("a clip is over 30 MB, more than can be sent");
+      return { [clip]: await imageRef(t, mp4, at) };
+    };
+    const res = await withImages(space, async (t) => {
+      const ends = {
+        ...(await side(t, sides.first, "clip", "image")),
+        ...(await side(t, sides.last, "next", "last")),
+      };
+      const { reminder } = sides;
+      const reference = reminder && { reference: await imageRef(t, await loadImage(space, reminder.id)) };
+      signal.throwIfAborted(); // closed while it was sent: nothing is started
+      return api.extend(t.wire, { ...e, ...ends, ...reference });
+    });
     await addPending(space, res.id, { continueOf: r, part });
     attach(res.id, true, r.id);
   };

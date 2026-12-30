@@ -6,6 +6,7 @@ from .video import FPS
 
 RIFE = "rife_v4.26.safetensors"
 SHORT, LONG = 1080, 4096  # LONG: as far as StudioVideoSharpen goes
+BOTH_UP_TO = 12  # seconds: doubled and at 1080p, all frames in memory at once, 10 s take 21 GB and 28 s would take 59
 CRF = 18  # about 5 MB for 5 s of 1080p at 48 frames a second
 
 

@@ -14,18 +14,13 @@ function framedAnew(from: Render, { prompt, unet, steps, cfg, seed }: Params): P
 /** An upscale, an edit or a picture framed anew is a new image with its source's record, its own size, and a link back. */
 type Finished = { id: string; params: Params; seconds: number; size: { width: number; height: number } };
 
-/** A clip that went on: the record of the one before, with the part, and what that was made with. */
-function longer(from: Render, { total, ...part }: NonNullable<JobMeta["part"]>, made: Finished): Render {
+/** A clip with a part joined to it: the record of the clip, which is still how that was made, and with what the part was. */
+function longer(from: Render, { total, ...asked }: NonNullable<JobMeta["part"]>, made: Finished): Render {
   const { unet, steps, loras, seed, video } = made.params;
-  const own = recordOf(made, { upscaleOf: from });
   return {
-    ...own,
-    unet,
-    steps,
-    loras,
-    seed,
-    video: { ...from.video, ...video, script: from.video?.script, seconds: total },
-    continued: [...(from.continued ?? []), part],
+    ...recordOf(made, { upscaleOf: from }),
+    video: { ...from.video, seconds: total },
+    continued: [...(from.continued ?? []), { ...asked, unet, steps, loras, seed, video }],
   };
 }
 

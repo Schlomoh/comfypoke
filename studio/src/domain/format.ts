@@ -1,5 +1,5 @@
 // How things are written on screen and in file names.
-import { clipSaid, type Clip, type Render } from "@/domain/library/render";
+import { clipSaid, type Clip, type Part, type Render } from "@/domain/library/render";
 
 /** Model files whose name reads badly without its packing. */
 const NAMES: Record<string, string> = { minimax_h3_fl2va_pruned_int8_convrot: "MiniMax H3" };
@@ -51,13 +51,19 @@ export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s
 
 export const duration = (s: number) => (s < 90 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1)} min`);
 
+/** A part joined to a clip, as its details show it. */
+export const partRow = ({ before, text, seconds, unet, seed }: Part): [string, string] => [
+  before ? "Led into by" : "Continued",
+  `${text} · ${seconds} s · ${shortName(unet)} · seed ${seed}`,
+];
+
 const safe = (name: string) => name.replace(/[^\w-]+/g, "_").slice(0, 60);
-// a picture framed anew has the seed of the one it came from: its id tells the two apart
+// a picture framed anew, and a clip gone on, have the seed of the one they came from: their id tells them apart
 // a photo by its own name and its id: photos have no seed to tell them apart
 export const fileName = (r: Render) =>
   r.uploaded
     ? `photo-${safe(r.uploaded.replace(/\.[^.]+$/, ""))}-${r.id.slice(0, 8)}${r.upscale ? "-up" : ""}`
-    : `studio-${r.characterName ? `${safe(r.characterName)}-` : ""}${r.seed}${r.reframe ? `-${r.id.slice(0, 8)}` : ""}${r.upscale || r.enhance ? "-up" : ""}`;
+    : `studio-${r.characterName ? `${safe(r.characterName)}-` : ""}${r.seed}${r.reframe || r.continued ? `-${r.id.slice(0, 8)}` : ""}${r.upscale || r.enhance ? "-up" : ""}`;
 
 /** The file type a render leaves the device as. */
 export const extension = (r: Render) => (r.video ? "mp4" : "png");

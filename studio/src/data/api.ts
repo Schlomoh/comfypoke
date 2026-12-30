@@ -54,9 +54,12 @@ export const FACE_FAMILIES: readonly string[] = ["krea2"]; // as graphs.HEADSWAP
 export type FinishPass = Pass & { negative?: string; denoise: number };
 /** A finished clip made sharper, smoother or both (graphs.enhance). */
 export type EnhanceRequest = Enhance & { clip: ImageRef; seconds: number; stop_after?: boolean };
-/** Another part of a clip (graphs.extend): `script` is what happens in it. */
-export type ExtendRequest = Omit<AnimateRequest, "image" | "last" | "references" | "width" | "height"> & {
-  clip: ImageRef;
+/** A part made to go with finished clips, joined to them (graphs.part): after `clip`, before `next`, or between the two; on the
+ * side without a clip it may begin on `image` or end on `last`. `reference` is a picture of who is in it. */
+export type ExtendRequest = Omit<AnimateRequest, "references" | "width" | "height"> & {
+  reference?: ImageRef;
+  clip?: ImageRef;
+  next?: ImageRef;
 };
 /** A frame cut out of an image (graphs.reframe): `blank`, white where it reaches past the edges, is drawn from `prompt`, and
  * `change` goes over it with the image's own model. */

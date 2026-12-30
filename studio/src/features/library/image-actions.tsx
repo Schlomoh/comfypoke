@@ -109,6 +109,8 @@ function EnhanceConfirm({ render, className }: { render: Render; className?: str
   const { enhance } = useImageActions();
   const [sharper, setSharper] = useState(true);
   const [smoother, setSmoother] = useState(false);
+  const upTo = useCatalog().catalog.video?.enhance_both;
+  const heavy = sharper && smoother && !!upTo && !!render.video && render.video.seconds > upTo;
   return (
     <Popover
       trigger="Enhance"
@@ -121,10 +123,11 @@ function EnhanceConfirm({ render, className }: { render: Render; className?: str
       <div className="flex flex-col gap-2 px-3 py-2">
         <Checkbox on={sharper} onChange={setSharper} label="Sharper: 1080p" />
         <Checkbox on={smoother} onChange={setSmoother} label="Smoother: 48 frames a second" />
+        {heavy && <Note tone="warn">Both at once go up to {upTo} s: pick one.</Note>}
         <Note>About 15 s of GPU for 5 s. Film runs at 24; 48 can look like video. This clip stays.</Note>
       </div>
       <MenuItem
-        disabled={!sharper && !smoother}
+        disabled={(!sharper && !smoother) || heavy}
         onClick={() => void enhance(render, { sharper, smoother })}
         className="text-ink"
       >
@@ -145,7 +148,11 @@ function ClipActions({ render, className }: { render: Render; className?: string
       <BestButton render={render} className="w-12 shrink-0" />
       {video?.enhance && !render.enhance && <EnhanceConfirm render={render} className={className} />}
       {video?.extend && (
-        <Button className={className} onClick={() => goOn(render.id)} title="Another part after this one">
+        <Button
+          className={className}
+          onClick={() => goOn(render.id)}
+          title="A longer clip: another part after this one or before it, also to or from a picture or another clip"
+        >
           Continue
         </Button>
       )}
