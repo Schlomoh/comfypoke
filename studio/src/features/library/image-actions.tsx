@@ -65,8 +65,8 @@ function UpscaleConfirm({ render, className }: { render: Render; className?: str
 
 function More({ render }: { render: Render }) {
   const space = useSpace();
-  const { reuse, edit, endOn, refer, upscaleMany, remove } = useImageActions();
-  const { video } = useCatalog().catalog;
+  const { reuse, edit, endOn, refer, setIn, upscaleMany, remove } = useImageActions();
+  const { video, pictures } = useCatalog().catalog;
   const setReframe = useSetAtom(reframeAtom);
   const behind = pictureBehind(render, useAtomValue(rendersAtom) ?? []);
   const { megapixels, prompt } = useAtomValue(recipeAtom).upscale;
@@ -83,6 +83,9 @@ function More({ render }: { render: Render }) {
       )}
       {video?.both_frames && isPicture(render) && (
         <MenuItem onClick={() => endOn(render)}>End a clip on this</MenuItem>
+      )}
+      {pictures && isPicture(render) && (
+        <MenuItem onClick={() => setIn(render)}>Set a picture in this</MenuItem>
       )}
       {video?.references && isPicture(render) && (
         <MenuItem onClick={() => refer(render)}>Use as reference in a clip</MenuItem>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FACE_FAMILIES, Locked } from "@/data/api";
 import { loadFace } from "@/data/db/faces";
 import { useLoraNotes } from "@/data/db/lora-notes";
+import { loadImage } from "@/data/db/renders";
 import { useSetups } from "@/data/db/setups";
 import { useSpace } from "@/data/db/space";
 import { lockApp, useCatalog, useGpu } from "@/data/queries";
@@ -13,15 +14,16 @@ import type { Render, Upscale } from "@/domain/library/render";
 import { resolve } from "@/domain/looks/catalog";
 import { ownedBy, runnable, triggersOf } from "@/domain/looks/loras";
 import { toPass } from "@/domain/looks/setup";
-import { faceFor, inPicture } from "@/domain/people/cast";
+import { inPicture } from "@/domain/people/cast";
 import { facePeople, referenceAt, sideOf, toPlace, unplaced } from "@/domain/people/face";
 import { plan, runCount, summary } from "@/domain/recipe/batch";
 import { compose } from "@/domain/recipe/compose";
+import { picturesOf } from "@/domain/recipe/pictures";
 import { DRAFT_MP, legacyUnet, size, type Recipe } from "@/domain/recipe/recipe";
 import { useJobs } from "@/state/jobs";
 import { useTriggers } from "@/state/recipe";
 import type { FaceOf } from "@/state/senders";
-import { focusAtom, recipeAtom, rendersAtom } from "@/state/studio";
+import { focusAtom, placeAtom, recipeAtom, rendersAtom } from "@/state/studio";
 import { wide } from "@/ui/media";
 
 /** The Upscale section's settings as what a job carries. */
@@ -46,13 +48,18 @@ export function useRenderTime() {
 function blockedBy(
   recipe: Recipe,
   catalog: ReturnType<typeof useCatalog>,
-  { prompt, last }: { prompt: string; last?: string },
+  { prompt, last, place }: { prompt: string; last?: string; place: "none" | "coming" | "gone" },
 ) {
   if (!catalog.catalog.models.length) return catalog.error ? "model list unavailable" : "loading models…";
   const family = resolve(recipe, catalog.catalog).family?.id;
   if (!family) return "pick a family for this model";
   if (!prompt) return "add a phrase to generate";
-  return unplaced(recipe, FACE_FAMILIES.includes(last ?? family) && !!faceFor(recipe));
+  const shown = picturesOf(recipe, catalog.catalog, { family, last: last ?? family, swaps: FACE_FAMILIES });
+  if (shown.place && place !== "none")
+    return place === "coming"
+      ? "the picture of the place is still being made"
+      : "the picture of the place was deleted";
+  return shown.drawn ? null : unplaced(recipe, !!shown.swapped);
 }
 
 export type Generate = ReturnType<typeof useGenerate>;
@@ -77,7 +84,12 @@ export function useGenerate() {
   const runs = runCount(recipe);
   const seconds = each == null ? null : each * runs;
   const aspect = size(recipe.aspect, recipe.draft ? Math.min(recipe.mp, DRAFT_MP) : recipe.mp);
-  const blocked = blockedBy(recipe, catalog, { prompt, last: finishing ? finishing.family : undefined });
+  const place = useAtomValue(placeAtom);
+  const blocked = blockedBy(recipe, catalog, {
+    prompt,
+    last: finishing ? finishing.family : undefined,
+    place,
+  });
 
   /** One job per version and seed of `r`, sharing a batch; a draft renders small, `from` is the draft made big. */
   const send = async (
@@ -100,9 +112,14 @@ export function useGenerate() {
     const fin = r.finish && setups.find((s) => s.id === r.finish?.setup);
     const finish = fin && r.finish ? { ...toPass(fin), denoise: r.finish.strength } : null;
     const last = finish?.family ?? sent.family.id; // the head swap runs on the last pass's model
-    const face = FACE_FAMILIES.includes(last) ? faceFor(r)?.face : null;
+    const using = picturesOf(r, catalog.catalog, { family: sent.family.id, last, swaps: FACE_FAMILIES });
+    const [face, own] = [using.swapped?.face, using.drawn?.face]; // the face photo, by how it gets in
     try {
-      const photo = face ? await loadFace(space, face) : undefined;
+      const shown = {
+        swapped: face ? await loadFace(space, face) : undefined,
+        drawn: own ? await loadFace(space, own) : undefined,
+        place: using.place ? await loadImage(space, using.place) : undefined,
+      };
       // one job per version and seed; stop_after rides on each, so the last one sent decides
       const jobs = plan(r, words).map((run) => ({ ...run, title }));
       // a photo gone from the device only means that face is told apart by where the person stands
@@ -163,7 +180,7 @@ export function useGenerate() {
             from,
             album: from ? from.album : r.album, // a draft made big stays in its draft's stack, and so its album
           },
-          photo,
+          shown,
           people,
         );
         if (i === 0) setFocus(started.id);

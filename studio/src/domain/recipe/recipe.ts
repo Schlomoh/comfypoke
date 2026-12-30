@@ -121,6 +121,8 @@ export type Recipe = {
   upscale: UpscaleSettings;
   finish: FinishSettings | null; // a second, light pass over each render with a saved setup
   facePass: number | null; // the face redrawn at 1024 at this strength after each render, unless a face photo is on
+  likeness: "drawn" | "swap"; // how a face photo gets into a render: drawn in from the start, or by a head swap after it
+  place: string | null; // the picture a render is set in, by its render's id
   draft: boolean; // render small and quick (DRAFT_MP), to find a direction; a draft is made big from the library
   album?: string; // the library folder new renders go into (domain/library/albums.ts); none is the top level
   mode: "image" | "video"; // what Generate makes; each keeps its own settings, the people and the scene are shared
@@ -228,6 +230,8 @@ export const EMPTY: Recipe = {
   upscale: { auto: false, megapixels: 4, prompt: "", denoise: 0.3 },
   finish: null,
   facePass: null,
+  likeness: "drawn",
+  place: null,
   draft: false,
   mode: "image",
   video: {

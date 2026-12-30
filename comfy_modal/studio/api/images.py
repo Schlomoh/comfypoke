@@ -68,7 +68,7 @@ async def body(request: Request) -> dict:
         _images.move_to_end(sha)
         return _images[sha]
 
-    for name in ("image", "mask", "blank", "reference", "last", "clip", "next"):
+    for name in ("image", "mask", "blank", "reference", "last", "clip", "next", "place", "person"):
         body.pop(f"{name}_size", None)  # stated with the upload only
         if body.get(name):
             body[name], body[f"{name}_size"] = stored(body[name], name)

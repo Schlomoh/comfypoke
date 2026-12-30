@@ -1160,6 +1160,26 @@
       "tooltip": "optional region on the (last) reference to boost, e.g. the face; empty = whole reference"
      }
     ],
+    "ref_position": [
+     [
+      "aligned (trained)",
+      "beside (right of target)",
+      "bag of features"
+     ],
+     {
+      "default": "aligned (trained)"
+     }
+    ],
+    "ref_position_a": [
+     [
+      "aligned (trained)",
+      "beside (right of target)",
+      "bag of features"
+     ],
+     {
+      "default": "aligned (trained)"
+     }
+    ],
     "source_image": [
      "IMAGE",
      {
@@ -1177,6 +1197,10 @@
      {
       "tooltip": "2nd reference (subject photo) for multi-ref LoRAs -> RoPE frame=2, training-matched order: scene first, subject second"
      }
+    ],
+    "target_latent": [
+     "LATENT",
+     {}
     ],
     "vae": [
      "VAE",

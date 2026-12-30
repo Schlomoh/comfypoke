@@ -7,7 +7,7 @@ import modal
 
 from . import config, volumes
 from .pins import pinned
-from .catalog import MODELS, NODE_PACKS, REVISIONS
+from .catalog import GIT_PACKS, MODELS, NODE_PACKS, REVISIONS
 
 COMFY_VERSION = "0.37.0"
 
@@ -115,6 +115,8 @@ image = (
     # registry-install asks api.comfy.org directly and exits non-zero when it cannot, so the build
     # fails instead of the workflow.
     .run_commands(*[f"comfy --skip-prompt node registry-install {pack} --version {v}" for pack, v in NODE_PACKS.items()])
+    .run_commands(*[f"git clone -q {url} {config.COMFY_DIR}/custom_nodes/{url.rsplit('/', 1)[-1]}"
+                    f" && git -C {config.COMFY_DIR}/custom_nodes/{url.rsplit('/', 1)[-1]} checkout -q {sha}" for url, sha in GIT_PACKS.items()])
     .uv_pip_install(*pinned("insightface", "onnxruntime"))  # the face match (comfy_nodes/studio_face), on the CPU
     .uv_pip_install(*pinned("cryptography"))  # the worker opens and seals the studio's images (seal.py); last, so it rebuilds nothing above
     # Security fixes over what ComfyUI's requirements resolved to: aiohttp is its web server, which faces the internet.

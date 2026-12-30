@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from comfy_modal import pins
-from comfy_modal.catalog import MODELS, NODE_PACKS, REVISIONS
+from comfy_modal.catalog import GIT_PACKS, MODELS, NODE_PACKS, REVISIONS
 
 SRC = Path(__file__).parents[1] / "comfy_modal"
 IMAGE = (SRC / "image.py").read_text()
@@ -16,6 +16,8 @@ def test_every_model_repo_has_a_commit():
 
 def test_every_node_pack_has_a_version():
     assert all(re.fullmatch(r"\d+(\.\d+)+", v) for v in NODE_PACKS.values()), NODE_PACKS
+    assert all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in GIT_PACKS.values()), GIT_PACKS
+    assert not {url.rsplit("/", 1)[-1] for url in GIT_PACKS} & set(NODE_PACKS)  # installed twice, the names would clash
 
 
 def test_every_pip_install_in_the_images_is_pinned_in_the_file_dependabot_reads():

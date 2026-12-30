@@ -1,11 +1,10 @@
 // Continue: a part made to go with a finished clip, in one clip with it. What happens in it, on which side, how long, what it
 // ends on or begins with there, and which picture it is reminded with of who is in it.
 import { useAtom, useAtomValue, useStore } from "jotai";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Locked } from "@/data/api";
 import { useLoraNotes } from "@/data/db/lora-notes";
-import { useThumb } from "@/data/db/renders";
 import { lockApp, useCatalog, useGpu } from "@/data/queries";
 import { duration, errorText } from "@/domain/format";
 import {
@@ -20,7 +19,7 @@ import {
 import type { Clip, Render } from "@/domain/library/render";
 import type { VideoModel } from "@/domain/looks/catalog";
 import { firstGuess } from "@/domain/recipe/clip";
-import { ImageSource } from "@/features/prompt/image-source";
+import { Picked } from "@/features/prompt/picked";
 import { useJobs } from "@/state/jobs";
 import { continueAtom, recipeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
@@ -28,7 +27,7 @@ import { Labeled, Textarea } from "@/ui/field";
 import { Sheet } from "@/ui/modal";
 import { notify } from "@/ui/notify";
 import { Segmented } from "@/ui/segmented";
-import { Heading, Note } from "@/ui/text";
+import { Note } from "@/ui/text";
 
 type Clipped = Render & { video: Clip };
 type Offered = VideoModel & { extend: NonNullable<VideoModel["extend"]> };
@@ -37,41 +36,6 @@ const SIDES = [
   { value: "after", label: "After it" },
   { value: "before", label: "Before it" },
 ] as const;
-
-type PickedProps = {
-  label: string;
-  picked?: Render;
-  note: string;
-  offer?: (r: Render) => boolean;
-  onPick: (id: string | null) => void;
-  children?: ReactNode; // more ways to one
-};
-
-/** A picture or a clip that was picked, or the ways to one. */
-function Picked({ label, picked, note, offer, onPick, children }: PickedProps) {
-  const url = useThumb(picked?.id ?? "");
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Heading>{label}</Heading>
-      {picked ? (
-        <div className="flex items-center gap-3">
-          <div className="size-16 shrink-0 border border-line bg-panel">
-            {url && <img src={url} alt="" className="size-full object-cover" />}
-          </div>
-          <Note className="min-w-0 flex-1">{note}</Note>
-          <Button variant="icon" size="square" onClick={() => onPick(null)} aria-label={`${label}: nothing`}>
-            ×
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {children}
-          <ImageSource title={label} onPick={onPick} offer={offer} />
-        </div>
-      )}
-    </div>
-  );
-}
 
 function Body({ clip, video, onClose }: { clip: Clipped; video: Offered; onClose: () => void }) {
   const store = useStore();

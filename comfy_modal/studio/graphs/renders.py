@@ -2,21 +2,23 @@
 alike two faces are."""
 from ..graph import G
 from .models import FAMILIES
-from .parts import _base, _face, _facepass, _facepasses, _headswap, _image, _sam, _sampler, _save, _seedvr
+from .parts import Pictures, _base, _face, _facepass, _facepasses, _headswap, _image, _pictured, _sam, _sampler, _save, _seedvr
 from .people import _dressed
 
 def graph(family: str, unet: str, text: str, negative: str, width: int, height: int, seed: int, steps: int, cfg: float,
           loras: list[tuple[str, float]], face: str | None = None, finish: dict | None = None,
-          face_pass: float | None = None, face_people: list[dict] | None = None, face_at: dict | None = None) -> dict:
+          face_pass: float | None = None, face_people: list[dict] | None = None, face_at: dict | None = None,
+          pictures: Pictures | None = None) -> dict:
     """A render. With `finish` (family, unet, text, negative, steps, cfg, loras, denoise) another model goes over the
     whole image lightly afterwards; with `face` (a base64 photo) the head swap runs last, on the last pass's model, on the
     largest face or with `face_at` (slot and people, as StudioFaceMask takes them) one person's of several, or with its `side`
     that of the one person among others; without one `face_pass` (a strength) redraws the face with it: each person's of
-    `face_people` with their own, or the same one face."""
+    `face_people` with their own, or the same one face. With `pictures` it takes the place and the person from them."""
     g = G()
     b = _base(g, family, unet, text, negative, cfg, loras)
     latent = g.add(FAMILIES[family]["latent"], width=width, height=height, batch_size=1)
-    out = g.add("VAEDecode", samples=_sampler(g, family, b, latent, seed, steps, cfg, 1.0), vae=b.vae, stage="decoding")
+    drawn = _pictured(g, b, latent, text, negative, cfg, pictures) if pictures else b
+    out = g.add("VAEDecode", samples=_sampler(g, family, drawn, latent, seed, steps, cfg, 1.0), vae=b.vae, stage="decoding")
     if finish:
         f = finish
         b = _base(g, f["family"], f["unet"], f["text"], f["negative"], f["cfg"], f["loras"])

@@ -122,6 +122,33 @@ def test_head_swap_takes_the_head_around_a_face_not_any_head():
 
 
 
+def test_a_render_takes_the_place_and_the_person_from_pictures():
+    g = graphs.graph("krea2", "krea2_turbo_bf16.safetensors", "she reads", "", 512, 768, 1, 8, 1.0, [("own.safetensors", 1.0)],
+                     pictures=graphs.Pictures("cGxhY2U=", "cGVyc29u"))
+    of = lambda cls: [n["inputs"] for n in g.values() if n["class_type"] == cls]  # noqa: E731
+    shows = lambda link: g[g[link[0]]["inputs"]["image"][0]]["inputs"]["data"]  # noqa: E731
+    [patch], [seen], [sampled] = of("Krea2EditModelPatch"), of("Krea2EditGroundedEncode"), of("KSampler")
+    # the node takes the person last: turned round, the place would be drawn into the person
+    assert [shows(patch[k]) for k in ("source_image", "source_image_b")] == [shows(seen[k]) for k in ("image", "image_b")] == ["cGxhY2U=", "cGVyc29u"]
+    assert patch["ref_position"].startswith("beside") and patch["ref_position_a"].startswith("aligned")
+    assert g[sampled["model"][0]]["inputs"] == patch and g[sampled["positive"][0]]["inputs"] == seen and seen["prompt"] == "she reads"
+    assert patch["target_latent"] == sampled["latent_image"]
+    assert [n["lora_name"] for n in of("LoraLoaderModelOnly")] == ["own.safetensors", graphs.PICTURES_LORA]
+
+
+def test_one_picture_is_the_place_or_the_person():
+    for pictures, where in ((graphs.Pictures(place=IMG), "aligned"), (graphs.Pictures(person=IMG), "beside")):
+        g = graphs.graph("krea2", "krea2_turbo_bf16.safetensors", "a cat", "", 512, 768, 1, 8, 1.0, [], pictures=pictures)
+        [patch] = [n["inputs"] for n in g.values() if n["class_type"] == "Krea2EditModelPatch"]
+        assert patch["ref_position"].startswith(where) and "source_image_b" not in patch
+
+
+def test_a_pass_after_the_render_is_not_patched_with_its_pictures():
+    g = graphs.graph("krea2", "krea2_turbo_bf16.safetensors", "a cat", "", 512, 768, 1, 8, 1.0, [], face_pass=0.35, pictures=graphs.Pictures(place=IMG))
+    drawn, passed = [g[n["inputs"]["model"][0]]["class_type"] for n in g.values() if n["class_type"] == "KSampler"]
+    assert drawn == "Krea2EditModelPatch" != passed
+
+
 def test_among_others_every_look_for_the_face_goes_by_side():
     for name, side in (("render face among others", "left"), ("render face pass among others", "right")):
         found = [n["inputs"] for n in GRAPHS[name].values() if n["class_type"] == "StudioFaceMask"]

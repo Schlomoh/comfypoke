@@ -73,8 +73,12 @@ the app lives and why it works the way it does.
   the stage to mark the best (`features/stage/compare.tsx`).
 - Upscales are `graphs.upscale` (workflow 03's SeedVR2 chain, with an optional img2img retouch first); the image
   arrives in the prompt as base64 through `comfy_nodes/studio_image`, as every image a graph takes does.
-- A person's face photo (`data/db/faces.ts`, sealed) rides along as `reference`, and a head swap runs after the render
-  or repaint (`graphs._headswap`: the BFS LoRA through comfyui-krea2edit); one face per render, Krea 2 only.
+- A person's face photo (`data/db/faces.ts`, sealed) gets into a render in one of two ways (`recipe.likeness`): as `person` it
+  is drawn in (`graphs._pictured`: Krea 2 Identity Edit V2), as `reference` a head swap puts it on after the render or repaint
+  (`graphs._headswap`: the BFS LoRA). Both go through comfyui-krea2edit; one face per render, Krea 2 only.
+  `domain/recipe/pictures.ts` decides which: nothing tells whose a drawn-in face is, so with several people it is swapped on.
+- `recipe.place`, a render's id, is the picture a render is set in (`place`). The model patched with pictures is for that one
+  sampling: a finish or face pass after it is of another size and goes on with the bare one.
 - A face photo is cut out of any picture, of the library or the device (`features/frame/face-crop.tsx`), and only the cut
   is kept. The square leaves room around the face: the swap takes the head, and the face finder misses a face that fills
   its picture. `FrameView` and `domain/library/frame.ts` are the frame itself, a layer without the viewer's swipes.

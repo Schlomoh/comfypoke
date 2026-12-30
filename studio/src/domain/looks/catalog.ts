@@ -25,7 +25,13 @@ export type VideoModel = {
   first_frame: string; // what the server puts before the prompt of a clip from an image
   qualities: { id: string; label: string; steps: number; turbo: boolean }[]; // presets of steps and turbo
 };
-export type Catalog = { models: Model[]; families: Family[]; loras: string[]; video?: VideoModel | null };
+export type Catalog = {
+  models: Model[];
+  families: Family[];
+  loras: string[];
+  pictures?: string[]; // the families that take the place and the person from pictures; none on an older deploy
+  video?: VideoModel | null;
+};
 
 /** What a LoRA can be made for: every image family, and the video model. */
 export const loraFamilies = ({ families, video }: Catalog): { id: string; label: string }[] =>

@@ -207,10 +207,11 @@ export function parseRecipe(raw: unknown): Recipe {
     ...cleanRows(sceneRaw, SCENE_ROWS),
   };
   const together = cleanTogether(r.together, cast);
+  const fresh = unwritten({ cast, scene: sceneIs, together, video });
   return {
     ...EMPTY,
     ...(isText(r.idea) && r.idea.trim() ? { idea: r.idea } : {}),
-    wording: r.wording === 2 || unwritten({ cast, scene: sceneIs, together, video }) ? 2 : 1,
+    wording: r.wording === 2 || fresh ? 2 : 1,
     cast,
     scene: sceneIs,
     together,
@@ -237,6 +238,9 @@ export function parseRecipe(raw: unknown): Recipe {
       denoise: finite(up.denoise) ? Math.min(0.8, Math.max(0.05, up.denoise)) : EMPTY.upscale.denoise,
     },
     facePass: finite(r.facePass) ? Math.min(FACE_PASS.max, Math.max(FACE_PASS.min, r.facePass)) : null,
+    // from before there was a choice, a photo was swapped on: such a recipe still makes its picture
+    likeness: r.likeness === "drawn" || (fresh && r.likeness !== "swap") ? "drawn" : "swap",
+    place: isText(r.place) && r.place ? r.place : null,
     finish:
       isText(fin.setup) && fin.setup
         ? {

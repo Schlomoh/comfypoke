@@ -91,6 +91,10 @@ MODELS = [
     # --- Drawing past a picture's edges with Krea 2: the studio's Reframe (graphs/reframe.py) ---
     # Made for the edit nodes of comfyui-krea2-ostris-edit (NODE_PACKS), whose 1.0.1 takes a picture of up to 1 MP.
     Model("Cierpliwy/krea2-inpaint-edit", "krea2_inpaint_edit_v2_17500.safetensors", "loras"),
+    # --- Pictures of the person and the place in Image mode (graphs.parts._pictured) ---
+    # Krea 2 Identity Edit V2, the rank-128 file: near the full one's quality at half its size. Free for non-commercial use, which
+    # is what this deploy is; read LICENSE_V2.md in the repo before anything else, also for what it may not show of real people.
+    Model("conradlocke/krea2-identity-edit", "krea2_identity_edit_v2_r128.safetensors", "loras"),
     # --- InsightFace buffalo_l: the studio's face match (comfy_nodes/studio_face) ---
     # The SCRFD detector and the ArcFace recognizer only; the pack's landmark and age models are not used. The weights
     # are for non-commercial use, which is what this deploy is. public-data/insightface mirrors the official release.
@@ -129,8 +133,6 @@ MODELS = [
 # resolution, blend it back. Without it a 200 px jacket in a 2K photo only ever gets 200 px of the
 # model's attention. Installing it from the GUI does not stick, because the container is rebuilt
 # from this image every cold start; listed here it is part of the image.
-# Krea 2 Identity Edit (comfyui-krea2edit): the source-patch and grounded-encode nodes the BFS head
-# swap was trained with; two references at once, and a dial for how hard the second one is copied.
 # comfyui-gguf-reboot (molbal's fork of city96's ComfyUI-GGUF): UnetLoaderGGUF, the loader graphs.LOADERS uses for
 # quantized .gguf diffusion models put in extra/diffusion_models. The fork, because city96's refuses Krea 2 files
 # ("Unexpected architecture type in GGUF file: 'krea2'"). Never both: they register the same node names.
@@ -142,8 +144,14 @@ NODE_PACKS = {
     "LanPaint": "2.1.0",
     "comfyui-inpaint-cropandstitch": "3.0.20",
     "comfyui-krea2-ostris-edit": "1.0.1",
-    "comfyui-krea2edit": "1.2.3",
     "comfyui-gguf-reboot": "26.11.16",
+}
+
+# Packs the registry has no current version of, from their repo at a commit. comfyui-krea2edit is Krea 2 Identity Edit's: the
+# source-patch and grounded-encode nodes, for the BFS head swap and for pictures of a person and a place, two references at once.
+# The registry stops at 1.2.3; this is v2.0.0, which can place a reference beside the picture. It needs no Python packages.
+GIT_PACKS = {
+    "https://github.com/lbouaraba/comfyui-krea2edit": "13ef60f20828949becada815d3cbc371eb5ccaab",
 }
 
 # The commit each Hugging Face repo is downloaded at, so a rebuild cannot take a file swapped in on the repo since.
@@ -167,6 +175,7 @@ REVISIONS = {
     "alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1": "5155fc56d17821007d6f62ac192c09e0f0e72016",
     "black-forest-labs/FLUX.2-klein-9B": "1498bcb8aaebb230bae82c34b02ecc4087beebac",
     "lightx2v/Minimax-h3-Turbo": "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e",  # main on 2026-12-29
+    "conradlocke/krea2-identity-edit": "f33b26291c640e8ec50b0da420bfee3c9a660daa",  # main on 2026-12-30
     "public-data/insightface": "33c1063c49c785b7652d3fd529f86fa4f149392b",  # a third party's mirror of the official release
     "thedeoxen/Krea-2-pose-controlnet": "1da9762ca46e6c9e4014b309bf0147889f10982a",
 }

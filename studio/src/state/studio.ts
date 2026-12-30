@@ -130,6 +130,13 @@ export const startAtom = atom((get): Start => {
   return { state: get(comingAtom).has(start) ? "coming" : "gone" };
 });
 
+/** How the picture the next render is set in is doing; "none" when there is nothing to wait for. */
+export const placeAtom = atom((get) => {
+  const { place } = get(recipeAtom);
+  if (!place || !get(rendersAtom) || get(rendersAtom)?.some((r) => r.id === place)) return "none";
+  return get(comingAtom).has(place) ? "coming" : "gone";
+});
+
 /** How the images behind the next clip are doing: its start image, or those its references take from. */
 export const clipImagesAtom = atom((get) => {
   const { referenced, refs } = get(recipeAtom).video;
