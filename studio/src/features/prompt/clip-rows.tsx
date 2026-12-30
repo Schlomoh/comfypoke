@@ -14,7 +14,7 @@ import { isFrame } from "@/features/prompt/scene-lines";
 import { Shots } from "@/features/prompt/shots";
 import { openAtom } from "@/features/prompt/state";
 import { recipeAtom } from "@/state/studio";
-import { Chip } from "@/ui/chip";
+import { Chip, ChipRow } from "@/ui/chip";
 import { Labeled, Select } from "@/ui/field";
 import { Section } from "@/ui/section";
 import { Note } from "@/ui/text";
@@ -22,7 +22,7 @@ import { Note } from "@/ui/text";
 type Open = (at: RowRef, shown?: string) => void;
 type Together = (shown?: string) => void;
 
-/** What moves and what everybody does, then what it cuts to. New ones go into Motion, which can say either. */
+/** What moves and what everybody does, then what it cuts to. "+ add" goes into Motion, which can say either. */
 export function Happens({ onOpen, onTogether }: { onOpen: Open; onTogether: Together }) {
   const recipe = useAtomValue(recipeAtom);
   const { picture } = inUse(recipe);
@@ -43,16 +43,27 @@ export function Happens({ onOpen, onTogether }: { onOpen: Open; onTogether: Toge
           say={(p) => of(p)?.said ?? p.t}
           onOpen={open}
         />
-        {picture && recipe.cast.length > 1 && togetherIn(recipe).length === 0 && (
-          <Chip
-            tone="quiet"
-            text="body"
-            className="self-start"
-            title={TOGETHER.hint}
-            onClick={() => onTogether()}
-          >
-            + {TOGETHER.label}
-          </Chip>
+        {picture && (
+          <ChipRow>
+            {recipe.cast
+              .filter((c) => !c.doing.some((p) => p.t.trim()))
+              .map((c) => (
+                <Chip
+                  key={c.id}
+                  tone="quiet"
+                  text="body"
+                  title="pose, expression"
+                  onClick={() => onOpen({ key: c.id, row: "doing" })}
+                >
+                  + what {c.name} does
+                </Chip>
+              ))}
+            {recipe.cast.length > 1 && togetherIn(recipe).length === 0 && (
+              <Chip tone="quiet" text="body" title={TOGETHER.hint} onClick={() => onTogether()}>
+                + {TOGETHER.label}
+              </Chip>
+            )}
+          </ChipRow>
         )}
       </section>
       <Shots />

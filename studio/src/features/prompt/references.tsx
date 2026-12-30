@@ -3,14 +3,14 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
-import { addFace } from "@/data/db/faces";
-import { useThumb } from "@/data/db/renders";
+import { addFace, useFace } from "@/data/db/faces";
+import { useObjectUrl, useThumb } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
 import { withPerson } from "@/domain/people/cast";
-import { USES, type Person, type Recipe, type Reference } from "@/domain/recipe/recipe";
+import { inUse, USES, type Person, type Recipe, type Reference } from "@/domain/recipe/recipe";
 import { ofSomebody, whose } from "@/domain/recipe/references";
-import { refer, reused } from "@/domain/recipe/restore";
+import { refer, reference, reused } from "@/domain/recipe/restore";
 import { FaceCrop } from "@/features/frame/face-crop";
 import { FaceRow } from "@/features/prompt/face-row";
 import { ImageSource } from "@/features/prompt/image-source";
@@ -33,6 +33,16 @@ const Tile = ({ url }: { url?: string }) => (
     {url && <img src={url} alt="" className="size-full object-cover" />}
   </div>
 );
+
+function Face({ person }: { person: Person }) {
+  const url = useObjectUrl(useFace(person.face));
+  return (
+    <div className="flex items-center gap-3">
+      <Tile url={url} />
+      <Note className="min-w-0 flex-1">{person.name}: the face photo, a picture by itself.</Note>
+    </div>
+  );
+}
 
 /** A reference of a person with no face photo yet becomes one: their face alone, which counts by itself. */
 function FaceOnly({ of, owner }: { of: Reference; owner: Person }) {
@@ -212,10 +222,33 @@ export function PlacePictures() {
   );
 }
 
-/** Under "Starts from": how many there are, and those that are nobody's by now, which have to be given to someone. */
+/** Every picture that is sent, while the prompt is written by hand and the people and the place are put away. */
+function AllPictures() {
+  const { recipe, refs, count, max } = useRefs();
+  return (
+    <>
+      <Note>
+        The clip is a new shot with what these pictures show, {count} of {max} so far.
+      </Note>
+      {recipe.cast
+        .filter((c) => c.face)
+        .map((c) => (
+          <Face key={c.id} person={c} />
+        ))}
+      <Cards of={refs} />
+      <Add title="Take from" hint="a picture" make={(image) => reference(recipe, image)} />
+    </>
+  );
+}
+
+/** Under "Starts from": how many there are, and those that keep the clip from being made, wherever they belong: nobody's by
+ * now, or of an image that was deleted. */
 export function References() {
   const { recipe, refs, count, max } = useRefs();
+  const renders = useAtomValue(rendersAtom);
   const lost = refs.filter((x) => ofSomebody(x.use) && !whose(recipe, x));
+  const gone = renders ? refs.filter((x) => !lost.includes(x) && !renders.some((r) => r.id === x.image)) : [];
+  if (!inUse(recipe).rows) return <AllPictures />;
   return (
     <>
       <Note>
@@ -223,7 +256,7 @@ export function References() {
         person, and under Place & look.
       </Note>
       {lost.length > 0 && <Note tone="warn">Whose are these?</Note>}
-      <Cards of={lost} />
+      <Cards of={[...lost, ...gone]} />
       <Note>
         A face holds best in medium shots and closer. In a wide shot it is too small for the model to draw.
       </Note>

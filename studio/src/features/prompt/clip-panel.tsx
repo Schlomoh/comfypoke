@@ -5,7 +5,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import type { RowRef } from "@/domain/people/cast";
 import { inUse, type Person } from "@/domain/recipe/recipe";
 import { PERSON_ROWS } from "@/domain/recipe/rows";
-import { CastTabs } from "@/features/prompt/cast-tabs";
+import { CastTabs, Marks } from "@/features/prompt/cast-tabs";
 import { ClipPrompt } from "@/features/prompt/clip-prompt";
 import { ClipCamera, Happens, Heard } from "@/features/prompt/clip-rows";
 import { PersonSetup } from "@/features/prompt/person-setup";
@@ -41,10 +41,16 @@ function Who({ person, onOpen }: { person: Person; onOpen: Open }) {
 
 function Place({ onOpen }: { onOpen: Open }) {
   const setOpen = useSetAtom(openAtom);
+  const { scene } = useAtomValue(recipeAtom);
   const lines = useSceneLines((row, shown) => onOpen({ key: "scene", row }, shown));
   return (
     <Section
-      title="Place & look"
+      title={
+        <span className="flex items-center gap-2">
+          Place & look
+          <Marks id="scene" name="Scene" owner={scene} />
+        </span>
+      }
       right={
         <Button
           variant="icon"
@@ -90,7 +96,7 @@ export function ClipPanel({ onOpen, onTogether, onAdd }: Props) {
             onAdd={onAdd}
             scene={false}
           />
-          <Who person={person} onOpen={onOpen} />
+          <Who key={person.id} person={person} onOpen={onOpen} />
         </div>
       )}
       {picture && <Place onOpen={onOpen} />}
