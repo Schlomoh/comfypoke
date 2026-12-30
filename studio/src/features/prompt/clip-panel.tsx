@@ -5,7 +5,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import type { RowRef } from "@/domain/people/cast";
 import { inUse, type Person } from "@/domain/recipe/recipe";
 import { PERSON_ROWS } from "@/domain/recipe/rows";
-import { CastTabs, Marks } from "@/features/prompt/cast-tabs";
+import { CastTabs, SceneChanged } from "@/features/prompt/cast-tabs";
 import { ClipPrompt } from "@/features/prompt/clip-prompt";
 import { ClipCamera, Happens, Heard } from "@/features/prompt/clip-rows";
 import { PersonSetup } from "@/features/prompt/person-setup";
@@ -48,7 +48,7 @@ function Place({ onOpen }: { onOpen: Open }) {
       title={
         <span className="flex items-center gap-2">
           Place & look
-          <Marks id="scene" name="Scene" owner={scene} />
+          <SceneChanged scene={scene} />
         </span>
       }
       right={

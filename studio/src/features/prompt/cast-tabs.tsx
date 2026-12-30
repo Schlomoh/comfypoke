@@ -25,16 +25,9 @@ function Changed({ state }: { state: ReturnType<typeof linkState> }) {
   );
 }
 
-/** What a tab's name carries, where the scene has no tab: whether it has versions, and has changed since it was saved. */
-export function Marks({ id, name, owner }: { id: Key; name: string; owner: Person | Scene }) {
-  const saved = useSaved();
-  const varied = axes(useAtomValue(recipeAtom)).some((a) => a.owner === name);
-  return (
-    <>
-      {varied && <span className="size-1.5 bg-accent" title="has versions" />}
-      <Changed state={linkState(kindOf(id), owner, saved)} />
-    </>
-  );
+/** The same for the scene where it has no tab. */
+export function SceneChanged({ scene }: { scene: Scene }) {
+  return <Changed state={linkState("scene", scene, useSaved())} />;
 }
 
 function Tab({
