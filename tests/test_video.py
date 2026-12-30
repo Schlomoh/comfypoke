@@ -67,6 +67,7 @@ def test_your_loras_run_in_order_and_only_turbo_adds_its_own():
 def test_a_clip_leaves_with_one_picture_beside_it():
     g = graphs.animate("x", 768, 768, 5, 1, [])
     assert g[_of(g, "SaveImageWebsocket")[0]["images"][0]]["inputs"]["length"] == 1  # its first frame, not all 124
+    assert _of(g, "StudioVideoOutput")[0]["crf"] == graphs.video.CRF < 20  # finer than the encoder's own
     assert len(_of(g, "StudioVideoOutput")) == 1 and seal.unlisted(g) == []
 
 

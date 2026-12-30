@@ -119,10 +119,12 @@ export const pickedIn = (ps: Phrase[], g: CameraGroup) =>
 
 // ---- a look: several choices at once, with a phrase of Style and maybe one of the light
 
-/** `before`: the light it came with in an earlier release, taken off with it but no longer put on. */
+/** `clip`: the style as a clip is told of it. `before`: the light it came with in an earlier release, taken off with it but no
+ * longer put on. */
 export type Look = {
   label: string;
   style: string;
+  clip: string;
   light?: string;
   before?: string;
   frame: readonly string[];
@@ -133,29 +135,52 @@ export const LOOKS: readonly Look[] = [
   {
     label: "Phone",
     style: "unedited everyday photo, true-to-life colors",
+    clip: "live-action, unedited everyday phone video, true-to-life colors",
     before: "flat available light",
     frame: ["Snapshot", "Cut off", "All sharp"],
   },
   {
     label: "Phone, flash",
     style: "unedited party photo, pale skin, dark background",
+    clip: "live-action, unedited party video, pale skin, dark background",
     light: "hard direct flash",
     frame: ["Snapshot", "Tilted", "All sharp"],
   },
   {
     label: "Old phone",
     style: "grainy low-resolution photo, washed-out colors",
+    clip: "live-action, grainy low-resolution video, washed-out colors",
     light: "uneven light with blown-out highlights",
     frame: ["Snapshot", "Cut off", "All sharp"],
   },
-  { label: "Film", style: "film photo with natural grain", frame: ["Soft background"] },
+  {
+    label: "Film",
+    style: "film photo with natural grain",
+    clip: "live-action, cinematic, shot on film with natural grain",
+    frame: ["Soft background"],
+  },
   {
     label: "Studio",
     style: "studio photo on a plain backdrop",
+    clip: "live-action, a studio with a plain backdrop",
     light: "bright high-key studio light",
     frame: ["Eye level", "Centered"],
   },
 ];
+
+/** What is said of a picture and would be wrong of a clip, which H3 would open as the still it is called. */
+const FILMED: readonly (readonly [string, string])[] = [
+  ...LOOKS.map((l) => [l.style, l.clip] as const),
+  // the Style presets of presets/scene.ts
+  ["e-commerce catalog photo", "live-action, clean product video"],
+  ["candid lifestyle photo", "live-action, candid lifestyle video"],
+  ["instant film snapshot", "live-action, shot on faded instant film"],
+  ["casual snapshot from a few steps away", "casually filmed from a few steps away"],
+];
+export const filmedText = (t: string) => FILMED.find(([still]) => sameText(still, t))?.[1] ?? t;
+/** Phrases as a clip says them: what our own looks and choices call a photo is a video. What is typed stays as it is. */
+export const filmed = (ps: Phrase[]) =>
+  ps.map((p) => ({ ...p, t: filmedText(p.t), versions: p.versions.map(filmedText) }));
 
 type Rows = { shot: Phrase[]; style: Phrase[] };
 export const lookOf = ({ style }: Rows) =>

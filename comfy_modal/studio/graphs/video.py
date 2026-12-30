@@ -32,6 +32,7 @@ class Run(NamedTuple):
 
 
 FPS = 24
+CRF = 17  # the encoder's own, 23, leaves 1.4 Mbit/s: grain and the texture of skin go
 LENGTHS = {5: 124, 8: 192, 10: 243}  # seconds to frames: H3 makes 17k + 5 of them, and was trained on 124 to 362
 SHORT, AREA, SIDE = 768, 768 * 1344, 32  # H3's native canvas, as its adapt_canvas in ComfyUI (nodes_minimax_h3.py)
 
@@ -82,5 +83,5 @@ def animate(script: str, width: int, height: int, seconds: int, seed: int, loras
     frames = g.add("VAEDecode", samples=sampled, vae=vae, stage="decoding")
     sound_vae = g.add("VAELoader", vae_name="minimax_h3_audio_vae_fp32.safetensors")
     _save(g, g.add("ImageFromBatch", image=frames, batch_index=0, length=1))
-    g.add("StudioVideoOutput", images=frames, audio=g.add("VAEDecodeAudio", samples=sampled, vae=sound_vae), fps=float(FPS), stage="saving", role="clip")
+    g.add("StudioVideoOutput", images=frames, audio=g.add("VAEDecodeAudio", samples=sampled, vae=sound_vae), fps=float(FPS), crf=CRF, stage="saving", role="clip")
     return g.prompt()

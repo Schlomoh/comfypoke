@@ -4,6 +4,7 @@
 // six fields (VIDEO_PROMPT_WRITING_GUIDE_ref_en.md there), which first say what each image is for.
 import type { Triggers } from "@/domain/looks/loras";
 import { isPlaceholder } from "@/domain/people/cast";
+import { filmed, filmedText } from "@/domain/recipe/camera";
 import {
   and,
   asWritten,
@@ -122,7 +123,7 @@ function fromReferences(r: Recipe, triggers: Triggers, pick: Pick, [sound, music
   const s = subjects(r, pick);
   const { described } = describedIn(r, pick, s.labels);
   const shown = described.map((c) => s.labels.person[c.id] ?? reference(c, described));
-  const look = chosen(r.scene.style, pick).filter(Boolean).join(", ");
+  const look = chosen(r.scene.style, asFilmed(pick)).filter(Boolean).join(", ");
   const style = [s.style && `The target video is in the style of ${s.style}.`, look && `Its look: ${look}.`];
   const plain = { ...r, scene: { ...r.scene, style: [] } };
   const where = s.labels.place ? ` in ${s.labels.place}` : "";
@@ -137,7 +138,7 @@ function fromReferences(r: Recipe, triggers: Triggers, pick: Pick, [sound, music
       ...style.filter(Boolean),
       [
         "[Shot 1]",
-        compose(plain, triggers, pick, s.labels),
+        compose(plain, triggers, asFilmed(pick), s.labels),
         ...spoken(r, pick, s),
         ...cutTo(r.video, namelessIn(r, pick, s)),
       ]
@@ -163,8 +164,18 @@ export function pictured(written: string, count: number) {
   };
 }
 
+const asClip = (r: Recipe): Recipe => ({
+  ...r,
+  scene: { ...r.scene, shot: filmed(r.scene.shot), style: filmed(r.scene.style) },
+});
+
+/** A phrase's text as it is picked, a version of it too; the view of every version has them from asClip. */
+const asFilmed = (pick: Pick): Pick => (pick === marking ? pick : (p) => filmedText(pick(p)));
+
 /** All of it after the first-frame line: what the rows say, or what was written by hand in their place. */
-export function script(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
+export function script(recipe: Recipe, triggers: Triggers, pick: Pick = asWritten) {
+  const r = asClip(recipe);
+  const filmedPick = asFilmed(pick);
   const { video } = r;
   if (!inUse(r).rows) return (video.written ?? "").trim();
   const heard = [sentences(video.sound, pick).join(" ") || QUIET, scoreOf(r, pick)];
@@ -176,7 +187,7 @@ export function script(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
   const landing = endOf(video) ? ["By the end it arrives at the scene shown in <Picture 2>."] : [];
   const seen = [
     ...scene,
-    compose(r, triggers, pick),
+    compose(r, triggers, filmedPick),
     ...spoken(r, pick, null),
     ...landing,
     ...cutTo(video, namelessIn(r, pick, null)),
@@ -192,7 +203,7 @@ export function script(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
 export function gist(r: Recipe, triggers: Triggers, pick: Pick = asWritten) {
   if (inUse(r).rows)
     return [
-      compose(r, triggers, pick),
+      compose(asClip(r), triggers, asFilmed(pick)),
       ...lines(r.video.speech).map((p) => pick(p).trim()),
       ...laterShots(r.video).map((s) => `${cap(verbatim(s.text))}.`),
     ]

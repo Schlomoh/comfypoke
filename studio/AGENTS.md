@@ -78,6 +78,8 @@ the app lives and why it works the way it does.
   its source is deleted. No pass goes over it unless a change is asked for: a light one was enough to change the faces.
 - A clip's start and end are framed there together (`domain/library/pair.ts`, `makePair` in `state/reframe.ts`). A job's id is
   its render's, so the recipe names both at once and `comingAtom` tells one still being made from one deleted.
+- In a clip the looks are called videos (`filmed` in `camera.ts`), a compared one too: the rows, and an image's prompt, keep
+  their words.
 
 ## Looks and LoRAs
 

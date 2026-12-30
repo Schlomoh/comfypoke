@@ -131,7 +131,7 @@ describe("the new wording", () => {
   });
   it("opens a clip's shot with them", () =>
     expect(script({ ...now, mode: "video" }, NO_TRIGGERS)).toContain(
-      "[Shot 1] Candid lifestyle photo, waist-up shot",
+      "[Shot 1] Live-action, candid lifestyle video, waist-up shot",
     ));
 });
 
