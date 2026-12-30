@@ -17,6 +17,7 @@ export const H3: VideoModel = {
   schedulers: ["simple", "beta"],
   max_steps: 30,
   seconds: [5, 8, 10],
+  extend: { lengths: { 5: 5.17, 8: 8, 10: 10.13 }, overlap: 0.92, longest: 30 },
   first_frame: "The first frame is <Picture 1>.",
   both_frames: { 5: "From <Picture 1> to <Picture 2>.", 8: "The same in 8 s.", 10: "The same in 10 s." },
   qualities: [

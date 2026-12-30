@@ -37,10 +37,10 @@ SEALED_CLASSES = frozenset({
     "BasicGuider", "BasicScheduler", "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyLatentImage",
     "EmptySD3LatentImage", "FrameInterpolate", "FrameInterpolationModelLoader", "GrowMask", "ImageBlur", "ImageCompositeMasked", "ImageFromBatch", "ImageScale", "ImageScaleToTotalPixels", "ImageToMask",
     "InpaintCropImproved", "InpaintStitchImproved", "KSampler", "KSamplerSelect", "Krea2EditGroundedEncode", "Krea2EditModelPatch",
-    "Krea2OstrisEditModelPatch", "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect", "RandomNoise",
+    "Krea2OstrisEditModelPatch", "LoraLoaderModelOnly", "MaskComposite", "MaskToImage", "MiniMaxH3AddGuide", "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "ModelPatchLoader", "ModelSamplingAuraFlow", "RTDETR_detect", "RandomNoise",
     "SAM3DBody_Loader", "SAM3DBody_Predict", "SAM3DBody_Render", "SAM3_Detect", "SamplerCustomAdvanced", "SeedVR2Conditioning",
     "SeedVR2PostProcessing", "SeedVR2Preprocess", "SetLatentNoiseMask", "StudioFaceLabels", "StudioFaceMask",
-    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "StudioVideoSharpen", "TextEncodeKrea2OstrisEdit", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
+    "StudioHeadMask", "StudioMaskStrip", "StudioPersonBox", "StudioVideoEdge", "StudioVideoJoin", "StudioVideoSharpen", "TextEncodeKrea2OstrisEdit", "UNETLoader", "UnetLoaderGGUF", "VAEDecode", "VAEDecodeAudio",
     "VAEDecodeTiled", "VAEEncode", "VAEEncodeTiled", "VAELoader", "ZImageFunControlnet",
     IMAGE_NODE, VIDEO_NODE, OUTPUT_NODE, CLIP_NODE, TEXT_NODE, WRITE_NODE, SCORE_NODE,
 })

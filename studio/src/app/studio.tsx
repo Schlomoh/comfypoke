@@ -15,6 +15,7 @@ import { EditPanel } from "@/features/edit/edit-panel";
 import { useKeepEdits } from "@/features/edit/keep";
 import { useEdit } from "@/features/edit/use-edit";
 import { ReframeLayer } from "@/features/frame/reframe";
+import { ContinueSheet } from "@/features/library/continue-sheet";
 import { Library } from "@/features/library/library";
 import { LookPanel } from "@/features/model/look-panel";
 import { PickSheet } from "@/features/pick/pick-sheet";
@@ -145,6 +146,7 @@ export function Studio({ onClose }: { onClose: () => void }) {
       <ShortcutsSheet />
       <AlbumPicker />
       <ReframeLayer />
+      <ContinueSheet />
     </div>
   );
 }

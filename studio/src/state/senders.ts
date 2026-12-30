@@ -1,10 +1,18 @@
 // Starting a job: its images sealed and sent, what the server does not know of it kept (@/data/db/pending), and the job
 // followed (`attach`, state/jobs.ts).
-import { api, type AnimateRequest, type ImageRef, type Request, type Started } from "@/data/api";
+import {
+  api,
+  type AnimateRequest,
+  type ExtendRequest,
+  type ImageRef,
+  type Request,
+  type Started,
+} from "@/data/api";
 import { addPending } from "@/data/db/pending";
 import { loadImage, loadVideo } from "@/data/db/renders";
 import type { Space } from "@/data/db/space";
 import { imageRef, withImages, type Transport } from "@/data/images";
+import type { Sides } from "@/domain/library/extend";
 import type { Frame } from "@/domain/library/frame";
 import { wordsOf } from "@/domain/library/reframe";
 import type { Edit, Enhance, JobMeta, Render, Upscale } from "@/domain/library/render";
@@ -95,6 +103,39 @@ export function createSenders(space: Space, attach: Attach) {
     attach(res.id, true, r.id);
   };
 
+  /** A part made to go with `r` and joined to it (graphs.part), a clip of its own beside it. */
+  const extend = async (
+    r: Render,
+    e: ExtendRequest,
+    { sides, part, signal }: { sides: Sides; part: NonNullable<JobMeta["part"]>; signal: AbortSignal },
+  ) => {
+    /** One side as the request names it, by whether a clip or a picture is there. */
+    const side = async (
+      t: Transport,
+      at: Render | undefined,
+      clip: "clip" | "next",
+      image: "image" | "last",
+    ) => {
+      if (!at) return {};
+      if (!at.video) return { [image]: await imageRef(t, await loadImage(space, at.id)) };
+      const mp4 = await loadVideo(space, at.id);
+      if (mp4.size > CLIP_LIMIT) throw new Error("a clip is over 30 MB, more than can be sent");
+      return { [clip]: await imageRef(t, mp4, at) };
+    };
+    const res = await withImages(space, async (t) => {
+      const ends = {
+        ...(await side(t, sides.first, "clip", "image")),
+        ...(await side(t, sides.last, "next", "last")),
+      };
+      const { reminder } = sides;
+      const reference = reminder && { reference: await imageRef(t, await loadImage(space, reminder.id)) };
+      signal.throwIfAborted(); // closed while it was sent: nothing is started
+      return api.extend(t.wire, { ...e, ...ends, ...reference });
+    });
+    await addPending(space, res.id, { continueOf: r, part });
+    attach(res.id, true, r.id);
+  };
+
   /** A frame cut out of a render, drawn, sharpened or changed (graphs.reframe): a picture of its own beside it. */
   const reframe = async (
     r: Render,
@@ -137,5 +178,5 @@ export function createSenders(space: Space, attach: Attach) {
     return res;
   };
 
-  return { generate, animate, upscale, enhance, reframe, edit };
+  return { generate, animate, upscale, enhance, extend, reframe, edit };
 }

@@ -11,7 +11,15 @@ import { saveRender } from "@/data/db/renders";
 import { useSpace, type Space } from "@/data/db/space";
 import { openImage, openPreview, openVideo, pngSize } from "@/data/images";
 import { errorText } from "@/domain/format";
-import { incomplete, isEnhance, isReframe, isUpscale, type Job, type Sealed } from "@/domain/library/job";
+import {
+  incomplete,
+  isEnhance,
+  isPart,
+  isReframe,
+  isUpscale,
+  type Job,
+  type Sealed,
+} from "@/domain/library/job";
 import { recordOf } from "@/domain/library/record";
 import type { Params } from "@/domain/library/render";
 import { createSenders } from "@/state/senders";
@@ -25,6 +33,7 @@ const STEPPED = new Set(["swapping", "refining"]);
 /** What was done, and to what, once it is. */
 function madeOf(job: Job) {
   if (isEnhance(job)) return ["Enhanced", "clip"];
+  if (isPart(job)) return ["Continued", "clip"];
   if (isReframe(job)) return ["Reframed", "image"];
   return [isUpscale(job) ? "Upscaled" : "Edited", "image"];
 }
@@ -155,7 +164,7 @@ function createRunner(store: Store, space: Space) {
     for (const id of await pendingIds(space)) {
       const meta = await pendingMeta(space, id).catch(() => null);
       if (visit !== at) return;
-      attach(id, true, (meta?.editOf ?? meta?.upscaleOf ?? meta?.reframeOf)?.id);
+      attach(id, true, (meta?.editOf ?? meta?.upscaleOf ?? meta?.continueOf ?? meta?.reframeOf)?.id);
     }
   };
 
@@ -215,6 +224,7 @@ export function useJobs() {
     animate: runner?.animate ?? notRunning,
     upscale: runner?.upscale ?? notRunning,
     enhance: runner?.enhance ?? notRunning,
+    extend: runner?.extend ?? notRunning,
     reframe: runner?.reframe ?? notRunning,
     edit: runner?.edit ?? notRunning,
     cancel: (id: string) => void runner?.cancel(id),

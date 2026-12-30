@@ -2,7 +2,7 @@
 import { useThumb } from "@/data/db/renders";
 import { isUpscale, progress, type Job } from "@/domain/library/job";
 import { kindOf } from "@/domain/library/lineage";
-import { enhancedSaid, type Render } from "@/domain/library/render";
+import { clipSaid, enhancedSaid, type Render } from "@/domain/library/render";
 import { cn } from "@/ui/cn";
 import { Pressable } from "@/ui/pressable";
 import { Progress } from "@/ui/text";
@@ -66,7 +66,7 @@ export function Thumb({
           aria-hidden
         >
           {render.video
-            ? `▶ ${render.video.seconds} s${render.enhance ? ` · ${enhancedSaid(render.enhance)}` : ""}`
+            ? `▶ ${clipSaid(render.video)}${render.enhance ? ` · ${enhancedSaid(render.enhance)}` : ""}`
             : kindOf(render)}
         </span>
       )}

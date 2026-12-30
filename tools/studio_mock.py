@@ -86,11 +86,11 @@ async def fake(g, pid):
         yield ("json", seal.score_message(pid, {"score": round(0.05 + sum(small.getdata()) % 70 / 100, 3)}))
         yield msg("execution_success")
         return
-    if _nodes(g, "StudioVideoBase64"):  # a clip enhanced: the same one back, its picture at the new size
+    if _nodes(g, "StudioVideoBase64"):  # a clip enhanced or gone on from: the same one back, its picture at the new size
         for nid, stage in stages.items():
             yield msg("executing", node=nid)
-            await asyncio.sleep(STEP_SECONDS * (6 if stage in ("smoothing", "sharpening") else 1))
-        size = next(((n["inputs"]["width"], n["inputs"]["height"]) for n in _nodes(g, "StudioVideoSharpen")), (768, 960))
+            await asyncio.sleep(STEP_SECONDS * (6 if stage in ("smoothing", "sharpening", "sampling") else 1))
+        size = next(((n["inputs"]["width"], n["inputs"]["height"]) for n in [*_nodes(g, "StudioVideoSharpen"), *_scenes(g)]), (768, 960))
         yield ("bytes", frame(2, None, size, Image.new("RGB", size, (60, 90, 160))))
         yield ("bytes", (1).to_bytes(4, "big") + (3).to_bytes(4, "big") + base64.b64decode(_nodes(g, "StudioVideoBase64")[0]["inputs"]["data"]))
         yield msg("execution_success")

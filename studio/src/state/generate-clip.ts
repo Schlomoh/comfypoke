@@ -40,7 +40,8 @@ export function useClipTime() {
   const times = (useAtomValue(rendersAtom) ?? [])
     .filter(
       (r) =>
-        !r.enhance && // it took what enhancing does
+        !r.enhance && // these took what enhancing and a part do
+        !r.continued &&
         r.video?.seconds === seconds &&
         r.steps === steps &&
         !!r.video.references === referenced &&

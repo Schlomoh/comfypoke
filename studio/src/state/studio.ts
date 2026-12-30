@@ -35,6 +35,8 @@ export const focusAtom = atom<string | null>(null);
 export const viewerAtom = atom<string | null>(null);
 /** The image being framed anew (features/frame/reframe.tsx); `pair`: a clip's start and end on it, to begin with. */
 export const reframeAtom = atom<{ id: string; pair?: boolean } | null>(null);
+/** The clip being gone on with (features/library/continue-sheet.tsx), by its id. */
+export const continueAtom = atom<string | null>(null);
 export const infoAtom = atom(false); // the viewer's info panel
 /** One zoom for the stage and the viewer, kept across images, so two seeds compare at the same spot. */
 export const viewAtom = atom<View>(FIT);

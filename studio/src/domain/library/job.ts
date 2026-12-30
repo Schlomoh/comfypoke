@@ -28,6 +28,8 @@ export const isUpscale = (j: Job) => j.params?.family === "seedvr2";
 
 /** A picture framed anew. */
 export const isReframe = (j: Job) => j.params?.family === "reframe";
+/** Another part of a clip. */
+export const isPart = (j: Job) => !!j.params?.video && !!j.source && !isEnhance(j);
 export const isEnhance = (j: Job) => j.params?.family === "enhance";
 
 export function status(job: Job, booted?: boolean) {

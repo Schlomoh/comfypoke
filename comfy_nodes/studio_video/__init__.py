@@ -1,4 +1,4 @@
-"""A clip that leaves over the websocket, for the studio's videos; and one that comes back, to be sharpened.
+"""A clip that leaves over the websocket, for the studio's videos; and one that comes back, to be sharpened or gone on from.
 
 SaveVideo writes to the output folder, which is the io volume, and the studio keeps its runs off that volume (see
 Worker.run). This node encodes the clip in memory and sends it as SaveImageWebsocket sends an image: one binary frame,
@@ -57,6 +57,100 @@ class StudioVideoBase64:
         return (clip.images[..., :3].float(), clip.audio)
 
 
+AUDIO_LATENT = 1 / 40  # seconds: H3's audio VAE fills the last one up with silence, which would then be guided to
+FADE = 0.02  # seconds over which one sound becomes the other: a hard cut can click
+
+
+def _sound(audio, start: float, seconds: float):
+    """A stretch of a sound in samples, silence where it has ended."""
+    import torch
+
+    rate, first = audio["sample_rate"], round(start * audio["sample_rate"])
+    out = audio["waveform"][..., first:first + round(seconds * rate)]
+    return torch.nn.functional.pad(out, (0, round(seconds * rate) - out.shape[-1]))
+
+
+BLEND = 4  # frames both have over which the clip's own become the drawn ones: they are a little apart in place
+EASE = 24  # frames after those over which the colors go from the clip's to the drawn ones
+
+
+def _seam(kept, drawn):
+    """The frames where a clip meets a part drawn on from it, going away from the clip: `kept` its last BLEND frames, `drawn` the
+    same ones drawn again and the EASE after them. H3 draws what it was guided by brighter by a varying amount, and the first
+    frame or two past it too, which flashes at a cut."""
+    import torch
+
+    def colored(x, like, much):
+        mean, spread = x.mean(dim=(1, 2), keepdim=True), x.std(dim=(1, 2), keepdim=True)
+        to = (x - mean) / spread.clip(min=1e-4) * like.std(dim=(1, 2), keepdim=True) + like.mean(dim=(1, 2), keepdim=True)
+        return x + much * (to - x)
+
+    drawn = drawn.to(kept)
+    rise = (torch.arange(BLEND).to(kept) + 1).reshape(-1, 1, 1, 1) / (BLEND + 1)
+    blended = kept * (1 - rise) + colored(drawn[:BLEND], kept, 1) * rise
+    after = drawn[BLEND:]
+    fall = 1 - torch.arange(len(after)).to(kept).reshape(-1, 1, 1, 1) / EASE
+    return torch.cat([blended, colored(after, kept[-1:], fall)]).clip(0, 1)
+
+
+class StudioVideoEdge:
+    """The first or last `frames` of a clip with their sound: what a part begins or ends on (MiniMaxH3AddGuide)."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"images": ("IMAGE",), "audio": ("AUDIO",), "end": ("BOOLEAN", {"default": True}),
+                             "frames": ("INT", {"default": 22, "min": 1, "max": 3600}), "fps": ("FLOAT", {"default": 24.0, "min": 1.0, "max": 120.0})}}
+
+    RETURN_TYPES = ("IMAGE", "AUDIO")
+    FUNCTION = "cut"
+    CATEGORY = "video"
+
+    def cut(self, images, audio, end: bool, frames: int, fps: float):
+        if len(images) < frames:
+            raise ValueError(f"a clip of {len(images)} frames is too short to go on from")
+        first = len(images) - frames if end else 0
+        seconds = int(frames / fps / AUDIO_LATENT) * AUDIO_LATENT
+        return (images[first:first + frames], {"waveform": _sound(audio, first / fps, seconds), "sample_rate": audio["sample_rate"]})
+
+
+class StudioVideoJoin:
+    """Two stretches of video as one, where the last `overlap` frames of the first are the first ones of the second again:
+    they are kept from the first, or from the second with `keep_next`, and eased into the other (_seam)."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"images": ("IMAGE",), "audio": ("AUDIO",), "next_images": ("IMAGE",), "next_audio": ("AUDIO",),
+                             "keep_next": ("BOOLEAN", {"default": False}), "overlap": ("INT", {"default": 22, "min": 1, "max": 3600}),
+                             "fps": ("FLOAT", {"default": 24.0, "min": 1.0, "max": 120.0})}}
+
+    RETURN_TYPES = ("IMAGE", "AUDIO")
+    FUNCTION = "join"
+    CATEGORY = "video"
+
+    def join(self, images, audio, next_images, next_audio, keep_next: bool, overlap: int, fps: float):
+        import torch
+
+        if images.shape[1:] != next_images.shape[1:]:
+            raise ValueError("the two clips are not the same size")
+        kept, skipped = (len(images) - overlap, 0) if keep_next else (len(images), overlap)
+        # both sounds are there all through the overlap: the one becomes the other inside it, next to the seam
+        early = 0 if keep_next else FADE
+        old = _sound(audio, 0, kept / fps + FADE - early)
+        new = _sound(next_audio, skipped / fps - early, (len(next_images) - skipped) / fps + early).to(old)
+        fade = round(FADE * audio["sample_rate"])
+        rise = torch.linspace(0, 1, fade).to(old)
+        mixed = old[..., -fade:] * (1 - rise) + new[..., :fade] * rise
+        sound = torch.cat([old[..., :-fade], mixed, new[..., fade:]], dim=-1)
+        if keep_next:  # the same, seen from the clip backwards in time
+            ease = min(EASE, kept)
+            seam = _seam(next_images[:BLEND].flip(0), images[kept - ease:kept + BLEND].flip(0)).flip(0)
+            parts = [images[:kept - ease], seam, next_images[BLEND:]]
+        else:
+            seam = _seam(images[-BLEND:], next_images[overlap - BLEND:overlap + EASE])
+            parts = [images[:-BLEND], seam, next_images[overlap + EASE:]]
+        return (torch.cat([p.to(images) for p in parts]), {"waveform": sound, "sample_rate": audio["sample_rate"]})
+
+
 class BlackPicture(RuntimeError):
     """The upscaler gave black for a clip that is not: it does on some drivers, without an error."""
 
@@ -101,5 +195,6 @@ class StudioVideoSharpen:
         return (out,)
 
 
-NODE_CLASS_MAPPINGS = {"StudioVideoOutput": StudioVideoOutput, "StudioVideoBase64": StudioVideoBase64, "StudioVideoSharpen": StudioVideoSharpen}
+NODE_CLASS_MAPPINGS = {"StudioVideoOutput": StudioVideoOutput, "StudioVideoBase64": StudioVideoBase64, "StudioVideoSharpen": StudioVideoSharpen,
+                       "StudioVideoEdge": StudioVideoEdge, "StudioVideoJoin": StudioVideoJoin}
 NODE_DISPLAY_NAME_MAPPINGS = {"StudioVideoOutput": "Send Video (Websocket)", "StudioVideoSharpen": "RTX Sharpen (Studio)"}
