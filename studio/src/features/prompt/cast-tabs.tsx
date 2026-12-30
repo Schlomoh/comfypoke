@@ -80,11 +80,14 @@ export function CastTabs({
   onTab,
   onMenu,
   onAdd,
+  scene = true,
 }: {
   active: Key;
   onTab: (k: Key) => void;
   onMenu: () => void;
   onAdd: () => void;
+  /** Whether the scene is a tab beside the people. */
+  scene?: boolean;
 }) {
   const recipe = useAtomValue(recipeAtom);
   const varied = new Set(axes(recipe).map((a) => a.owner));
@@ -107,7 +110,7 @@ export function CastTabs({
         {recipe.cast.map((c) => tab(c.id, c.name, c))}
       </div>
       <div className="flex shrink-0 border-l border-edge">
-        {tab("scene", "Scene", recipe.scene)}
+        {scene && tab("scene", "Scene", recipe.scene)}
         <Button
           variant="icon"
           size="square"

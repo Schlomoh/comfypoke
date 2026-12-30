@@ -167,6 +167,9 @@ the app lives and why it works the way it does.
   treat it like any other; its MP4 is in the `videos` table. Both arrive sealed in one job, and both must be there to save it.
 - What needs a still image (Edit, Upscale, the face match) asks `isPicture` first. A clip links to the image it started from,
   and stays when that is deleted.
+- Video mode has a panel of its own (`features/prompt/clip-panel.tsx`): one list that asks for each thing once, whatever part of
+  the recipe keeps it. What happens is Motion, everyone's Doing and Together (`domain/people/happens.ts`), the camera Shot's
+  and Motion's phrases, and a reference is with its person or the place (`references.tsx`). The recipe and prompt know nothing of it.
 - "Starts from" is words, an image (its first frame) or references: `video.referenced` with `video.refs`, and everyone in the
   cast with a face photo. `domain/recipe/references.ts` numbers the images; its order is the order they are sent in
   (`state/generate-clip.ts`), so nothing else may count them. Each way keeps its own checkpoint (`checkpointOf`).

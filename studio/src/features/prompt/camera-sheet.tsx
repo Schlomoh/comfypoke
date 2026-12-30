@@ -157,11 +157,10 @@ function Moves({ phrases, edit }: Props) {
   const has = (verb: string) => picked.some((m) => m.verb === verb);
   return (
     <>
-      {picked.length > 0 && (
-        <div className="flex justify-end">
-          <Compare on={comparing} start={() => setAsked(true)} stop={stop} />
-        </div>
-      )}
+      <div className="flex min-h-6 items-center justify-between">
+        <Heading>Move</Heading>
+        {picked.length > 0 && <Compare on={comparing} start={() => setAsked(true)} stop={stop} />}
+      </div>
       <ChipRow>
         {MOVES.map((m) => (
           <Chip
@@ -201,12 +200,12 @@ export function CameraSheet() {
   const [recipe, setRecipe] = useAtom(recipeAtom);
   const Shell = useWide() ? Pane : Sheet; // on a desktop, in the editor's column beside the image
   const of = open?.kind === "camera" ? open.of : null;
-  const at = of === "move" ? MOVE_AT : FRAME_AT;
+  const [frame, move] = [of === "frame" || of === "both", of === "move" || of === "both"];
   const said = of && summary(recipe); // in the footer, in sight while tapping
-  const props: Props = {
+  const on = (at: RowRef): Props => ({
     phrases: phrasesOf(recipe, at),
     edit: (change) => setRecipe((r) => rowLens(at).edit(r, change)),
-  };
+  });
   return (
     <Shell
       open={!!of}
@@ -214,10 +213,10 @@ export function CameraSheet() {
       title={of === "move" ? "Camera move" : "Camera"}
       footer={said && <Total said={said} />}
     >
-      {of === "frame" && <Looks />}
-      {of === "frame" && FRAME.map((g) => <Group key={g.name} g={g} {...props} />)}
-      {of === "move" && <Moves {...props} />}
-      {of === "frame" && (
+      {move && <Moves {...on(MOVE_AT)} />}
+      {frame && <Looks />}
+      {frame && FRAME.map((g) => <Group key={g.name} g={g} {...on(FRAME_AT)} />)}
+      {frame && (
         <Note>One of each; a second tap takes it out again. “+ compare” takes several: a render each.</Note>
       )}
     </Shell>

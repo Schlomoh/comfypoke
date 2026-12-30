@@ -124,10 +124,10 @@ function EndsOn({ start: from }: { start: Start }) {
     if (!renders) return "Opening…";
     if (coming) return "It is still being made.";
     if (!end) return "The image it ended on was deleted.";
-    if (from.state === "coming") return "Say in Motion how it gets there. One shot: no cuts.";
+    if (from.state === "coming") return "Say under What happens how it gets there. One shot: no cuts.";
     if (!start) return "Now pick what it starts from, above.";
     const cut = endCut(start, end) ? " It is cut to the shape of the first." : "";
-    return `Say in Motion how it gets there. One shot: no cuts.${cut}`;
+    return `Say under What happens how it gets there. One shot: no cuts.${cut}`;
   };
   return (
     <div className="flex flex-col gap-1.5">

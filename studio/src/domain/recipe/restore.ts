@@ -63,8 +63,16 @@ const unshown = ({ cast, video }: Recipe) =>
 /** A reference as it is added: of the first person nothing shows yet, and once everybody is shown, a place. */
 export function reference(r: Recipe, image: string): Reference {
   const who = unshown(r);
-  return { id: crypto.randomUUID(), image, use: who ? "person" : "place", who: who?.id ?? null, is: "" };
+  return { ...refer(image, who ? "person" : "place"), who: who?.id ?? null };
 }
+/** A reference put to a use, nobody's yet. */
+export const refer = (image: string, use: Reference["use"]): Reference => ({
+  id: crypto.randomUUID(),
+  image,
+  use,
+  who: null,
+  is: "",
+});
 
 /** A reference put to another use. One of somebody needs whose it is: whom nothing shows yet, or the first person. */
 export const reused = (r: Recipe, x: Reference, use: Reference["use"]): Reference => ({

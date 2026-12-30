@@ -37,7 +37,7 @@ function SavedNames() {
   });
 }
 
-export function SceneBox() {
+export function SceneBox({ title = "Scene, in your words" }: { title?: string }) {
   const [recipe, setRecipe] = useAtom(recipeAtom);
   const store = useStore();
   const space = useSpace();
@@ -92,7 +92,7 @@ export function SceneBox() {
 
   return (
     <section className="flex flex-col gap-2 border-b border-line px-4 py-3">
-      <Heading>Scene, in your words</Heading>
+      <Heading>{title}</Heading>
       <LineArea
         value={idea}
         onText={(t) => {

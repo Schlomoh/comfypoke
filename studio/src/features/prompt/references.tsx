@@ -1,20 +1,22 @@
-// The images a clip takes something from, under "Starts from": what each is for, whose, and words of one's own. The face
-// photos of the cast count by themselves and are listed with them (domain/recipe/references.ts).
+// The images a clip takes something from, each where it belongs: a person's with the person, the place's with the place. What
+// each is for and words of one's own go with it. The face photos of the cast count by themselves (domain/recipe/references.ts).
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
-import { addFace, useFace } from "@/data/db/faces";
-import { useObjectUrl, useThumb } from "@/data/db/renders";
+import { addFace } from "@/data/db/faces";
+import { useThumb } from "@/data/db/renders";
 import { useSpace } from "@/data/db/space";
 import { useCatalog } from "@/data/queries";
 import { withPerson } from "@/domain/people/cast";
-import { USES, type Person, type Reference } from "@/domain/recipe/recipe";
+import { USES, type Person, type Recipe, type Reference } from "@/domain/recipe/recipe";
 import { ofSomebody, whose } from "@/domain/recipe/references";
-import { reference, reused } from "@/domain/recipe/restore";
+import { refer, reused } from "@/domain/recipe/restore";
 import { FaceCrop } from "@/features/frame/face-crop";
+import { FaceRow } from "@/features/prompt/face-row";
 import { ImageSource } from "@/features/prompt/image-source";
 import { recipeAtom, rendersAtom } from "@/state/studio";
 import { Button } from "@/ui/button";
+import { Chip } from "@/ui/chip";
 import { Input, Select } from "@/ui/field";
 import { Heading, Note } from "@/ui/text";
 
@@ -31,18 +33,6 @@ const Tile = ({ url }: { url?: string }) => (
     {url && <img src={url} alt="" className="size-full object-cover" />}
   </div>
 );
-
-function Face({ person }: { person: Person }) {
-  const url = useObjectUrl(useFace(person.face));
-  return (
-    <div className="flex items-center gap-3">
-      <Tile url={url} />
-      <Note className="min-w-0 flex-1">
-        {person.name}: the face photo, a reference by itself. It is changed at the person, under Face.
-      </Note>
-    </div>
-  );
-}
 
 /** A reference of a person with no face photo yet becomes one: their face alone, which counts by itself. */
 function FaceOnly({ of, owner }: { of: Reference; owner: Person }) {
@@ -128,41 +118,112 @@ function Card({ of, put, remove }: CardProps) {
   );
 }
 
-export function References() {
+function useRefs() {
   const [recipe, setRecipe] = useAtom(recipeAtom);
-  const { refs } = recipe.video;
   const max = useCatalog().catalog.video?.references?.max ?? 9;
-  const change = (f: (refs: Reference[]) => Reference[]) =>
-    setRecipe((r) => ({ ...r, video: { ...r.video, refs: f(r.video.refs) } }));
-  const faces = recipe.cast.filter((c) => c.face);
-  const count = faces.length + refs.length;
+  const { refs, referenced } = recipe.video;
+  const change = (f: (refs: Reference[], r: Recipe) => Reference[]) =>
+    setRecipe((r) => ({ ...r, video: { ...r.video, refs: f(r.video.refs, r) } }));
+  return {
+    recipe,
+    refs,
+    referenced,
+    change,
+    max,
+    count: refs.length + recipe.cast.filter((c) => c.face).length,
+  };
+}
+
+function Cards({ of }: { of: Reference[] }) {
+  const { change } = useRefs();
+  return of.map((x) => (
+    <Card
+      key={x.id}
+      of={x}
+      put={(to) => change((all) => all.map((y) => (y.id === x.id ? { ...y, ...to } : y)))}
+      remove={() => change((all) => all.filter((y) => y.id !== x.id))}
+    />
+  ));
+}
+
+/** "+ picture", which opens the ways to one. */
+function Add({ title, hint, make }: { title: string; hint: string; make: (image: string) => Reference }) {
+  const { change, count, max } = useRefs();
+  const [choosing, setChoosing] = useState(false);
+  if (count >= max) return <Note>That is all {max} pictures a clip takes.</Note>;
+  return (
+    <>
+      <Chip
+        tone="add"
+        text="body"
+        className="self-start"
+        aria-expanded={choosing}
+        onClick={() => setChoosing(!choosing)}
+      >
+        + {hint}
+      </Chip>
+      {choosing && (
+        <ImageSource
+          title={title}
+          onPick={(image) => {
+            change((all) => [...all, make(image)]);
+            setChoosing(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** What shows a person in a clip from references: their face photo, and images of them or of what they wear. */
+export function PersonPictures({ person }: { person: Person }) {
+  const { recipe, refs } = useRefs();
+  const theirs = refs.filter((x) => ofSomebody(x.use) && whose(recipe, x)?.id === person.id);
+  const shown = !!person.face || theirs.some((x) => x.use === "person");
+  return (
+    <div className="flex flex-col gap-2">
+      <FaceRow key={person.id} person={person} />
+      <Heading>Pictures</Heading>
+      <Cards of={theirs} />
+      <Add
+        title={`${person.name} from`}
+        hint={shown ? "their outfit, or another of them" : "a picture of them"}
+        make={(image) => ({ ...refer(image, shown ? "outfit" : "person"), who: person.id })}
+      />
+    </div>
+  );
+}
+
+/** What shows the place, an object or the style. */
+export function PlacePictures() {
+  const { refs, referenced } = useRefs();
+  if (!referenced) return null;
+  const has = refs.some((x) => x.use === "place");
+  return (
+    <div className="flex flex-col gap-2">
+      <Heading>Pictures</Heading>
+      <Cards of={refs.filter((x) => !ofSomebody(x.use))} />
+      <Add
+        title="Take from"
+        hint={has ? "an object, the style, more of the place" : "a picture of the place"}
+        make={(image) => refer(image, has ? "object" : "place")}
+      />
+    </div>
+  );
+}
+
+/** Under "Starts from": how many there are, and those that are nobody's by now, which have to be given to someone. */
+export function References() {
+  const { recipe, refs, count, max } = useRefs();
+  const lost = refs.filter((x) => ofSomebody(x.use) && !whose(recipe, x));
   return (
     <>
       <Note>
-        The clip is a new shot with what these images show. Say the rest in the rows below, as from words.
+        The clip is a new shot with what your pictures show, {count} of {max} so far. Add them below: at each
+        person, and under Place & look.
       </Note>
-      {faces.map((c) => (
-        <Face key={c.id} person={c} />
-      ))}
-      {refs.map((x) => (
-        <Card
-          key={x.id}
-          of={x}
-          put={(to) => change((all) => all.map((y) => (y.id === x.id ? { ...y, ...to } : y)))}
-          remove={() => change((all) => all.filter((y) => y.id !== x.id))}
-        />
-      ))}
-      <Heading>
-        Add · {count} of {max}
-      </Heading>
-      {count < max && (
-        <ImageSource
-          title="Take from"
-          onPick={(id) =>
-            setRecipe((r) => ({ ...r, video: { ...r.video, refs: [...r.video.refs, reference(r, id)] } }))
-          }
-        />
-      )}
+      {lost.length > 0 && <Note tone="warn">Whose are these?</Note>}
+      <Cards of={lost} />
       <Note>
         A face holds best in medium shots and closer. In a wide shot it is too small for the model to draw.
       </Note>

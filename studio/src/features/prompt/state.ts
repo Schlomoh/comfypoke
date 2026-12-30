@@ -12,7 +12,7 @@ export const castTabAtom = atom<Key | null>(null);
 export type Open =
   | (RowRef & { kind: "row"; target: string | null })
   | { kind: "link"; key: Key }
-  | { kind: "camera"; of: "frame" | "move" }
+  | { kind: "camera"; of: "frame" | "move" | "both" }
   | { kind: "together"; target: string | null }
   | null;
 export const openAtom = atom<Open>(null);
