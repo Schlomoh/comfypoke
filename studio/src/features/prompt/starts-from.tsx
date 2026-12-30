@@ -175,6 +175,9 @@ export function StartsFrom() {
   const [{ video }, setRecipe] = useAtom(recipeAtom);
   const offered = useCatalog().catalog.video;
   const [picking, setPicking] = useState(false);
+  // a clip from face photos alone lists no references: the way back to them stays while this is open
+  const [had, setHad] = useState(video.referenced);
+  if (video.referenced && !had) setHad(true);
   const put = (id: string) =>
     setRecipe((r) => ({ ...r, video: { ...withReferences(unframed(r).video, false), start: id } }));
   const words = () =>
@@ -188,7 +191,10 @@ export function StartsFrom() {
   const choose = (to: (typeof FROM)[number]["value"]) => {
     if (to === "references") return referenced(true);
     if (video.referenced)
-      notify("Not from references any more", { action: { label: "Undo", run: () => referenced(true) } });
+      // all of the clip's settings as they were: leaving them also clears the start, the end and framed motion
+      notify("Not from references any more", {
+        action: { label: "Undo", run: () => setRecipe((r) => ({ ...r, video })) },
+      });
     referenced(false);
     if (to === "words") words();
     else if (!video.start) {
@@ -203,7 +209,7 @@ export function StartsFrom() {
     >
       <Segmented
         value={video.referenced ? "references" : from}
-        options={video.referenced || video.refs.length ? FROM : FROM.slice(0, 2)}
+        options={had || video.refs.length ? FROM : FROM.slice(0, 2)}
         onChange={choose}
       />
       {video.referenced && <References />}
